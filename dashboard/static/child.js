@@ -1,0 +1,241 @@
+"use strict";
+(async () => {
+  await OGK.init();
+  const E = OGK.el, $ = id => document.getElementById(id);
+  const id = $("shell").dataset.child, base = "/api/children/" + id;
+  const S = { kid: null, policy: null, requests: [], page: "overview" };
+  const CAT = { education: ["Học tập", "📘"], entertainment: ["Giải trí", "🎬"], social: ["Mạng xã hội", "💬"], games: ["Trò chơi", "🎮"], inappropriate: ["Không phù hợp lứa tuổi", "⛔"], unclassified: ["Chưa phân loại", "❔"] };
+  const DAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  const NAV = [["overview", "🏠", "Tổng quan"], ["apps", "🧩", "Ứng dụng & Khung giờ"], ["web", "🌐", "Lọc web"], ["report", "📊", "Báo cáo"], ["requests", "📨", "Yêu cầu"],
+               ["remote", "📡", "Điều khiển từ xa"], ["devices", "💻", "Thiết bị"], ["audit", "📜", "Nhật ký"], ["profile", "👪", "Hồ sơ & Độ tuổi"]];
+  // mức mặc định theo độ tuổi (khớp ogk_common/policy.py; hạn mức là gợi ý của giao diện)
+  const PRESET = {
+    "6-11":  { name: "Chặt chẽ", quota: [90, 120], cats: { education: "allow", entertainment: "allow", social: "block", games: "budget:games", inappropriate: "block", unclassified: "allow" }, groups: { games: 45 },
+               items: ["Mạng xã hội bị chặn", "Game có ngân sách 45 phút", "Lọc web theo nhóm", "1 giờ 30 phút/ngày"] },
+    "12-14": { name: "Cân bằng", quota: [120, 150], cats: { education: "allow", entertainment: "allow", social: "budget:social", games: "budget:games", inappropriate: "block", unclassified: "allow" }, groups: { games: 45, social: 30 },
+               items: ["Mạng xã hội có ngân sách 30 phút", "Game 45 phút", "Chỉ chặn nội dung không phù hợp", "2 giờ/ngày"] },
+    "15-17": { name: "Nới dần", quota: [180, 240], cats: { education: "allow", entertainment: "allow", social: "allow", games: "budget:games", inappropriate: "block", unclassified: "allow" }, groups: { games: 60 },
+              items: ["Tự quản phần lớn", "Chỉ chặn nội dung không phù hợp", "Báo cáo cùng xem", "3 giờ/ngày"] },
+  };
+  const fmMin = m => m >= 60 ? Math.floor(m / 60) + " giờ" + (m % 60 ? " " + (m % 60) + " phút" : "") : m + " phút";
+  const head = (t, s) => [E("h2", {}, t), E("p", { class: "sub" }, s)];
+  const card = (...k) => E("div", { class: "card" }, k);
+  const who = a => a.startsWith("parent:") ? "Phụ huynh" : a === "agent" ? "Hệ thống" : a;
+  const activeDevs = () => S.kid.devices.filter(d => !d.revoked);
+  const pendingN = () => S.requests.filter(r => r.status === "pending").length;
+  const reqMinutes = r => /^\d+$/.test(r.subject) ? +r.subject : 15;
+
+  // ---------- dữ liệu ----------
+  async function loadKid() { S.kid = (await OGK.api("GET", "/api/children")).find(k => String(k.id) === id); if (!S.kid) throw new Error("Không tìm thấy hồ sơ"); $("kname").textContent = S.kid.name; $("av").textContent = S.kid.name.trim().charAt(0).toUpperCase(); }
+  async function loadPolicy() { S.policy = await OGK.api("GET", base + "/policy"); $("kage").textContent = (S.policy.age_band || S.kid.age_band).replace("-", "–") + " tuổi"; }
+  async function loadReqs() { S.requests = (await OGK.api("GET", base + "/requests")).items; renderNav(); }
+  async function savePolicy(P, okMsg) { const r = await OGK.api("PUT", base + "/policy", P); await loadPolicy(); OGK.toast((okMsg || "Đã lưu") + " – phiên bản " + r.version + ", hiệu lực trên máy con trong tối đa 60 giây"); }
+  async function sendCommand(d, kind, minutes) {
+    if (kind === "lock" && !(await OGK.confirm("Khóa máy của con?", "Máy sẽ khóa ngay, con sẽ thấy thông báo công khai là Bố/Mẹ vừa khóa.", "Khóa ngay", true))) return;
+    try { const r = await OGK.api("POST", "/api/devices/" + d.id + "/commands", { kind, minutes: minutes || 15 });
+      OGK.toast(r.pushed ? "Đã gửi tới máy con." : "Máy con chưa kết nối, lệnh sẽ tới ở nhịp liên lạc kế tiếp (tối đa 60 giây)."); } catch (e) { OGK.toast(e.message); }
+  }
+
+  // ---------- điều hướng ----------
+  function renderNav() {
+    $("nav").replaceChildren(...NAV.map(([k, ic, name]) => E("button", { "aria-current": S.page === k ? "page" : null, onclick: () => { location.hash = k; } },
+      E("span", { class: "ic", "aria-hidden": "true" }, ic), name, k === "requests" && pendingN() ? E("span", { class: "badge" }, pendingN()) : null)));
+  }
+  async function show(page) {
+    if (!PAGES[page]) page = "overview";
+    S.page = page; renderNav(); const panel = $("panel"); panel.replaceChildren(E("p", { class: "empty" }, "Đang tải…"));
+    try { const node = await PAGES[page](); panel.replaceChildren(node); } catch (e) { panel.replaceChildren(card(E("p", { class: "msg" }, "Lỗi: " + e.message))); }
+  }
+  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+  let painting = null; window.addEventListener("pointerup", () => { painting = null; });
+
+  // ================= TỔNG QUAN =================
+  async function overview() {
+    const [today, audit] = await Promise.all([OGK.api("GET", base + "/report?days=1"), OGK.api("GET", base + "/audit")]);
+    await loadReqs();
+    const used = today.daily.length ? today.daily[today.daily.length - 1].seconds : 0;
+    const wd = (new Date().getDay() + 6) % 7, quota = S.policy.daily_quota_min[wd >= 5 ? "weekend" : "weekday"] * 60, left = Math.max(0, quota - used), act = activeDevs();
+    const lead = !act.length ? E("p", { class: "lead" }, "Chưa có máy nào được ghép đôi với ", E("b", {}, S.kid.name), ". Vào mục Thiết bị để tạo mã ghép.")
+      : E("p", { class: "lead" }, E("b", {}, S.kid.name), " đã dùng máy ", E("mark", {}, OGK.fmt(used)), " hôm nay, còn lại ", E("mark", {}, OGK.fmt(left)), ". ",
+          today.blocked ? ["Có ", E("b", {}, String(today.blocked)), " lần bị chặn. "] : "Chưa có lần nào bị chặn. ",
+          pendingN() ? ["Con có ", E("b", {}, String(pendingN())), " yêu cầu đang chờ bạn."] : "");
+    const d = act[0];
+    const btns = !act.length ? [E("button", { class: "btn", onclick: () => { location.hash = "devices"; } }, "💻 Ghép đôi máy")]
+      : [pendingN() ? E("button", { class: "btn", onclick: () => { location.hash = "requests"; } }, "📨 Xem yêu cầu") : null,
+         E("button", { class: pendingN() ? "btn soft" : "btn", onclick: () => sendCommand(d, "add_time", 15) }, "➕ Cộng 15 phút"),
+         E("button", { class: "btn soft", onclick: () => { location.hash = "remote"; } }, "📡 Gửi lệnh khác")];
+    const log = audit.items.slice(0, 5).map(a => E("div", { class: "d", style: "font-size:.88rem" }, E("b", {}, OGK.when(a.ts) + " · " + who(a.actor) + ": "), a.summary || a.action));
+    return E("div", {}, head("Tổng quan hôm nay", "Mọi thứ con thấy trên máy, bạn đều thấy ở đây, và ngược lại."),
+      card(lead, E("div", { class: "row c" }, btns)),
+      E("div", { class: "grid2" },
+        card(E("h3", {}, "Trạng thái máy của con"), act.length ? E("div", { class: "list" }, act.map(x => E("div", {}, E("span", { class: "dot " + OGK.live(x.last_seen), "aria-hidden": "true" }), E("b", {}, x.hostname), " – ", OGK.ago(x.last_seen), " (", x.state || "?", ")"))) : E("p", { class: "empty" }, "Chưa có máy nào."),
+          E("p", { class: "sub", style: "margin:10px 0 0" }, "Khi mất mạng, máy vẫn áp dụng quy tắc đã có.")),
+        card(E("h3", {}, "Nhật ký công khai"), E("p", { class: "sub", style: "margin:0 0 8px" }, "Con cũng xem được danh sách này."), E("div", { class: "list" }, log.length ? log : [E("p", { class: "empty" }, "Chưa có thay đổi nào.")]))));
+  }
+
+  // ================= ỨNG DỤNG & KHUNG GIỜ =================
+  async function apps() {
+    const P = structuredClone(S.policy), msg = E("p", { class: "msg", role: "alert" });
+    const slider = (label, key) => { const out = E("b", {}, fmMin(P.daily_quota_min[key]));
+      return E("label", { class: "f" }, E("span", {}, label + ": ", out), E("input", { type: "range", min: 0, max: 600, step: 15, value: P.daily_quota_min[key], "aria-label": label, oninput: e => { P.daily_quota_min[key] = +e.target.value; out.textContent = fmMin(P.daily_quota_min[key]); } })); };
+    const sel = (label, opts, cur, set) => E("label", { class: "f" }, label, E("select", { onchange: e => set(+e.target.value) }, opts.map(([v, t]) => E("option", { value: v, selected: v === cur }, t))));
+    const lim = (g, label) => E("label", { class: "f" }, label, E("input", { type: "number", min: 0, max: 1440, placeholder: "Không giới hạn", value: P.groups[g]?.limit_min ?? "", onchange: e => { if (e.target.value === "") delete P.groups[g]; else P.groups[g] = { limit_min: +e.target.value }; } }));
+
+    const grid = E("div", { class: "sched", "aria-label": "Lịch tuần" }, E("div", {}, ""), Array.from({ length: 48 }, (_, h) => E("div", {}, h % 4 === 0 ? String(h / 2) : "")));
+    P.schedule.forEach((row, d) => { grid.append(E("div", {}, DAYS[d])); for (let s = 0; s < 48; s++) { const c = E("div", { class: "cell" + (row[s] === "1" ? " on" : ""), title: DAYS[d] + " " + String(Math.floor(s / 2)).padStart(2, "0") + ":" + (s % 2 ? "30" : "00") }); c.dataset.d = d; c.dataset.s = s; grid.append(c); } });
+    const paint = (c, v) => { const d = +c.dataset.d, s = +c.dataset.s, r = P.schedule[d].split(""); r[s] = v; P.schedule[d] = r.join(""); c.classList.toggle("on", v === "1"); };
+    grid.addEventListener("pointerdown", e => { const c = e.target.closest(".cell"); if (!c) return; painting = c.classList.contains("on") ? "0" : "1"; paint(c, painting); });
+    grid.addEventListener("pointerover", e => { const c = e.target.closest(".cell"); if (painting && c) paint(c, painting); });
+    const preset = (fn) => () => { P.schedule = Array.from({ length: 7 }, (_, d) => Array.from({ length: 48 }, (_, s) => fn(d, s) ? "1" : "0").join("")); grid.querySelectorAll(".cell").forEach(c => c.classList.toggle("on", P.schedule[+c.dataset.d][+c.dataset.s] === "1")); };
+
+    const tbody = E("tbody"), modeSel = E("select", { class: "auto", onchange: e => { P.app_mode = e.target.value; } }, [["denylist", "Chặn theo danh sách"], ["allowlist", "Chỉ cho phép theo danh sách"]].map(([v, t]) => E("option", { value: v, selected: P.app_mode === v }, t)));
+    const drawRules = () => tbody.replaceChildren(...(P.app_rules.length ? P.app_rules.map((r, i) => E("tr", {}, E("td", {}, r.name || "(theo hash)"), E("td", { class: "mcol" }, (r.sha256 || "").slice(0, 12)), E("td", {}, r.action === "block" ? "Chặn" : "Cho phép"), E("td", { class: "mcol" }, r.group || ""),
+      E("td", {}, E("button", { class: "btn soft sm", onclick: () => { P.app_rules.splice(i, 1); drawRules(); } }, "Xóa")))) : [E("tr", {}, E("td", { class: "empty" }, "Chưa có luật nào."))]));
+    drawRules();
+    const nIn = E("input", { type: "text", placeholder: "game.exe", "aria-label": "Tên tệp" }), hIn = E("input", { type: "text", placeholder: "64 ký tự hex (tuỳ chọn)", "aria-label": "SHA-256" });
+    const gSel = E("select", { class: "auto", "aria-label": "Nhóm" }, [["", "(không nhóm)"], ["games", "Trò chơi"], ["social", "Mạng xã hội"]].map(([v, t]) => E("option", { value: v }, t)));
+    const aSel = E("select", { class: "auto", "aria-label": "Hành động" }, E("option", { value: "block" }, "Chặn"), E("option", { value: "allow" }, "Cho phép"));
+    const addRule = () => { const n = nIn.value.trim(), h = hIn.value.trim().toLowerCase(); if (!n && !h) return; if (h && !/^[0-9a-f]{64}$/.test(h)) { msg.textContent = "SHA-256 phải gồm 64 ký tự hex."; return; }
+      msg.textContent = ""; P.app_rules.push({ name: n || undefined, sha256: h || undefined, action: aSel.value, group: gSel.value || null }); nIn.value = hIn.value = ""; drawRules(); };
+
+    return E("div", {}, head("Ứng dụng & Khung giờ", "Hạn mức mỗi ngày, ngân sách theo nhóm và giờ được phép dùng máy."),
+      E("div", { class: "grid2" },
+        card(E("h3", {}, "Hạn mức mỗi ngày"), slider("Ngày thường", "weekday"), slider("Cuối tuần", "weekend"),
+          sel("Ân hạn trước khi khóa", [[0, "Không có"], [30, "30 giây"], [60, "60 giây"], [120, "2 phút"]], P.grace_sec, v => { P.grace_sec = v; }),
+          sel("Coi là nghỉ nếu không thao tác", [[120, "2 phút"], [300, "5 phút"], [600, "10 phút"], [900, "15 phút"]], P.idle_timeout_sec, v => { P.idle_timeout_sec = v; })),
+        card(E("h3", {}, "Ngân sách theo nhóm"), E("p", { class: "sub", style: "margin:0 0 10px" }, "Áp dụng khi nhóm trang web ở chế độ “Tính vào ngân sách” (mục Lọc web)."), lim("games", "🎮 Trò chơi (phút/ngày)"), lim("social", "💬 Mạng xã hội (phút/ngày)"))),
+      card(E("h3", {}, "Thời khóa biểu máy tính (bấm hoặc kéo để đổi, mỗi ô 30 phút)"), E("div", { class: "legend" }, E("span", {}, E("i", { class: "lg-on" }), "Được dùng"), E("span", {}, E("i", { class: "lg-off" }), "Khóa")),
+        E("div", { class: "scroll" }, grid),
+        E("div", { class: "row c", style: "margin-top:12px" }, E("button", { class: "btn soft sm", onclick: preset((d, s) => s >= 12 && s < 42) }, "Giờ học 6:00–21:00"), E("button", { class: "btn soft sm", onclick: preset(() => true) }, "Cho phép tất cả"), E("button", { class: "btn soft sm", onclick: preset(() => false) }, "Khóa tất cả"))),
+      card(E("h3", {}, "Luật ứng dụng"), E("label", { class: "f" }, "Chế độ", modeSel),
+        E("div", { class: "row" }, E("label", { class: "f sp" }, "Tên tệp", nIn), E("label", { class: "f sp" }, "SHA-256 (chống đổi tên)", hIn), E("label", { class: "f" }, "Nhóm", gSel), E("label", { class: "f" }, "Hành động", aSel), E("button", { class: "btn soft", style: "margin-bottom:12px", onclick: addRule }, "Thêm")),
+        E("table", {}, tbody)),
+      E("div", { class: "row c" }, E("button", { class: "btn", onclick: async () => { msg.textContent = ""; try { await savePolicy(P, "Đã lưu hạn mức và khung giờ"); show("apps"); } catch (e) { msg.textContent = e.message; } } }, "Lưu thay đổi")), msg);
+  }
+
+  // ================= LỌC WEB =================
+  async function web() {
+    const P = structuredClone(S.policy), msg = E("p", { class: "msg", role: "alert" });
+    const MODES = [["allow", "Cho phép"], ["block", "Chặn"], ["budget:games", "Tính vào ngân sách Trò chơi"], ["budget:social", "Tính vào ngân sách Mạng xã hội"]];
+    const cats = E("div", { class: "list" }, Object.entries(CAT).map(([k, [name, ic]]) => E("div", { class: "item" }, E("span", { "aria-hidden": "true" }, ic), E("div", { class: "body t" }, name),
+      E("select", { class: "auto", "aria-label": name, onchange: e => { P.categories[k] = e.target.value; } }, MODES.map(([v, t]) => E("option", { value: v, selected: P.categories[k] === v }, t))))));
+    const tbody = E("tbody"), draw = () => tbody.replaceChildren(...(P.domain_rules.length ? P.domain_rules.map((r, i) => E("tr", {}, E("td", {}, r.domain), E("td", {}, r.action === "block" ? "Chặn" : "Cho phép"), E("td", {}, E("button", { class: "btn soft sm", onclick: () => { P.domain_rules.splice(i, 1); draw(); } }, "Xóa")))) : [E("tr", {}, E("td", { class: "empty" }, "Chưa có luật riêng."))]));
+    draw();
+    const dIn = E("input", { type: "text", placeholder: "example.com", "aria-label": "Tên miền riêng" }), dAct = E("select", { class: "auto", "aria-label": "Hành động" }, E("option", { value: "block" }, "Chặn"), E("option", { value: "allow" }, "Cho phép"));
+    // ô thử tên miền: nhóm lấy từ server, quyết định tính theo cấu hình đang chỉnh (chưa lưu)
+    const res = E("p", { class: "sub", style: "margin:10px 0 0" }), tIn = E("input", { type: "text", placeholder: "facebook.com", "aria-label": "Tên miền cần kiểm tra" });
+    const test = async () => {
+      try { const r = await OGK.api("GET", "/api/classify?domain=" + encodeURIComponent(tIn.value)); let block, why;
+        const rule = P.domain_rules.filter(x => r.domain === x.domain || r.domain.endsWith("." + x.domain)).sort((a, b) => b.domain.length - a.domain.length)[0];
+        if (rule) { block = rule.action === "block"; why = "luật riêng của phụ huynh"; } else { const m = P.categories[r.category]; block = m === "block"; why = "nhóm “" + CAT[r.category][0] + "”" + (m.startsWith("budget:") ? " – tính vào ngân sách, chặn khi hết giờ" : ""); }
+        res.replaceChildren(E("span", { class: "chip " + (block ? "bad" : "ok") }, block ? "⛔ Bị chặn" : "✓ Cho phép"), "  " + r.domain + " – " + why);
+      } catch (e) { res.textContent = e.message; }
+    };
+    tIn.addEventListener("keydown", e => e.key === "Enter" && test());
+    return E("div", {}, head("Lọc web", "Chặn theo nhóm tên miền ngay ở bước phân giải DNS. Không đọc nội dung trang, không lưu địa chỉ đầy đủ."),
+      E("div", { class: "grid2" },
+        card(E("h3", {}, "Nhóm trang web"), cats, E("label", { class: "f inline", style: "margin:14px 0 0" }, E("span", { class: "switch" }, E("input", { type: "checkbox", checked: P.safesearch, onchange: e => { P.safesearch = e.target.checked; } }), E("span")), "Ép SafeSearch (Google, Bing, YouTube, DuckDuckGo)")),
+        E("div", {}, card(E("h3", {}, "Thử một tên miền"), E("div", { class: "row" }, E("div", { class: "sp" }, tIn), E("button", { class: "btn", onclick: test }, "Kiểm tra")), res),
+          card(E("h3", {}, "Luật tên miền riêng"), E("div", { class: "row" }, E("div", { class: "sp" }, dIn), dAct, E("button", { class: "btn soft", onclick: () => { const d = dIn.value.trim().toLowerCase(); if (!d) return; P.domain_rules.push({ domain: d, action: dAct.value }); dIn.value = ""; draw(); } }, "Thêm")), E("table", { style: "margin-top:10px" }, tbody)))),
+      E("div", { class: "row c" }, E("button", { class: "btn", onclick: async () => { msg.textContent = ""; try { await savePolicy(P, "Đã lưu luật lọc web"); } catch (e) { msg.textContent = e.message; } } }, "Lưu thay đổi")), msg);
+  }
+
+  // ================= BÁO CÁO =================
+  async function report() {
+    const days = E("select", { class: "auto", "aria-label": "Khoảng thời gian" }, [[7, "7 ngày"], [1, "Hôm nay"], [30, "30 ngày"]].map(([v, t]) => E("option", { value: v }, t)));
+    const out = E("div"); let last = null;
+    async function draw() {
+      const r = last = await OGK.api("GET", base + "/report?days=" + days.value), quotaSec = S.policy.daily_quota_min.weekday * 60, mx = Math.max(1, quotaSec, ...r.daily.map(d => d.seconds));
+      const plot = E("div", { class: "plot", role: "img", "aria-label": "Biểu đồ thời gian dùng máy theo ngày" }), axis = E("div", { class: "axis" });
+      r.daily.forEach((d, i) => { const bar = E("div", { class: "bar", title: d.day + ": " + OGK.fmt(d.seconds) }); bar.style.setProperty("--h", d.seconds / mx);
+        plot.append(E("div", { class: "col" + (i === r.daily.length - 1 ? " today" : "") }, E("div", { class: "val" }, d.seconds ? Math.round(d.seconds / 60) + "p" : ""), bar)); axis.append(E("span", {}, d.day.slice(8) + "/" + d.day.slice(5, 7))); });
+      const q = E("div", { class: "quota-line" }); q.style.setProperty("--q", quotaSec / mx); plot.append(q);
+      const rows = (arr, f) => arr.length ? arr.map(f) : [E("tr", {}, E("td", { class: "empty" }, "Chưa có dữ liệu."))];
+      const mxa = Math.max(1, ...r.top_apps.map(a => a.seconds)), mxd = Math.max(1, ...r.top_domains.map(d => d.count));
+      const meter = v => E("td", { class: "mcol", style: "width:35%" }, E("div", { class: "meter" }, E("i", { style: "width:" + Math.round(100 * v) + "%" })));
+      out.replaceChildren(card(E("h3", {}, "Thời gian dùng máy theo ngày (phút)"), plot, axis, E("p", { class: "legend" }, E("span", {}, E("i", { class: "lg-quota" }), "Hạn mức ngày thường: " + S.policy.daily_quota_min.weekday + " phút")), E("p", { class: "empty" }, "Tổng cộng: " + OGK.fmt(r.total_sec) + " trong " + r.days + " ngày.")),
+        E("div", { class: "grid2" }, card(E("h3", {}, "Ứng dụng dùng nhiều nhất"), E("table", {}, rows(r.top_apps, a => E("tr", {}, E("td", {}, a.name), meter(a.seconds / mxa), E("td", {}, OGK.fmt(a.seconds)))))),
+          card(E("h3", {}, "Trang web hay vào"), E("table", {}, rows(r.top_domains, d => E("tr", {}, E("td", {}, d.name), meter(d.count / mxd), E("td", {}, d.count + " lần")))))),
+        card(E("h3", {}, "Số lần bị chặn: " + r.blocked), E("small", {}, "Mỗi lần chặn, con đều được thấy lý do và người đặt luật.")));
+    }
+    days.addEventListener("change", draw);
+    const csv = () => { if (!last) return; const esc = v => { v = String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };    // chống CSV injection
+      const rows = [["loai", "ten", "gia_tri"], ...last.daily.map(d => ["ngay", d.day, d.seconds]), ...last.top_apps.map(a => ["ung_dung", a.name, a.seconds]), ...last.top_domains.map(d => ["ten_mien", d.name, d.count])];
+      const url = URL.createObjectURL(new Blob(["\ufeff" + rows.map(r => r.map(esc).join(",")).join("\n")], { type: "text/csv" })); E("a", { href: url, download: "bao-cao.csv" }).click(); URL.revokeObjectURL(url); };
+    await draw();
+    return E("div", {}, head("Báo cáo", "Con xem được cùng báo cáo này trên máy của con."), E("div", { class: "row c", style: "margin-bottom:14px" }, E("label", { class: "f inline", style: "margin:0" }, "Khoảng thời gian", days), E("button", { class: "btn soft sm", onclick: csv }, "Xuất CSV"), E("button", { class: "btn soft sm", onclick: () => window.print() }, "In / lưu PDF")), out);
+  }
+
+  // ================= YÊU CẦU =================
+  async function requests() {
+    await loadReqs(); const items = S.requests;
+    const one = r => { const mins = reqMinutes(r), isTime = r.kind === "more_time";
+      const title = isTime ? "Xin thêm " + mins + " phút" : "Báo chặn nhầm: " + r.subject;
+      if (r.status !== "pending") return card(E("div", { class: "row c" }, E("h3", { class: "sp", style: "margin:0" }, title), E("span", { class: "chip " + (r.status === "approved" ? "ok" : "bad") }, r.status === "approved" ? "Đã duyệt" : "Đã từ chối")),
+        E("p", { class: "empty" }, OGK.when(r.created_at) + (r.note ? " · “" + r.note + "”" : "")), r.response_text ? E("p", { class: "empty" }, "Bạn trả lời: " + r.response_text) : null);
+      const mIn = isTime ? E("input", { type: "number", min: 1, max: 240, value: mins, "aria-label": "Số phút cho thêm" }) : null, tIn = E("input", { type: "text", maxlength: 300, placeholder: "Lời nhắn cho con (tuỳ chọn)", "aria-label": "Lời nhắn cho con" });
+      const act = ok => async () => { try { await OGK.api("POST", "/api/requests/" + r.id + "/resolve", { approve: ok, response_text: tIn.value, minutes: mIn ? Math.max(1, Math.min(240, +mIn.value || 15)) : 15 }); OGK.toast(ok ? "Đã duyệt – hiệu lực trên máy con ngay" : "Đã từ chối"); show("requests"); } catch (e) { OGK.toast(e.message); } };
+      return card(E("div", { class: "row c" }, E("div", { class: "ico i-bad", "aria-hidden": "true" }, isTime ? "⏰" : "🌐"), E("div", { class: "sp" }, E("h3", { style: "margin:0" }, E("mark", {}, title)), E("small", {}, OGK.when(r.created_at) + (r.note ? " · “" + r.note + "”" : "")))),
+        E("div", { class: "row", style: "margin-top:12px" }, mIn ? E("label", { class: "f", style: "width:120px;margin:0" }, "Cho thêm (phút)", mIn) : null, E("label", { class: "f sp", style: "margin:0" }, "Trả lời con", tIn),
+          E("button", { class: "btn ok", onclick: act(true) }, "Duyệt"), E("button", { class: "btn line", onclick: act(false) }, "Từ chối")));
+    };
+    return E("div", {}, head("Yêu cầu từ con", "Con có thể xin thêm giờ hoặc báo một trang bị chặn nhầm, kèm lý do. Bạn duyệt hoặc từ chối: đây là cuộc trao đổi, không phải mệnh lệnh."), ...(items.length ? items.map(one) : [card(E("p", { class: "empty" }, "Con chưa gửi yêu cầu nào."))]));
+  }
+
+  // ================= ĐIỀU KHIỂN TỪ XA =================
+  async function remote() {
+    await loadKid(); const act = activeDevs();
+    if (!act.length) return E("div", {}, head("Điều khiển từ xa", "Gửi lệnh tới máy của con ở bất cứ đâu."), card(E("p", { class: "empty" }, "Chưa có máy nào được ghép đôi."), E("button", { class: "btn", onclick: () => { location.hash = "devices"; } }, "Ghép đôi máy")));
+    let dev = act[0]; const status = E("p", { class: "sub", style: "margin-top:16px" });
+    const setStatus = () => status.replaceChildren(E("span", { class: "dot " + OGK.live(dev.last_seen), "aria-hidden": "true" }), "Trạng thái: máy ", E("b", {}, dev.hostname), OGK.live(dev.last_seen) === "live" ? " đang online" : " chưa liên lạc gần đây", ", đồng bộ lần cuối ", OGK.ago(dev.last_seen), ". Khi mất mạng, máy vẫn áp dụng quy tắc đã có.");
+    setStatus();
+    const minSel = E("select", { class: "auto", "aria-label": "Số phút cộng thêm" }, [15, 30, 45, 60].map(m => E("option", { value: m, selected: m === 15 }, "+" + m + " phút")));
+    const row = (ico, cls, t, d, ...ctl) => E("div", { class: "item" }, E("div", { class: "ico " + cls, "aria-hidden": "true" }, ico), E("div", { class: "body" }, E("div", { class: "t" }, t), E("div", { class: "d" }, d)), ...ctl);
+    return E("div", {}, head("Điều khiển từ xa", "Gửi lệnh tới máy của con ở bất cứ đâu. Mọi lệnh đều hiển thị thông báo công khai cho con – không có điều khiển lén."),
+      act.length > 1 ? card(E("label", { class: "f", style: "margin:0" }, "Gửi tới máy", E("select", { onchange: e => { dev = act.find(x => String(x.id) === e.target.value); setStatus(); } }, act.map(x => E("option", { value: x.id }, x.hostname))))) : null,
+      E("div", { class: "list" },
+        row("⏸", "i-ok", "Cho nghỉ 15 phút", "Tạm dừng luật và đồng hồ giờ dùng để con nghỉ ngơi.", E("button", { class: "btn ok", onclick: () => sendCommand(dev, "pause", 15) }, "Gửi")),
+        row("⏳", "i-warn", "Cộng thêm giờ hôm nay", "Cho con thêm thời gian trong hạn mức của ngày hôm nay.", minSel, E("button", { class: "btn warn", onclick: () => sendCommand(dev, "add_time", +minSel.value) }, "Gửi")),
+        row("🔒", "i-bad", "Khóa máy ngay", "Khóa màn hình khi cần nhắc con dừng việc đang làm.", E("button", { class: "btn bad", onclick: () => sendCommand(dev, "lock") }, "Gửi")),
+        row("🔓", "i-pri", "Mở khóa", "Gỡ lệnh khóa và cho con dùng thêm 15 phút.", E("button", { class: "btn soft", onclick: () => sendCommand(dev, "unlock") }, "Gửi"))), status);
+  }
+
+  // ================= THIẾT BỊ =================
+  async function devices() {
+    await loadKid(); const code = E("p", { class: "code", "aria-live": "polite" });
+    const list = S.kid.devices.length ? S.kid.devices.map(d => card(E("div", { class: "dev-head" }, E("h3", { style: "margin:0" }, E("span", { class: "dot " + (d.revoked ? "off" : OGK.live(d.last_seen)), "aria-hidden": "true" }), d.hostname),
+      E("small", {}, d.revoked ? "Đã thu hồi" : "Thấy lần cuối " + OGK.ago(d.last_seen) + " · trạng thái: " + (d.state || "?"))),
+      d.revoked ? null : E("div", { class: "row", style: "margin-top:10px" }, E("button", { class: "btn soft sm", onclick: async () => { if (await OGK.confirm("Thu hồi thiết bị này?", "Máy sẽ bị cắt khỏi tài khoản của bạn và không nhận được luật mới. Muốn dùng lại phải ghép đôi bằng mã mới.", "Thu hồi", true)) { await OGK.api("DELETE", "/api/devices/" + d.id); show("devices"); } } }, "Thu hồi")))) : [card(E("p", { class: "empty" }, "Chưa có máy nào. Tạo mã ghép rồi cài agent trên máy của con."))];
+    return E("div", {}, head("Thiết bị & Ghép đôi", "Mỗi máy của con được ghép đôi bằng một mã dùng một lần. Việc ghép đôi là bước ghi nhận sự đồng ý của phụ huynh."),
+      card(E("h3", {}, "Ghép đôi máy mới"), E("button", { class: "btn", onclick: async () => { code.textContent = (await OGK.api("POST", base + "/pairing-code")).code; } }, "Tạo mã ghép (hiệu lực 10 phút)"), code,
+        E("small", {}, "Trên máy của con (quyền Administrator): ", E("code", {}, "install_windows.ps1 -Server https://… -Pin … -Code MÃ"))),
+      ...list,
+      card(E("h3", {}, "Xóa dữ liệu"), E("p", { class: "sub", style: "margin:0 0 10px" }, "Xóa toàn bộ dữ liệu sử dụng của con trên máy chủ và trong bộ đệm của agent. Dữ liệu cũng tự xóa sau 90 ngày."),
+        E("button", { class: "btn bad", onclick: async () => { if (await OGK.confirm("Xóa toàn bộ dữ liệu của con?", "Không thể khôi phục.", "Xóa dữ liệu", true)) { const r = await OGK.api("DELETE", base + "/data"); OGK.toast("Đã xóa. Đã báo " + r.devices_notified + " máy xóa bộ đệm."); } } }, "Xóa toàn bộ dữ liệu của con tôi")));
+  }
+
+  // ================= NHẬT KÝ =================
+  async function audit() {
+    const items = (await OGK.api("GET", base + "/audit")).items;
+    return E("div", {}, head("Nhật ký thay đổi", "Ai đã làm gì và khi nào. Con xem được phần tóm tắt, không thấy địa chỉ IP."),
+      card(E("div", { class: "scroll" }, E("table", {}, E("tr", {}, ...["Thời điểm", "Ai", "IP", "Hành động", "Chi tiết"].map(h => E("th", {}, h))), items.map(a => E("tr", {}, E("td", {}, OGK.when(a.ts)), E("td", {}, who(a.actor)), E("td", {}, a.ip), E("td", {}, a.action), E("td", {}, a.summary)))))));
+  }
+
+  // ================= HỒ SƠ & ĐỘ TUỔI =================
+  async function profile() {
+    const items = (await OGK.api("GET", base + "/audit")).items, enr = items.filter(a => a.action === "device_enrolled").pop(), cur = S.policy.age_band || S.kid.age_band;
+    const apply = async k => { const p = PRESET[k];
+      if (!(await OGK.confirm("Áp dụng mức “" + p.name + "” (" + k.replace("-", "–") + " tuổi)?", "Hạn mức, nhóm trang web và ngân sách sẽ đặt theo mức này. Lịch tuần và các luật riêng của bạn được giữ nguyên.", "Áp dụng"))) return;
+      const P = structuredClone(S.policy); P.age_band = k; P.daily_quota_min = { weekday: p.quota[0], weekend: p.quota[1] }; P.categories = { ...p.cats }; P.groups = Object.fromEntries(Object.entries(p.groups).map(([g, m]) => [g, { limit_min: m }]));
+      try { await savePolicy(P, "Đã áp dụng mức " + p.name); show("profile"); } catch (e) { OGK.toast(e.message); } };
+    return E("div", {}, head("Hồ sơ & Quy tắc theo độ tuổi", "Mức kiểm soát nên nới dần khi con lớn lên. Phần mềm là “giàn giáo tạm thời”, hướng tới việc con tự điều chỉnh."),
+      E("div", { class: "ages" }, Object.entries(PRESET).map(([k, p]) => E("button", { class: "age", "aria-pressed": cur === k, onclick: () => apply(k) }, E("small", {}, k.replace("-", "–") + " tuổi"), E("h4", {}, p.name), E("ul", {}, p.items.map(i => E("li", {}, i)))))),
+      E("div", { class: "consent" }, E("div", { class: "ico", "aria-hidden": "true" }, "✓"), E("div", {}, E("b", {}, "Đồng thuận đã ghi nhận"),
+        E("div", { style: "font-size:.9rem" }, enr ? "Bạn đã ghép đôi máy của con vào " + OGK.when(enr.ts) + " (ghi nhận sự đồng ý của phụ huynh theo Nghị định 13/2023/NĐ-CP). " : "Chưa ghép đôi máy nào. ",
+          "Hãy giải thích cho con biết phần mềm làm gì; con xem lại bất cứ lúc nào trong mục “Phần mềm này làm gì?” trên máy của con."))));
+  }
+
+  const PAGES = { overview, apps, web, report, requests, remote, devices, audit, profile };
+  await loadKid(); await Promise.all([loadPolicy(), loadReqs()]);
+  show(location.hash.slice(1) || "overview");
+})();

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Bảng điều khiển – OpenGuard Kids{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/">← Tất cả hồ sơ</a></p>
+<div class="shell" id="shell" data-child="{{ child_id }}">
+  <aside class="side">
+    <div class="who"><div class="av" id="av" aria-hidden="true">?</div><div><b id="kname">Hồ sơ</b><small id="kage"></small></div></div>
+    <nav class="nav" id="nav" aria-label="Các mục"></nav>
+  </aside>
+  <section class="page" id="panel" aria-live="polite"><p class="empty">Đang tải…</p></section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/child.js"></script>{% endblock %}

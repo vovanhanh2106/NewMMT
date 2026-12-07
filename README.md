@@ -34,10 +34,12 @@ export OGK_DEV=1                                 # chỉ khi thử bằng HTTP
 uvicorn ogk_server.main:app --port 8000
 ```
 Mở `http://127.0.0.1:8000/login` (demo: `phuhuynh@demo.vn` / `MatKhauDemo2026`).
-EOF
+Hoặc dùng lệnh ./chay_server.bat để chạy nhanh
 
 ### 4. Chạy máy trẻ để thử
+Mở terminal mới 
 ```bash
+cd agent
 pip install psutil pystray Pillow websockets pywin32
 $env:OGK_HOME = "$env:USERPROFILE\ogk-test"
 python -m ogk_agent enroll --server http://127.0.0.1:8000 --pin dev --code <Mã ghép>
@@ -48,6 +50,7 @@ python -m ogk_agent run
 Mở giao diện cho trẻ\n
 Mở terminal mới và hướng đến thư mục agent như cái trên
 ```bash
+cd agent
 $env:OGK_HOME = "$env:USERPROFILE\ogk-test"
 python -m ogk_agent tray
 ```

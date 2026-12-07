@@ -24,7 +24,34 @@
 | Báo cáo chính, M1–M6 số liệu, ảnh Wireshark, video, phân công % | **Nhóm tự thực hiện** (có khung sẵn trong `docs/`) |
 
 ## Cài đặt trong 15 phút
+### 3. Chạy server để thử
+```bash
+python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
+cd server                                                # các lệnh dưới đây chạy trong thư mục server
+pip install -r requirements.txt
+python seed.py                                   # tạo tài khoản demo và mã ghép
+export OGK_DEV=1                                 # chỉ khi thử bằng HTTP
+uvicorn ogk_server.main:app --port 8000
+```
+Mở `http://127.0.0.1:8000/login` (demo: `phuhuynh@demo.vn` / `MatKhauDemo2026`).
+EOF
 
+### 4. Chạy máy trẻ để thử
+```bash
+pip install psutil pystray Pillow websockets pywin32
+$env:OGK_HOME = "$env:USERPROFILE\ogk-test"
+python -m ogk_agent enroll --server http://127.0.0.1:8000 --pin dev --code <Mã ghép>
+$f = "$env:OGK_HOME\config.json"
+(Get-Content $f) -replace '"dns_port": 53','"dns_port": 5353' | Set-Content $f
+python -m ogk_agent run
+```
+Mở giao diện cho trẻ\n
+Mở terminal mới và hướng đến thư mục agent như cái trên
+```bash
+$env:OGK_HOME = "$env:USERPROFILE\ogk-test"
+python -m ogk_agent tray
+```
+Biểu tượng OGK (hình tròn xanh) hiện ở khay hệ thống, nằm cạnh đồng hồ. Nếu không thấy, bấm mũi tên ^ để mở phần biểu tượng ẩn. Bấm vào biểu tượng để mở trang của trẻ.
 ### 1. Máy chủ (Windows/Linux, Python 3.11+)
 ```bash
 python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate

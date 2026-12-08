@@ -33,8 +33,28 @@ python seed.py                                   # tạo tài khoản demo và m
 export OGK_DEV=1                                 # chỉ khi thử bằng HTTP
 uvicorn ogk_server.main:app --port 8000
 ```
+
 Mở `http://127.0.0.1:8000/login` (demo: `phuhuynh@demo.vn` / `MatKhauDemo2026`).
 Hoặc dùng lệnh ./chay_server.bat để chạy nhanh
+Để mở trong điện thoại:
+
+Lấy địa chỉ IP: chạy ipconfig và ghi lại dòng IPv4 Address, ví dụ 192.168.1.25.
+Mở cổng cho máy khác vào. Trong PowerShell mở bằng Run as Administrator:
+powershell
+New-NetFirewallRule -DisplayName "OGK server" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private
+
+Nếu mạng của bạn đang là "Public", đổi -Profile Private thành -Profile Any.
+
+Chạy server nhận kết nối từ ngoài. Trong thư mục server, với (.venv) bật:
+powershell
+```bash
+$env:OGK_DEV = "1"
+uvicorn ogk_server.main:app --host 0.0.0.0 --port 8000
+```
+
+Chữ --host 0.0.0.0 là bắt buộc, nếu thiếu thì máy 2 không vào được.
+Ở trên điện thoại:
+Điện thoại cùng Wi-Fi với máy 1, mở trình duyệt vào http://<IP máy 1>:8000/login (ví dụ http://192.168.1.25:8000/login).
 
 ### 4. Chạy máy trẻ để thử
 Mở terminal mới 

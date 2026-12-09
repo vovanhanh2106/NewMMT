@@ -207,10 +207,10 @@
       E("small", {}, d.revoked ? "Đã thu hồi" : "Thấy lần cuối " + OGK.ago(d.last_seen) + " · trạng thái: " + (d.state || "?"))),
       d.revoked ? null : E("div", { class: "row", style: "margin-top:10px" }, E("button", { class: "btn soft sm", onclick: async () => { if (await OGK.confirm("Thu hồi thiết bị này?", "Máy sẽ bị cắt khỏi tài khoản của bạn và không nhận được luật mới. Muốn dùng lại phải ghép đôi bằng mã mới.", "Thu hồi", true)) { await OGK.api("DELETE", "/api/devices/" + d.id); show("devices"); } } }, "Thu hồi")))) : [card(E("p", { class: "empty" }, "Chưa có máy nào. Tạo mã ghép rồi cài agent trên máy của con."))];
     return E("div", {}, head("Thiết bị & Ghép đôi", "Mỗi máy của con được ghép đôi bằng một mã dùng một lần. Việc ghép đôi là bước ghi nhận sự đồng ý của phụ huynh."),
-      card(E("h3", {}, "Ghép đôi máy mới"), E("button", { class: "btn", onclick: async () => { code.textContent = (await OGK.api("POST", base + "/pairing-code")).code; } }, "Tạo mã ghép (hiệu lực 10 phút)"), code,
-        E("small", {}, "Trên máy của con (quyền Administrator): ", E("code", {}, "install_windows.ps1 -Server https://… -Pin … -Code MÃ"))),
+      card(E("h2", {}, "Ghép đôi máy mới"), E("button", { class: "btn", onclick: async () => { code.textContent = (await OGK.api("POST", base + "/pairing-code")).code; } }, "Tạo mã ghép (hiệu lực 10 phút)"), code),
+        // E("small", {}, "Trên máy của con (quyền Administrator): ", E("code", {}, "install_windows.ps1 -Server https://… -Pin … -Code MÃ"))),
       ...list,
-      card(E("h3", {}, "Xóa dữ liệu"), E("p", { class: "sub", style: "margin:0 0 10px" }, "Xóa toàn bộ dữ liệu sử dụng của con trên máy chủ và trong bộ đệm của agent. Dữ liệu cũng tự xóa sau 90 ngày."),
+      card(E("h2", {}, "Xóa dữ liệu"), E("p", { class: "sub", style: "margin:0 0 10px" }, "Xóa toàn bộ dữ liệu sử dụng của con trên máy chủ và trong bộ đệm của agent. Dữ liệu cũng tự xóa sau 90 ngày."),
         E("button", { class: "btn bad", onclick: async () => { if (await OGK.confirm("Xóa toàn bộ dữ liệu của con?", "Không thể khôi phục.", "Xóa dữ liệu", true)) { const r = await OGK.api("DELETE", base + "/data"); OGK.toast("Đã xóa. Đã báo " + r.devices_notified + " máy xóa bộ đệm."); } } }, "Xóa toàn bộ dữ liệu của con tôi")));
   }
 

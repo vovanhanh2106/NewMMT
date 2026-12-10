@@ -13,7 +13,7 @@ APP_TYPES = {"app_start", "app_stop", "blocked_app"}
 DOMAIN_TYPES = {"domain_query", "blocked_domain"}
 
 # Các loại còn lại dùng token hệ thống cố định (không chứa dữ liệu cá nhân). Quy ước:
-#   quota_warning: warn_10m | warn_5m | warn_1m | clock_changed | tray_missing | agent_stopped | agent_uninstalled
+#   quota_warning: warn_10m | warn_5m | warn_1m | clock_changed | tray_missing | agent_stopped | agent_uninstalled | policy_rejected | dns_changed
 #   locked: quota | schedule | parent_command      override_granted: add_time | unlock | parent_pause
 #   unlock_request: more_time | unblock (hoặc tên miền cấp hai)
 SYSTEM_SUBJECT_RE = re.compile(r"^[a-z0-9_]{1,40}$")

@@ -10,10 +10,10 @@ from .local_api import LocalApi
 from .store import Store
 from .sync import ApiClient, ApiError, ws_loop
 from .timeguard import TimeGuard
-from .upstream import UdpUpstream
+from .upstream import DohUpstream, UdpUpstream
 from .winplatform import ServicePlatform, TrayBridge, has_interactive_user, spawn_tray
 from ogk_common.classify import load_classification
-from ogk_common.policy import verify_envelope
+from ogk_common.policy import validate_policy, verify_envelope
 from . import __version__
 
 log = logging.getLogger("ogk.runtime")
@@ -31,7 +31,8 @@ class AgentRuntime:
         self.client = ApiClient(self.cfg["server_url"], self.cfg["pin_sha256"], self.sec, on_secrets=C.save_secrets) if self.cfg["server_url"] else None
         host = (self.cfg["server_url"].split("//")[-1].split(":")[0]) if self.cfg["server_url"] else ""
         self.dnsfilter = DnsFilter(load_classification(), extra_allow=(host,) if host and not host.replace(".", "").isdigit() else ())
-        self.dns = DnsProxy(self.dnsfilter, UdpUpstream(self.cfg["upstream"]), lambda: self.enforcer.policy,
+        upstream = DohUpstream(self.cfg["doh_url"]) if self.cfg.get("upstream_mode") == "doh" else UdpUpstream(self.cfg["upstream"])
+        self.dns = DnsProxy(self.dnsfilter, upstream, self.enforcer.policy_for_dns,
                             lambda: self.enforcer.exhausted, self.enforcer.on_dns_decision, port=self.cfg["dns_port"])
         self.local = LocalApi(self, self.cfg["local_port"])
         self.stop = threading.Event()
@@ -56,6 +57,11 @@ class AgentRuntime:
         key = C.policy_key(self.sec)
         if not verify_envelope(env, key, self.cfg["device_id"]):
             log.error("Từ chối chính sách: chữ ký không hợp lệ")
+            self.enforcer.emit("quota_warning", "policy_rejected")
+            return False
+        errs = validate_policy(env["policy"])
+        if errs:     # chữ ký đúng nhưng nội dung hỏng: không nhận, giữ chính sách cũ (tick() sẽ không bị lỗi mỗi giây)
+            log.error("Từ chối chính sách sai định dạng: %s", errs)
             self.enforcer.emit("quota_warning", "policy_rejected")
             return False
         cur = (self.enforcer.policy or {}).get("version", 0)
@@ -136,11 +142,26 @@ class AgentRuntime:
                 log.error("Không hiển thị được biểu tượng khay – agent tự dừng (NT1)")
                 self.stop.set()
 
+    # ---------- giữ cấu hình DNS (chỉ khi cài thật: config enforce_network=true) ----------
+    def _net_watchdog(self):
+        """Mạng mới/DHCP có thể ghi đè DNS về router => bộ lọc bị bỏ qua. Mỗi 60 s kiểm tra, nếu lệch thì đặt lại và ghi sự kiện."""
+        from . import netenforce as N
+        while not self.stop.wait(60):
+            try:
+                if not N.dns_is_loopback():
+                    N.set_dns_to_loopback()
+                    self.enforcer.emit("quota_warning", "dns_changed")
+                    log.warning("DNS bị đổi khỏi 127.0.0.1 – đã đặt lại")
+            except Exception:
+                log.exception("net watchdog")
+
     # ---------- chạy ----------
     def run(self):
-        with open(C.home() / "local_token", "w") as f: f.write(self.local.token)
+        with open(C.public_dir() / "local_token", "w") as f: f.write(self.local.token)     # Tray đọc được; secrets.bin thì không
         self.local.start(); self.dns.start()
         threading.Thread(target=self._sync_loop, daemon=True, name="ogk-sync").start()
+        if self.cfg.get("enforce_network") and os.name == "nt":
+            threading.Thread(target=self._net_watchdog, daemon=True, name="ogk-net").start()
         if self.client:
             threading.Thread(target=ws_loop, args=(self.client, self.handle_message, self.stop), daemon=True, name="ogk-ws").start()
         self.platform.notify("OpenGuard Kids đang chạy", "Chương trình giúp em dùng máy an toàn. Em bấm vào biểu tượng để xem nó ghi gì nhé.", "info")

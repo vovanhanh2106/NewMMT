@@ -53,6 +53,14 @@ class Enforcer:
     def mark_synced(self) -> None:
         self.last_sync_ts = self.tg.now()
 
+    def policy_for_dns(self) -> dict | None:
+        """Chính sách mà bộ lọc DNS nhìn thấy. Khi phụ huynh bấm 'Cho nghỉ' (lệnh pause, giữ ở máy) thì lọc DNS cũng phải tạm dừng,
+        nếu không trẻ vẫn bị chặn web trong lúc ứng dụng/thời gian đã được nới. Dùng giờ TIN CẬY (chống chỉnh đồng hồ)."""
+        pol = self.policy
+        if pol and self.paused_until > self.tg.now():
+            return {**pol, "paused_until": 4_102_444_800}      # năm 2100: DnsFilter coi là đang tạm nghỉ
+        return pol
+
     # ---------- sự kiện ----------
     def emit(self, type_: str, subject: str, dur: int = 0) -> None:
         ev = {"ts": int(self.tg.now()), "type": type_, "subject": subject, "duration_sec": int(dur)}

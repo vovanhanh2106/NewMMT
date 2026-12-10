@@ -1,11 +1,18 @@
 """API cục bộ 127.0.0.1:47600 cho Tray & trang cho trẻ. Chặn DNS-rebinding (kiểm tra Host) và yêu cầu token cục bộ."""
 from __future__ import annotations
-import json, logging, secrets, threading
+import json, logging, os, secrets, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from . import kidpages
 
 log = logging.getLogger("ogk.local")
+
+
+# Chống DNS-rebinding: chỉ nhận Host là 127.0.0.1/localhost. Khi thử trong GitHub Codespaces, trình duyệt truy cập qua tên miền chuyển tiếp
+# cổng (xxx-47600.app.github.dev) nên cần khai báo thêm bằng biến môi trường OGK_LOCAL_HOSTS (phân tách bằng dấu phẩy). KHÔNG đặt khi cài thật.
+def allowed_hosts() -> set[str]:
+    extra = {h.strip().lower() for h in os.environ.get("OGK_LOCAL_HOSTS", "").split(",") if h.strip()}
+    return {"127.0.0.1", "localhost"} | extra
 
 
 class LocalApi:
@@ -21,7 +28,7 @@ class LocalApi:
             def log_message(self, *a): pass
             def _ok(self):
                 host = (self.headers.get("Host") or "").split(":")[0]
-                if host not in ("127.0.0.1", "localhost"):
+                if host.lower() not in allowed_hosts():
                     return False
                 q = parse_qs(urlparse(self.path).query)
                 tok = self.headers.get("X-OGK-Token") or (q.get("t") or [""])[0] or self._cookie()

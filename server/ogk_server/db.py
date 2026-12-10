@@ -112,6 +112,7 @@ class Event(Base):
     subject: Mapped[str] = mapped_column(String(253))
     duration_sec: Mapped[int] = mapped_column(Integer, default=0)
     policy_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    __table_args__ = (Index("ix_events_child_ts_type", "child_id", "ts", "type"),)   # cùng chỉ mục với migration 002
 
 
 class IngestBatch(Base):

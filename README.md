@@ -1,115 +1,75 @@
-# OpenGuard Kids – Công cụ đồng hành, không phải phần mềm theo dõi lén
+# OpenGuard Kids – Quản lý máy tính trẻ em (đồ án Mạng máy tính)
 
-Ứng dụng hỗ trợ phụ huynh và trẻ em cùng thống nhất thời gian dùng máy Windows 10/11. Kiến trúc client–server: **OGK-Agent** (dịch vụ Windows + Tray) ↔ **OGK-Server** (FastAPI + SQLite) ↔ **Dashboard** web (dùng được trên điện thoại).
+Phần mềm **minh bạch, có sự đồng ý của phụ huynh**, giúp phụ huynh đặt giờ dùng máy, lọc web theo độ tuổi, kiểm soát ứng dụng và xem báo cáo cho máy Windows của con. Không ẩn mình, không ghi bàn phím/màn hình/nội dung: trẻ luôn thấy biểu tượng ở khay hệ thống và xem được phần mềm ghi nhận gì.
+
+> **Trạng thái (bản 1.1):** 83 test tự động đạt trên Linux, kể cả một kịch bản end-to-end thật (HTTPS ghim chứng chỉ ⇄ agent ⇄ WebSocket ⇄ DNS qua UDP). Các phần chỉ có trên Windows (dịch vụ, Tray, khóa máy, firewall, đổi DNS) **chưa được chạy thử** – xem [`docs/KIEM_THU_WINDOWS.md`](docs/KIEM_THU_WINDOWS.md). Đánh giá chi tiết so với đề: [`docs/DANH_GIA_DO_AN.md`](docs/DANH_GIA_DO_AN.md).
+
+## 1. Bắt đầu nhanh (chọn đúng môi trường của bạn)
+
+| Bạn dùng | Làm gì | Đọc |
+|---|---|---|
+| **GitHub Codespaces** (Linux, trên web) | Chạy máy chủ + dashboard + test + agent thử (không Tray/khóa máy) | [Hướng dẫn mục A](docs/HUONG_DAN_CAI_DAT.md#a-github-codespaces) |
+| **VS Code trên Windows** | Chạy máy chủ thử, test; **cài agent thật** lên máy Windows | [mục B](docs/HUONG_DAN_CAI_DAT.md#b-vs-code-trên-windows-máy-của-cộng-sự) và [mục C](docs/HUONG_DAN_CAI_DAT.md#c-cài-agent-thật-lên-máy-windows-của-trẻ) |
+
+Cách nhanh nhất để thấy hệ thống chạy (Codespaces hoặc Linux/macOS):
+
+```bash
+bash scripts/setup.sh          # cài thư viện (1 lần)
+bash scripts/run_server.sh     # tạo tài khoản demo + chạy máy chủ, in ra MÃ GHÉP
+bash scripts/run_tests.sh      # (terminal khác) chạy 83 test, lưu minh chứng vào docs/evidence/
+```
+Windows (VS Code): `scripts\setup.bat`, rồi `scripts\run_server.bat`, `scripts\run_tests.bat`.
+
+Tài khoản demo: `phuhuynh@demo.vn` / `MatKhauDemo2026` (đổi ngay nếu máy chủ mở ra Internet).
+
+## 2. Kiến trúc
 
 ```
-/common      mã dùng chung: chính sách + chữ ký HMAC, lược đồ sự kiện, phân loại (216 tên miền / 5 nhóm có dữ liệu + "chưa phân loại")
-/agent       OGK-Agent: enforcer, DNS proxy 127.0.0.1:53, kiểm soát ứng dụng (SHA-256), Tray, dịch vụ Windows, script cài đặt
-/server      OGK-Server: FastAPI, SQLAlchemy, WebSocket lệnh khẩn, báo cáo, nhật ký kiểm toán, tác vụ xóa sau 90 ngày
-/dashboard   giao diện phụ huynh (Jinja2 + JS thuần, CSP chặt): thanh bên 9 mục (Tổng quan, Ứng dụng & Khung giờ, Lọc web, Báo cáo, Yêu cầu,
-             Điều khiển từ xa, Thiết bị, Nhật ký, Hồ sơ & Độ tuổi). Màn hình của trẻ (vòng tròn thời gian, xin thêm giờ) do agent phục vụ: kidpages.py
-/tests       57 test: unit + 7 kịch bản tích hợp agent + 9 kịch bản tích hợp API server
-/docs        PRIVACY.md, PRIVACY_TRE_EM.md, THREATMODEL.md, BaoCaoKyThuatMang.md (M1–M6), AI_USAGE.md
-/demo        kịch bản video
-/tools       đo hiệu năng DNS/CPU/RAM, nhập danh sách chặn
+ Máy Windows của trẻ                                   Máy chủ (FastAPI)              Phụ huynh
+┌───────────────────────────────────────┐   HTTPS/TLS1.2+   ┌──────────────────┐   ┌───────────────┐
+│ Dịch vụ OGK (SYSTEM, tự khởi động lại) │ ── nhịp tim 60 s ─►│ API + SQLite     │◄──│ Dashboard web │
+│  • Enforcer: giờ, hạn mức, ứng dụng    │ ◄─ WebSocket ──────│ chính sách ký    │   │ (điện thoại/PC)│
+│  • DNS proxy 127.0.0.1:53 + bộ lọc     │  (lệnh khẩn <5 s)  │ HMAC, kiểm toán  │   └───────────────┘
+│  • DoH upstream, watchdog DNS          │                    └──────────────────┘
+│ Tray (quyền người dùng): biểu tượng,   │
+│  thông báo, trang "Hôm nay em đã dùng" │
+└───────────────────────────────────────┘
 ```
+Điểm then chốt: chính sách do máy chủ **ký HMAC** gắn với từng thiết bị; agent từ chối chính sách sai chữ ký/sai định dạng/phiên bản cũ; mất mạng vẫn cưỡng chế theo chính sách đã lưu; đồng hồ hệ thống bị chỉnh được phát hiện (mốc đơn điệu).
 
-## Trạng thái kiểm chứng (đọc trước khi nộp)
+## 3. Cấu trúc thư mục
 
-| Thành phần | Trạng thái |
+| Thư mục | Nội dung |
 |---|---|
-| Logic lõi (thời gian, hạn mức, lịch 7×48, ân hạn, chống chỉnh giờ, chặn app theo hash, lọc DNS + SafeSearch + DoH, DNS proxy qua UDP thật, hàng đợi sự kiện idempotent, bảo mật server) | **Đã chạy: 48 test đạt** |
-| Server FastAPI/SQLAlchemy + 9 test API | Đã viết, **chưa chạy** (cần `pip install`); chạy `pytest tests` trên máy nhóm |
-| Windows service, Tray, `netenforce`, script PowerShell | Đã viết, **chưa chạy trên Windows** – cần thử trên máy sạch |
-| Báo cáo chính, M1–M6 số liệu, ảnh Wireshark, video, phân công % | **Nhóm tự thực hiện** (có khung sẵn trong `docs/`) |
+| `common/` | Gói `ogk_common` dùng chung: lập lịch/hạn mức (`timeeval`), chính sách + chữ ký, phân loại tên miền (`data/classification.csv`, 216 mục), sự kiện |
+| `agent/` | Agent Windows: `enforcer`, `dnsproxy/dnsfilter`, `upstream` (UDP/DoH), `app_control`, `netenforce`, `tray`, `service`, `install_windows.ps1`, `uninstall_windows.ps1` |
+| `server/` | FastAPI: `app.py`, `db.py`, `migrations.py`, `security.py`, `reports.py`; `seed.py`, `migrate.py`, `gen_cert.py` |
+| `dashboard/` | Giao diện phụ huynh (HTML/JS thuần, CSP chặt) |
+| `tests/` | 83 test: đơn vị, tích hợp, `test_e2e_live.py` (hệ thống thật) |
+| `tools/` | Đo độ trễ DNS, đo CPU/RAM agent, nhập danh sách chặn |
+| `scripts/` | `setup`, `run_server`, `run_tests`, `agent_dev` cho Linux (`.sh`) và Windows (`.bat`) |
+| `docs/` | Đánh giá, hướng dẫn, mô hình đe dọa, quyền riêng tư, báo cáo mạng, checklist nộp bài |
 
-## Cài đặt trong 15 phút
-### 3. Chạy server để thử
+## 4. Cấu hình máy chủ (biến môi trường)
+
+| Biến | Ý nghĩa | Mặc định |
+|---|---|---|
+| `OGK_DEV=1` | Chạy HTTP thuần để thử (cookie không đặt cờ Secure, bật `/api/docs`). **Không dùng khi triển khai** | tắt |
+| `OGK_ALLOW_REGISTRATION=0` | Tắt đăng ký tài khoản mới (**bật khi mở cổng ra Internet/Codespaces public**) | bật |
+| `OGK_DATA_DIR` | Nơi lưu CSDL và khóa | `server/data` |
+| `OGK_SECRET`, `OGK_DATA_KEY` | Khóa ký phiên / khóa AES-GCM (nếu không đặt sẽ tự sinh vào `OGK_DATA_DIR`) | tự sinh |
+| `OGK_DB_URL` | Chuỗi kết nối CSDL | SQLite trong `OGK_DATA_DIR` |
+
+Agent: `python -m ogk_agent config show` / `config set <khóa> <giá trị>` (vd. `upstream_mode doh`, `dns_port 5353`).
+
+## 5. Lệnh hay dùng
+
 ```bash
-python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
-cd server                                                # các lệnh dưới đây chạy trong thư mục server
-pip install -r requirements.txt
-python seed.py                                   # tạo tài khoản demo và mã ghép
-export OGK_DEV=1                                 # chỉ khi thử bằng HTTP
-uvicorn ogk_server.main:app --port 8000
+python server/seed.py          # tạo/tái sử dụng tài khoản demo + hồ sơ "Bé An" + MÃ GHÉP mới (10 phút)
+python server/migrate.py       # in/áp dụng phiên bản CSDL
+python -m pytest tests -v      # toàn bộ test (cần đã cài: pip install -r requirements.txt)
+python tools/measure_dns_latency.py --proxy 127.0.0.1 --proxy-port 5353   # số liệu M4
 ```
 
-Mở `http://127.0.0.1:8000/login` (demo: `phuhuynh@demo.vn` / `MatKhauDemo2026`).
-Hoặc dùng lệnh ./chay_server.bat để chạy nhanh
-Để mở trong điện thoại:
-
-Lấy địa chỉ IP: chạy ipconfig và ghi lại dòng IPv4 Address, ví dụ 192.168.1.25.
-Mở cổng cho máy khác vào. Trong PowerShell mở bằng Run as Administrator:
-powershell
-New-NetFirewallRule -DisplayName "OGK server" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private
-
-Nếu mạng của bạn đang là "Public", đổi -Profile Private thành -Profile Any.
-
-Chạy server nhận kết nối từ ngoài. Trong thư mục server, với (.venv) bật:
-powershell
-```bash
-$env:OGK_DEV = "1"
-uvicorn ogk_server.main:app --host 0.0.0.0 --port 8000
-```
-
-Chữ --host 0.0.0.0 là bắt buộc, nếu thiếu thì máy 2 không vào được.
-Ở trên điện thoại:
-Điện thoại cùng Wi-Fi với máy 1, mở trình duyệt vào http://<IP máy 1>:8000/login (ví dụ http://192.168.1.25:8000/login).
-
-### 4. Chạy máy trẻ để thử
-Mở terminal mới 
-```bash
-cd agent
-pip install psutil pystray Pillow websockets pywin32
-$env:OGK_HOME = "$env:USERPROFILE\ogk-test"
-python -m ogk_agent enroll --server http://127.0.0.1:8000 --pin dev --code <Mã ghép>
-$f = "$env:OGK_HOME\config.json"
-(Get-Content $f) -replace '"dns_port": 53','"dns_port": 5353' | Set-Content $f
-python -m ogk_agent run
-```
-Mở giao diện cho trẻ\n
-Mở terminal mới và hướng đến thư mục agent như cái trên
-```bash
-cd agent
-$env:OGK_HOME = "$env:USERPROFILE\ogk-test"
-python -m ogk_agent tray
-```
-Biểu tượng OGK (hình tròn xanh) hiện ở khay hệ thống, nằm cạnh đồng hồ. Nếu không thấy, bấm mũi tên ^ để mở phần biểu tượng ẩn. Bấm vào biểu tượng để mở trang của trẻ.
-### 1. Máy chủ (Windows/Linux, Python 3.11+)
-```bash
-python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
-cd server                                                # các lệnh dưới đây chạy trong thư mục server
-pip install -r requirements.txt
-python gen_cert.py <IP-hoặc-hostname-máy-chủ>             # in ra MÃ GHIM SHA-256 – lưu lại cho agent
-python seed.py                                           # tài khoản demo + mã ghép (hoặc tự đăng ký ở /login)
-uvicorn ogk_server.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile data/server.key --ssl-certfile data/server.crt
-```
-Mở `https://<máy chủ>:8443/login`. **Tài khoản demo:** `phuhuynh@demo.vn` / `MatKhauDemo2026`.
-Biến môi trường (production): `OGK_SECRET`, `OGK_DATA_KEY` (base64 32 byte), `OGK_ALLOW_REGISTRATION=0` sau khi tạo xong tài khoản. `OGK_DEV=1` chỉ dùng khi phát triển (cho HTTP).
-
-### 2. Máy của trẻ (Windows 10/11 x64, PowerShell *Run as Administrator*)
-Điều kiện: tài khoản của trẻ **không** thuộc nhóm Administrators; trẻ đã được thông báo và đồng ý đồng hành.
-```powershell
-cd agent
-.\install_windows.ps1 -Server https://<máy chủ>:8443 -Pin <MÃ GHIM> -Code <MÃ GHÉP 8 KÝ TỰ>
-```
-Script tạo thư mục `%ProgramData%\OpenGuardKids` (ACL), venv, ghép đôi (= ghi nhận sự đồng ý của phụ huynh), cài dịch vụ + tự khởi động lại, Tray tự chạy, trỏ DNS về 127.0.0.1, đặt chính sách tắt DoH của trình duyệt và luật firewall chặn cổng 53 ra ngoài. Gỡ: `.\uninstall_windows.ps1` (hỏi mật khẩu phụ huynh).
-
-Chạy thử không cần dịch vụ (cổng DNS cao, không cần admin): đặt `dns_port` trong `config.json` rồi `python -m ogk_agent run`.
-
-### 3. Kiểm thử
-```bash
-pip install -r server/requirements.txt -e common
-python -m unittest discover -s tests -v        # hoặc: pytest tests
-```
-
-## Quyết định thiết kế chính
-- **DNS proxy cục bộ** làm cơ chế lọc web (so sánh 4 phương án ở `docs/BaoCaoKyThuatMang.md`): chặn HTTPS không cần giải mã TLS, hợp NT2.
-- **Chính sách ký HMAC gắn `device_id`**; agent từ chối chính sách sai chữ ký hoặc phiên bản thấp hơn.
-- **Giờ tin cậy = neo máy chủ + đồng hồ đơn điệu** (chống chỉnh giờ).
-- **fail-open sau 7 ngày mất liên lạc** (cấu hình được; lý do ở M5).
-- Sự kiện đúng **7 trường**, `subject` là tên miền cấp hai/tên ứng dụng; máy chủ từ chối URL đầy đủ. Quy ước token hệ thống cho sự kiện `quota_warning`/`locked`/`override_granted` nêu ở `ogk_common/events.py`.
-- Không có chế độ ẩn: nếu Tray không hiển thị được, agent **tự dừng** (chống stalkerware).
-
-## Giới hạn đã biết
-Không có DNS-over-TCP phía proxy (phản hồi nhỏ, hiếm khi cần); không lọc URL theo đường dẫn; truy cập bằng IP trực tiếp, VPN và quản trị viên cục bộ không bị chặn được (xem M3); chỉnh giờ *tiến* khi ngoại tuyến lâu chỉ được phát hiện ở lần đồng bộ kế tiếp; bộ phân loại 216 mục chỉ là khởi đầu – dùng `tools/import_blocklist.py` để nạp danh sách riêng (không dùng tên miền người lớn trong bộ test nộp bài).
+## 6. Pháp lý & đạo đức
+Ghép đôi = ghi nhận phụ huynh đồng ý (Nghị định 13/2023/NĐ-CP). Dữ liệu tối thiểu, lưu 90 ngày, xóa được. Xem [`docs/PRIVACY.md`](docs/PRIVACY.md), [`docs/PRIVACY_TRE_EM.md`](docs/PRIVACY_TRE_EM.md), [`docs/THREATMODEL.md`](docs/THREATMODEL.md). Khai báo AI: [`docs/AI_USAGE.md`](docs/AI_USAGE.md). Đường dây bảo vệ trẻ em: **111**.

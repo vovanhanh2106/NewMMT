@@ -1,7 +1,15 @@
 __pycache__/
 *.pyc
 .venv/
+.pytest_cache/
 server/data/
 *.db
 *.db-wal
 *.db-shm
+*.egg-info/
+build/
+# bí mật/khóa: KHÔNG bao giờ commit
+*.key
+*.secret
+.secret
+.datakey

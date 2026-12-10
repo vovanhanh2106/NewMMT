@@ -190,11 +190,12 @@
     const setStatus = () => status.replaceChildren(E("span", { class: "dot " + OGK.live(dev.last_seen), "aria-hidden": "true" }), "Trạng thái: máy ", E("b", {}, dev.hostname), OGK.live(dev.last_seen) === "live" ? " đang online" : " chưa liên lạc gần đây", ", đồng bộ lần cuối ", OGK.ago(dev.last_seen), ". Khi mất mạng, máy vẫn áp dụng quy tắc đã có.");
     setStatus();
     const minSel = E("select", { class: "auto", "aria-label": "Số phút cộng thêm" }, [15, 30, 45, 60].map(m => E("option", { value: m, selected: m === 15 }, "+" + m + " phút")));
+    const pauseSel = E("select", { class: "auto", "aria-label": "Thời lượng tạm nghỉ" }, [[15, "15 phút"], [30, "30 phút"], [60, "1 giờ"], [120, "2 giờ"]].map(([m, l]) => E("option", { value: m, selected: m === 15 }, l)));
     const row = (ico, cls, t, d, ...ctl) => E("div", { class: "item" }, E("div", { class: "ico " + cls, "aria-hidden": "true" }, ico), E("div", { class: "body" }, E("div", { class: "t" }, t), E("div", { class: "d" }, d)), ...ctl);
     return E("div", {}, head("Điều khiển từ xa", "Gửi lệnh tới máy của con ở bất cứ đâu. Mọi lệnh đều hiển thị thông báo công khai cho con – không có điều khiển lén."),
       act.length > 1 ? card(E("label", { class: "f", style: "margin:0" }, "Gửi tới máy", E("select", { onchange: e => { dev = act.find(x => String(x.id) === e.target.value); setStatus(); } }, act.map(x => E("option", { value: x.id }, x.hostname))))) : null,
       E("div", { class: "list" },
-        row("⏸", "i-ok", "Cho nghỉ 15 phút", "Tạm dừng luật và đồng hồ giờ dùng để con nghỉ ngơi.", E("button", { class: "btn ok", onclick: () => sendCommand(dev, "pause", 15) }, "Gửi")),
+        row("⏸", "i-ok", "Tạm nghỉ kiểm soát", "Tạm dừng luật, lọc web và đồng hồ giờ dùng (có ghi nhật ký, con thấy thông báo công khai).", pauseSel, E("button", { class: "btn ok", onclick: () => sendCommand(dev, "pause", +pauseSel.value) }, "Gửi")),
         row("⏳", "i-warn", "Cộng thêm giờ hôm nay", "Cho con thêm thời gian trong hạn mức của ngày hôm nay.", minSel, E("button", { class: "btn warn", onclick: () => sendCommand(dev, "add_time", +minSel.value) }, "Gửi")),
         row("🔒", "i-bad", "Khóa máy ngay", "Khóa màn hình khi cần nhắc con dừng việc đang làm.", E("button", { class: "btn bad", onclick: () => sendCommand(dev, "lock") }, "Gửi")),
         row("🔓", "i-pri", "Mở khóa", "Gỡ lệnh khóa và cho con dùng thêm 15 phút.", E("button", { class: "btn soft", onclick: () => sendCommand(dev, "unlock") }, "Gửi"))), status);
@@ -207,10 +208,10 @@
       E("small", {}, d.revoked ? "Đã thu hồi" : "Thấy lần cuối " + OGK.ago(d.last_seen) + " · trạng thái: " + (d.state || "?"))),
       d.revoked ? null : E("div", { class: "row", style: "margin-top:10px" }, E("button", { class: "btn soft sm", onclick: async () => { if (await OGK.confirm("Thu hồi thiết bị này?", "Máy sẽ bị cắt khỏi tài khoản của bạn và không nhận được luật mới. Muốn dùng lại phải ghép đôi bằng mã mới.", "Thu hồi", true)) { await OGK.api("DELETE", "/api/devices/" + d.id); show("devices"); } } }, "Thu hồi")))) : [card(E("p", { class: "empty" }, "Chưa có máy nào. Tạo mã ghép rồi cài agent trên máy của con."))];
     return E("div", {}, head("Thiết bị & Ghép đôi", "Mỗi máy của con được ghép đôi bằng một mã dùng một lần. Việc ghép đôi là bước ghi nhận sự đồng ý của phụ huynh."),
-      card(E("h2", {}, "Ghép đôi máy mới"), E("button", { class: "btn", onclick: async () => { code.textContent = (await OGK.api("POST", base + "/pairing-code")).code; } }, "Tạo mã ghép (hiệu lực 10 phút)"), code),
-        // E("small", {}, "Trên máy của con (quyền Administrator): ", E("code", {}, "install_windows.ps1 -Server https://… -Pin … -Code MÃ"))),
+      card(E("h3", {}, "Ghép đôi máy mới"), E("button", { class: "btn", onclick: async () => { code.textContent = (await OGK.api("POST", base + "/pairing-code")).code; } }, "Tạo mã ghép (hiệu lực 10 phút)"), code,
+        E("small", {}, "Trên máy của con (quyền Administrator): ", E("code", {}, "install_windows.ps1 -Server https://… -Pin … -Code MÃ"))),
       ...list,
-      card(E("h2", {}, "Xóa dữ liệu"), E("p", { class: "sub", style: "margin:0 0 10px" }, "Xóa toàn bộ dữ liệu sử dụng của con trên máy chủ và trong bộ đệm của agent. Dữ liệu cũng tự xóa sau 90 ngày."),
+      card(E("h3", {}, "Xóa dữ liệu"), E("p", { class: "sub", style: "margin:0 0 10px" }, "Xóa toàn bộ dữ liệu sử dụng của con trên máy chủ và trong bộ đệm của agent. Dữ liệu cũng tự xóa sau 90 ngày."),
         E("button", { class: "btn bad", onclick: async () => { if (await OGK.confirm("Xóa toàn bộ dữ liệu của con?", "Không thể khôi phục.", "Xóa dữ liệu", true)) { const r = await OGK.api("DELETE", base + "/data"); OGK.toast("Đã xóa. Đã báo " + r.devices_notified + " máy xóa bộ đệm."); } } }, "Xóa toàn bộ dữ liệu của con tôi")));
   }
 
@@ -232,7 +233,32 @@
       E("div", { class: "ages" }, Object.entries(PRESET).map(([k, p]) => E("button", { class: "age", "aria-pressed": cur === k, onclick: () => apply(k) }, E("small", {}, k.replace("-", "–") + " tuổi"), E("h4", {}, p.name), E("ul", {}, p.items.map(i => E("li", {}, i)))))),
       E("div", { class: "consent" }, E("div", { class: "ico", "aria-hidden": "true" }, "✓"), E("div", {}, E("b", {}, "Đồng thuận đã ghi nhận"),
         E("div", { style: "font-size:.9rem" }, enr ? "Bạn đã ghép đôi máy của con vào " + OGK.when(enr.ts) + " (ghi nhận sự đồng ý của phụ huynh theo Nghị định 13/2023/NĐ-CP). " : "Chưa ghép đôi máy nào. ",
-          "Hãy giải thích cho con biết phần mềm làm gì; con xem lại bất cứ lúc nào trong mục “Phần mềm này làm gì?” trên máy của con."))));
+          "Hãy giải thích cho con biết phần mềm làm gì; con xem lại bất cứ lúc nào trong mục “Phần mềm này làm gì?” trên máy của con."))),
+      security());
+  }
+
+  // Xác thực 2 lớp (TOTP, RFC 6238) – điểm cộng F5
+  function security() {
+    const out = E("div", {});
+    const draw = () => out.replaceChildren(...(OGK.me.totp_enabled
+      ? [E("p", { class: "sub", style: "margin:0" }, "✓ Xác thực 2 lớp đang bật: khi đăng nhập cần thêm mã 6 số từ ứng dụng xác thực.")]
+      : [E("p", { class: "sub", style: "margin:0 0 10px" }, "Thêm một lớp bảo vệ cho tài khoản phụ huynh: ngoài mật khẩu, cần mã 6 số đổi mỗi 30 giây."),
+         E("button", { class: "btn soft", onclick: start }, "Bật xác thực 2 lớp")]));
+    async function start() {
+      try {
+        const r = await OGK.api("POST", "/api/auth/totp/setup", {});
+        const code = E("input", { inputmode: "numeric", maxlength: 6, placeholder: "Mã 6 số", "aria-label": "Mã 6 số từ ứng dụng xác thực", style: "max-width:180px" });
+        out.replaceChildren(
+          E("p", {}, "1) Mở Google Authenticator, Microsoft Authenticator hoặc Authy → Thêm tài khoản → Nhập khóa thiết lập."),
+          E("p", {}, "Khóa bí mật: ", E("code", {}, r.secret), " (loại: theo thời gian)"),
+          E("p", {}, "2) Nhập mã 6 số đang hiển thị trong ứng dụng để xác nhận:"),
+          E("div", { class: "row" }, code, E("button", { class: "btn", onclick: async () => {
+            try { await OGK.api("POST", "/api/auth/totp/enable", { code: code.value.trim() }); OGK.me.totp_enabled = true; OGK.toast("Đã bật xác thực 2 lớp."); draw(); }
+            catch (e) { OGK.toast(e.message); } } }, "Xác nhận")));
+      } catch (e) { OGK.toast(e.message); }
+    }
+    draw();
+    return card(E("h3", {}, "Bảo mật tài khoản"), out);
   }
 
   const PAGES = { overview, apps, web, report, requests, remote, devices, audit, profile };

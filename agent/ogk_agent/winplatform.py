@@ -83,12 +83,13 @@ def has_interactive_user() -> bool:
 def spawn_tray() -> bool:
     """Chạy lại Tray trong phiên của người dùng đang đăng nhập (NT1 – biểu tượng phải luôn hiện)."""
     try:
-        import sys, win32ts, win32process, win32security, win32con, win32profile
+        import win32ts, win32process, win32con, win32profile
+        from . import config as C
         sid = win32ts.WTSGetActiveConsoleSessionId()
         token = win32ts.WTSQueryUserToken(sid)
         env = win32profile.CreateEnvironmentBlock(token, False)
         si = win32process.STARTUPINFO(); si.lpDesktop = "winsta0\\default"
-        win32process.CreateProcessAsUser(token, None, f'"{sys.executable}" -m ogk_agent tray', None, None, False,
+        win32process.CreateProcessAsUser(token, None, f'"{C.pythonw_path()}" -m ogk_agent tray', None, None, False,
                                          win32con.NORMAL_PRIORITY_CLASS | 0x400, env, None, si)
         return True
     except Exception as e:

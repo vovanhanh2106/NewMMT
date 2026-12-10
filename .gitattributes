@@ -1,0 +1,8 @@
+# Hai người làm việc trên hai hệ điều hành: ép kiểu xuống dòng để script không hỏng khi qua lại Windows <-> Codespaces (Linux).
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.mp4 binary

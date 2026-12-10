@@ -1,0 +1,169 @@
+"""Kiểm thử các bản vá/bổ sung của phiên bản 1.1: chính sách hỏng, tạm nghỉ dừng lọc DNS, upstream (host:port, DoH giữ kết nối),
+firewall/ACL helper, migration CSDL, TOTP, thư mục public cho Tray, agent từ chối chính sách sai định dạng."""
+import _path  # noqa
+import base64, http.server, json, os, socket, sqlite3, tempfile, threading, unittest
+
+from ogk_agent import dnspacket as P
+from ogk_agent import netenforce as N
+from ogk_agent.dnsfilter import DnsFilter
+from ogk_agent.upstream import DohUpstream, UdpUpstream, split_server
+from ogk_common.classify import load_classification
+from ogk_common.policy import default_policy, sign_envelope, validate_policy
+from helpers import make_env, run
+
+
+def fake_answer(raw: bytes, ip: str = "93.184.216.34") -> bytes:
+    q = P.parse_question(raw)
+    return P._header(q, 0, 1) + q.raw + P.rr(b"\xc0\x0c", P.A, 60, socket.inet_aton(ip))
+
+
+class TestPolicyValidation(unittest.TestCase):
+    def test_bad_numeric_fields_rejected(self):
+        p = default_policy(1)
+        self.assertEqual(validate_policy(p), [])
+        for key, bad in (("warn_minutes", ["a"]), ("grace_sec", "60"), ("idle_timeout_sec", 5), ("offline_max_days", 0), ("paused_until", -1)):
+            q = dict(p); q[key] = bad
+            self.assertTrue(validate_policy(q), f"{key}={bad!r} phải bị từ chối")
+        q = dict(p); q["groups"] = {"games": {"limit_min": "45"}}
+        self.assertTrue(validate_policy(q))
+        q = dict(p); q["groups"] = {"games": {"limit_min": None}}        # None = không giới hạn: hợp lệ
+        self.assertEqual(validate_policy(q), [])
+
+
+class TestParentPause(unittest.TestCase):
+    def test_pause_command_also_suspends_dns_filter(self):
+        clk, store, plat, enf = make_env()
+        flt = DnsFilter(load_classification())
+        self.assertEqual(flt.decide("facebook.com", enf.policy_for_dns()).action, "block")
+        enf.apply_command("pause", 15)
+        self.assertEqual(flt.decide("facebook.com", enf.policy_for_dns()).action, "forward")   # đang tạm nghỉ
+        run(clk, enf, 16 * 60, step=5)
+        self.assertEqual(flt.decide("facebook.com", enf.policy_for_dns()).action, "block")     # hết 15 phút: lọc lại
+
+
+class TestUpstream(unittest.TestCase):
+    def test_split_server(self):
+        self.assertEqual(split_server("1.1.1.1"), ("1.1.1.1", 53))
+        self.assertEqual(split_server("127.0.0.1:5300"), ("127.0.0.1", 5300))
+
+    def test_udp_upstream_custom_port(self):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); srv.bind(("127.0.0.1", 0)); srv.settimeout(3)
+        port = srv.getsockname()[1]
+        def serve():
+            data, addr = srv.recvfrom(4096); srv.sendto(fake_answer(data), addr)
+        threading.Thread(target=serve, daemon=True).start()
+        raw = P.build_query(1234, "example.com", P.A)
+        rcode, ans = P.parse_answers(UdpUpstream([f"127.0.0.1:{port}"]).query(raw))
+        self.assertEqual((rcode, ans[0][0]), (0, P.A)); srv.close()
+
+    def test_doh_upstream_reuses_connection(self):
+        conns = []
+        class H(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"          # keep-alive
+            def log_message(self, *a): pass
+            def setup(self): super().setup(); conns.append(1)
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"])); out = fake_answer(body)
+                self.send_response(200); self.send_header("Content-Type", "application/dns-message"); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        up = DohUpstream(f"http://127.0.0.1:{httpd.server_address[1]}/dns-query")
+        for i in range(5):
+            rcode, ans = P.parse_answers(up.query(P.build_query(i + 1, f"a{i}.example.com", P.A)))
+            self.assertEqual(rcode, 0); self.assertEqual(len(ans), 1)
+        self.assertEqual(len(conns), 1, "5 truy vấn phải dùng chung 1 kết nối (tránh bắt tay TLS mỗi lần)")
+        httpd.shutdown()
+
+
+class TestNetEnforceHelpers(unittest.TestCase):
+    def test_doh_mode_blocks_everything_but_loopback(self):
+        import ipaddress
+        nets = [ipaddress.ip_network(x) for x in N.firewall_ranges(["8.8.8.8"], "doh")]
+        for ip in ("8.8.8.8", "1.1.1.1", "192.168.1.1", "2001:4860:4860::8888"):
+            self.assertTrue(any(ipaddress.ip_address(ip) in n for n in nets), f"{ip} phải bị chặn cổng 53 ở chế độ DoH")
+        for ip in ("127.0.0.1", "::1"):
+            self.assertFalse(any(ipaddress.ip_address(ip) in n for n in nets))
+
+    def test_udp_mode_keeps_upstream_reachable(self):
+        import ipaddress
+        nets = [ipaddress.ip_network(x) for x in N.firewall_ranges(["8.8.8.8"], "udp")]
+        self.assertFalse(any(ipaddress.ip_address("8.8.8.8") in n for n in nets))
+        self.assertTrue(any(ipaddress.ip_address("9.9.9.9") in n for n in nets))
+
+    def test_firefox_policy_merge_keeps_existing_policies(self):
+        d = tempfile.mkdtemp(); f = os.path.join(d, "distribution", "policies.json"); os.makedirs(os.path.dirname(f))
+        json.dump({"policies": {"DisableTelemetry": True}}, open(f, "w"))
+        self.assertTrue(N.firefox_policy_merge(f, True))
+        self.assertEqual(json.load(open(f))["policies"]["DNSOverHTTPS"], {"Enabled": False, "Locked": True})
+        N.firefox_policy_merge(f, False)
+        self.assertEqual(json.load(open(f)), {"policies": {"DisableTelemetry": True}})
+
+
+class TestAgentConfigAndPolicyAcceptance(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(); os.environ["OGK_HOME"] = self.home
+    def tearDown(self):
+        os.environ.pop("OGK_HOME", None)
+
+    def test_tray_files_live_in_public_dir(self):
+        from ogk_agent import config as C
+        cfg = C.load_config(); cfg["local_port"] = 47611; C.save_config(cfg)
+        self.assertEqual(C.tray_port(), 47611)
+        self.assertTrue((C.public_dir() / "tray.json").exists())
+        self.assertNotIn("server_url", (C.public_dir() / "tray.json").read_text())      # Tray không thấy địa chỉ máy chủ/mã ghim
+
+    def test_agent_rejects_signed_but_malformed_policy(self):
+        from ogk_agent import config as C
+        from ogk_agent.runtime import AgentRuntime
+        key = os.urandom(32)
+        C.save_secrets({"policy_key": base64.b64encode(key).decode()}); cfg = C.load_config(); cfg["device_id"] = 7; C.save_config(cfg)
+        rt = AgentRuntime()
+        good = default_policy(1); good["version"] = 2
+        self.assertTrue(rt._accept_policy(sign_envelope(7, good, key)))
+        bad = default_policy(1); bad["version"] = 3; bad["warn_minutes"] = ["x"]
+        self.assertFalse(rt._accept_policy(sign_envelope(7, bad, key)))            # chữ ký đúng nhưng nội dung hỏng
+        self.assertEqual(rt.enforcer.policy["version"], 2)                        # giữ chính sách cũ
+        rt.enforcer.tick()                                                         # vẫn chạy bình thường, không ném ngoại lệ
+        rt.local.stop() if rt.local.httpd else None
+
+
+class TestMigrations(unittest.TestCase):
+    def test_legacy_v1_database_is_upgraded_and_rerun_is_noop(self):
+        from sqlalchemy import inspect
+        from ogk_server.db import Base, make_engine
+        from ogk_server.migrations import MIGRATIONS, current_version, migrate
+        d = tempfile.mkdtemp(); eng = make_engine(f"sqlite:///{d}/legacy.db")
+        Base.metadata.create_all(eng)                                  # giống CSDL do bản 1.0 tạo (chưa có schema_migrations)
+        self.assertEqual(current_version(eng), 0)
+        self.assertEqual(migrate(eng), MIGRATIONS[-1][0])
+        self.assertEqual(migrate(eng), MIGRATIONS[-1][0])             # chạy lại: không lỗi
+        names = {i["name"] for i in inspect(eng).get_indexes("events")}
+        self.assertIn("ix_events_child_ts_type", names)
+        con = sqlite3.connect(f"{d}/legacy.db")
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0], len(MIGRATIONS))
+
+
+class TestTotpFlow(unittest.TestCase):
+    def test_totp_enable_login_and_cannot_be_reset_without_code(self):
+        from fastapi.testclient import TestClient
+        from ogk_server import security as S
+        from ogk_server.app import Settings, create_app
+        d = tempfile.mkdtemp()
+        c = TestClient(create_app(Settings(data_dir=d, dev=True, dashboard_dir=os.path.join(_path.ROOT, "dashboard"))))
+        c.post("/api/auth/register", json={"email": "t@x.vn", "password": "MatKhauDemo2026", "display_name": "T"})
+        csrf = c.post("/api/auth/login", json={"email": "t@x.vn", "password": "MatKhauDemo2026"}).json()["csrf"]; h = {"X-CSRF-Token": csrf}
+        sec = c.post("/api/auth/totp/setup", json={}, headers=h).json()["secret"]
+        self.assertEqual(c.post("/api/auth/totp/enable", json={"code": "000000"}, headers=h).status_code, 400)
+        self.assertEqual(c.post("/api/auth/totp/enable", json={"code": S.totp_code(sec)}, headers=h).status_code, 200)
+        # kẻ chiếm phiên không thể đặt lại khóa (vô hiệu 2FA) nếu thiếu mã hiện tại
+        self.assertEqual(c.post("/api/auth/totp/setup", json={}, headers=h).status_code, 403)
+        self.assertEqual(c.post("/api/auth/totp/setup", json={"code": "000000"}, headers=h).status_code, 403)
+        # đăng nhập từ nơi khác: thiếu/sai mã => 401, đúng mã => 200
+        c2 = TestClient(c.app)
+        body = {"email": "t@x.vn", "password": "MatKhauDemo2026"}
+        self.assertEqual(c2.post("/api/auth/login", json=body).status_code, 401)
+        self.assertEqual(c2.post("/api/auth/login", json={**body, "totp": "000000"}).status_code, 401)
+        self.assertEqual(c2.post("/api/auth/login", json={**body, "totp": S.totp_code(sec)}).status_code, 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

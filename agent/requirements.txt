@@ -1,6 +1,7 @@
+# Thư viện của agent (dùng khi chạy thử ở chế độ phát triển). Cài từ THƯ MỤC GỐC dự án:  pip install -r requirements.txt
+# (gói ogk-common được cài bởi requirements.txt ở thư mục gốc, KHÔNG dùng "-e ../common" vì đường dẫn tương đối tính theo thư mục đang đứng)
 psutil>=5.9
 pywin32>=306; sys_platform == "win32"
 pystray>=0.19
 Pillow>=10
 websockets>=12
--e ../common

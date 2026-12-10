@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Server (HTTP, dev)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["ogk_server.main:app", "--app-dir", "server", "--port", "8000", "--reload"],
+      "env": { "OGK_DEV": "1", "PYTHONPATH": "${workspaceFolder}/common" },
+      "justMyCode": true
+    },
+    {
+      "name": "Agent (run, DNS cổng 5353)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "ogk_agent",
+      "args": ["run"],
+      "cwd": "${workspaceFolder}/agent",
+      "env": { "OGK_HOME": "${env:USERPROFILE}/ogk-test", "PYTHONPATH": "${workspaceFolder}/common" }
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+# Đánh giá mức độ hoàn thiện so với đề bài "Quản lý máy tính trẻ em"
+
+*Đối chiếu đề (file `QuanLyMayTinhTreEm.docx`) với mã nguồn bản gốc `NewMMT-main` và bản 1.1 này. Phương pháp: đọc toàn bộ mã, chạy bộ test (bản gốc 61 test đạt), viết thêm test và một kịch bản end-to-end thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP) trên Linux.*
+
+## 1. Kết luận ngắn
+
+- **Phần mã: hoàn thiện ở mức cao.** Mọi yêu cầu **PHẢI CÓ** (F1–F5, NT1–NT6) đều đã có mã tương ứng và có test; bản gốc còn một số lỗi thật (mục 3) đã được vá ở bản 1.1.
+- **Phần chưa xong là các sản phẩm bắt buộc phải do nhóm làm bằng tay**: báo cáo `BaoCao.docx` 20–30 trang, video demo, số liệu đo M1–M6 trên Windows, ảnh chụp kết quả test, tự đánh giá phần trăm đóng góp.
+- **Điểm rủi ro lớn nhất**: toàn bộ phần chạy trên Windows (cài đặt, dịch vụ, Tray, khóa máy, firewall, đổi DNS) **chưa ai chạy thử** (cả bản gốc lẫn bản 1.1 – môi trường kiểm tra là Linux). Cần chạy theo `docs/KIEM_THU_WINDOWS.md` trên máy Windows của cộng sự.
+
+## 2. Ma trận đáp ứng
+
+| Mục đề bài | Trạng thái | Bằng chứng / ghi chú |
+|---|---|---|
+| F1 Khung giờ + hạn mức/ngày, nhóm ứng dụng, cảnh báo 10/5/1 phút, ân hạn 60 s | ✅ | `common/timeeval.py`, `agent/enforcer.py`; test `TestTimeEval*`, `TestEnforcer*` |
+| F1 Chống lùi đồng hồ, offline tối đa N ngày, khóa khi mất kết nối quá hạn | ✅ | `timeguard.py` (mốc đơn điệu), sự kiện `clock_changed`; test đồng hồ |
+| F1 Khóa khẩn cấp < 5 s, mở khóa, cộng thêm giờ | ✅ **đã đo** | e2e: lệnh khóa → agent khóa sau **~0,7 s** (WebSocket) |
+| F1 Tạm nghỉ phụ huynh (15 phút – 2 giờ) | ✅ (1.1: thêm lựa chọn 2 giờ; **sửa lỗi**: tạm nghỉ nay dừng cả lọc DNS) | test `TestParentPause`, e2e #10 |
+| F2 Phân loại ≥ 200 tên miền, 6 nhóm, SafeSearch, chặn DoH, bộ lọc theo độ tuổi | ✅ | `classification.csv` (216 mục), `dnsfilter.py`; e2e #02–#05 |
+| F2 Chặn/cho phép ứng dụng theo tên + SHA-256, cửa sổ giải thích lý do | ✅ (Windows chưa chạy thử) | `app_control.py`, `tray.py`, `kidpages.py` |
+| F2 "Đổi DNS sang 8.8.8.8 vẫn bị chặn" | ⚠️→✅ **đã sửa** | Bản gốc: firewall chừa 8.8.8.8 nên **lọt**. 1.1: chế độ `doh` chặn mọi cổng 53/853 (IPv4+IPv6) |
+| F3 Sự kiện tối thiểu, báo cáo ngày/tuần, biểu đồ, xuất CSV/in PDF, xóa dữ liệu, lưu 90 ngày | ✅ | `reports.py`, `dashboard/`; test báo cáo/retention |
+| F3 Trang "Hôm nay em đã dùng gì" cho trẻ | ✅ | `kidpages.py` |
+| F4 1 phụ huynh – n trẻ – m thiết bị; chính sách ký HMAC, hiệu lực ≤ 60 s | ✅ **đã đo** | e2e: chính sách có hiệu lực sau **~0,1 s** |
+| F4 Nhật ký kiểm toán (ai, khi nào, IP), gỡ cài đặt cần mật khẩu phụ huynh | ✅ | `AuditLog`, `uninstall_windows.ps1` (+ `-Force` khi máy chủ không còn) |
+| F5 Mật khẩu scrypt, khóa 15 phút sau 5 lần sai, rate-limit, cookie HttpOnly/Secure/SameSite, CSRF, IDOR | ✅ | `security.py`, `test_server.py` |
+| F5 TOTP 2FA (điểm cộng) | ✅ (1.1: có giao diện bật; **sửa**: không thể đặt lại khóa nếu thiếu mã hiện tại) | `TestTotpFlow` |
+| F5 TLS 1.2+ & ghim chứng chỉ, AES-GCM, DPAPI | ✅ + 1.1: ghim **tùy chọn** (dùng được với chứng chỉ CA thật như Codespaces) | e2e: đúng pin → ghép được; sai pin → từ chối |
+| F5 Bí mật cục bộ không đọc được bởi trẻ | ⚠️→✅ **đã sửa** | Bản gốc: nhóm Users đọc được `secrets.bin` (DPAPI phạm vi máy ⇒ giải mã được khoá HMAC). 1.1: ACL chỉ SYSTEM/Admin; Tray chỉ đọc `public\` |
+| NT1–NT6 Minh bạch, ghép đôi có đồng ý, không ẩn, tắt/gỡ hợp pháp, quyền riêng tư, đường dây 111 | ✅ | `PRIVACY.md`, `PRIVACY_TRE_EM.md`, Tray luôn hiển thị |
+| Migration + seed | ⚠️→✅ **đã bổ sung** | Bản gốc chỉ `create_all`. 1.1: `migrations.py`, `migrate.py`, `seed.py` chạy lặp lại được |
+| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **83 test** (bản gốc 61) |
+| Mô hình đe dọa ≥ 8 dòng, có kẻ tấn công là trẻ + stalkerware | ✅ | `THREATMODEL.md` (13 dòng) |
+| Báo cáo kỹ thuật mạng (M1–M6) | ⚠️ khung + phân tích có sẵn, **số liệu [ĐIỀN] do nhóm đo** | `BaoCaoKyThuatMang.md`, `tools/`, `KIEM_THU_WINDOWS.md` |
+| `BaoCao.docx` 20–30 trang, video ≤ 10 phút, ảnh chụp test, bảng đóng góp | ❌ **chưa có – việc của nhóm** | Khung gợi ý: `docs/BaoCao_DeCuong.md` |
+
+## 3. Lỗi/thiếu thật tìm thấy ở bản gốc và cách xử lý
+
+| # | Vấn đề (đã xác minh) | Mức | Xử lý ở 1.1 |
+|---|---|---|---|
+| 1 | `pip install -r requirements.txt` từ thư mục gốc **lỗi** (`-e ../common` tính theo thư mục đang đứng) | Cao (cản cài đặt) | Sửa requirements; mọi lệnh pip chạy từ thư mục gốc |
+| 2 | `install_windows.ps1` cài `-e` từ thư mục người dùng (trẻ sửa được mã agent chạy bằng SYSTEM); Python cài theo người dùng làm dịch vụ không chạy; Tray đăng ký bằng `python.exe` (hiện cửa sổ console); `spawn_tray` dùng `pythonservice.exe` | Cao | Cài bản sao vào venv ProgramData, kiểm tra Python "all users", dùng `pythonw.exe` lưu ở config |
+| 3 | ACL cho Users đọc cả `secrets.bin` | Cao (an ninh) | Tách thư mục `public\` |
+| 4 | Firewall chừa 1.1.1.1/8.8.8.8 ⇒ đặt DNS 8.8.8.8 lọt; DoH có sẵn nhưng không dùng | Cao (tiêu chí M3) | `upstream_mode=doh` + chặn 53/853 |
+| 5 | Tài liệu nói có watchdog khôi phục DNS nhưng **không có mã gọi** | Trung bình (tài liệu sai) | Hiện thực `_net_watchdog` |
+| 6 | Lệnh "tạm nghỉ" vẫn chặn web | Trung bình | `Enforcer.policy_for_dns()` |
+| 7 | Chính sách ký đúng nhưng sai kiểu dữ liệu làm vòng cưỡng chế lỗi mỗi giây (mất cưỡng chế) | Trung bình | Kiểm tra ở server **và** agent |
+| 8 | Không dùng được với máy chủ có chứng chỉ thật (bắt buộc ghim) ⇒ không nối được Codespaces | Cao với nhóm dùng Codespaces | `--pin` tùy chọn |
+| 9 | Chưa có giao diện 2FA; `totp/setup` có thể tắt 2FA đang bật | Thấp | UI + yêu cầu mã hiện tại |
+| 10 | Gỡ cài đặt không hoàn tác chính sách DoH của trình duyệt; Firefox chưa được xử lý dù tài liệu nêu | Thấp | `restore_browser_doh_policies`, `policies.json` |
+| 11 | README sai thứ tự mục, ghi "server chưa chạy" (thực tế test đạt), lẫn lệnh PowerShell/bash; không có hướng dẫn Codespaces | Trung bình | Viết lại toàn bộ |
+| 12 | Script `.ps1` lưu UTF-8 không BOM: Windows PowerShell 5.1 đọc sai tiếng Việt, có thể vỡ chuỗi | Trung bình | Lưu UTF-8 BOM + `.gitattributes` |
+
+## 4. Những giới hạn còn lại (hãy nêu trung thực trong báo cáo)
+
+- Truy cập thẳng bằng địa chỉ IP, VPN/Tor, trẻ có quyền Administrator, khởi động từ USB: **không chặn được** (đã nêu trong M3/THREATMODEL).
+- Windows Firewall dùng khoảng địa chỉ dạng CIDR cho luật chặn: cú pháp chưa kiểm chứng trên Windows thật (xem `KIEM_THU_WINDOWS.md`, mục W5).
+- Chế độ `udp` chừa máy chủ upstream; chỉ nên dùng để thử.
+- Hiệu năng (M4) phải đo trên Windows; số trong e2e chỉ là phép thử trên Linux.

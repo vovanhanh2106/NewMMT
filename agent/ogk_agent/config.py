@@ -1,4 +1,6 @@
-"""Cấu hình & bí mật của agent. Thư mục dữ liệu: %ProgramData%\\OpenGuardKids (ACL: chỉ SYSTEM/Administrators được ghi)."""
+"""Cấu hình & bí mật của agent.
+Thư mục dữ liệu: %ProgramData%\\OpenGuardKids  (ACL: chỉ SYSTEM/Administrators được đọc/ghi – trẻ KHÔNG đọc được secrets.bin, agent.db).
+Thư mục con `public\\`: chỉ chứa thứ Tray (quyền người dùng) cần đọc: local_token và tray.json (cổng API cục bộ). Nhóm Users chỉ được đọc thư mục này."""
 from __future__ import annotations
 import base64, json, os
 from pathlib import Path
@@ -10,8 +12,19 @@ def home() -> Path:
     return p
 
 
+# upstream_mode: "udp" = hỏi DNS thường tới các máy chủ trong `upstream` (mặc định, chạy được mọi nơi, kể cả Codespaces/Linux);
+#                "doh" = agent tự hỏi qua DNS-over-HTTPS tới `doh_url` => firewall có thể chặn MỌI cổng 53 ra ngoài (khuyến nghị khi cài thật).
 DEFAULTS = {"server_url": "", "pin_sha256": "", "device_id": 0, "child_id": 0, "upstream": ["1.1.1.1", "8.8.8.8"],
-            "dns_port": 53, "local_port": 47600, "heartbeat_sec": 60}
+            "upstream_mode": "udp", "doh_url": "https://1.1.1.1/dns-query",
+            "dns_port": 53, "local_port": 47600, "heartbeat_sec": 60, "pythonw": "",
+            "enforce_network": False}   # True do install_windows.ps1 đặt: bật watchdog giữ DNS = 127.0.0.1
+
+
+def public_dir() -> Path:
+    """Thư mục Tray được đọc (xem docstring đầu tệp)."""
+    p = home() / "public"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
 
 
 def load_config() -> dict:
@@ -24,6 +37,29 @@ def load_config() -> dict:
 
 def save_config(cfg: dict) -> None:
     (home() / "config.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    try:   # Tray chỉ cần biết cổng API cục bộ; không cho nó đọc config.json (có địa chỉ máy chủ, mã ghim…)
+        (public_dir() / "tray.json").write_text(json.dumps({"local_port": cfg.get("local_port", 47600)}), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def tray_port() -> int:
+    """Dành cho Tray (không đọc được config.json): lấy cổng từ public/tray.json, mặc định 47600."""
+    try:
+        return int(json.loads((public_dir() / "tray.json").read_text(encoding="utf-8"))["local_port"])
+    except Exception:
+        return int(DEFAULTS["local_port"])
+
+
+def pythonw_path() -> str:
+    """Python không có cửa sổ console (pythonw.exe) trong venv của agent – dùng để dựng lại Tray trong phiên người dùng.
+    Trong tiến trình dịch vụ, sys.executable là pythonservice.exe nên KHÔNG dùng được."""
+    cfg = load_config()
+    if cfg.get("pythonw") and os.path.exists(cfg["pythonw"]):
+        return cfg["pythonw"]
+    import sys
+    cand = Path(sys.prefix) / "Scripts" / "pythonw.exe"
+    return str(cand) if cand.exists() else sys.executable.replace("python.exe", "pythonw.exe")
 
 
 def _protect(b: bytes) -> bytes:

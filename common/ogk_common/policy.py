@@ -68,6 +68,21 @@ def validate_policy(p: dict) -> list[str]:
     for r in p.get("app_rules", []):
         if r.get("action") not in ("allow", "block") or not (r.get("name") or r.get("sha256")):
             errs.append("app_rules có mục không hợp lệ")
+    # Kiểm tra kiểu dữ liệu số: chính sách hỏng không được làm vòng lặp cưỡng chế của agent bị lỗi (tick() ném ngoại lệ mỗi giây)
+    def _int_in(name, lo, hi):
+        v = p.get(name)
+        if v is not None and not (isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi):
+            errs.append(f"{name} phải là số nguyên trong {lo}..{hi}")
+    _int_in("idle_timeout_sec", 30, 3600)
+    _int_in("grace_sec", 0, 600)
+    _int_in("offline_max_days", 1, 365)
+    _int_in("paused_until", 0, 4_102_444_800)
+    wm = p.get("warn_minutes")
+    if wm is not None and not (isinstance(wm, list) and len(wm) <= 6 and all(isinstance(x, int) and not isinstance(x, bool) and 1 <= x <= 120 for x in wm)):
+        errs.append("warn_minutes phải là danh sách số phút (1..120)")
+    groups = p.get("groups", {})
+    if not isinstance(groups, dict) or any(not isinstance(g, dict) or (g.get("limit_min") is not None and not (isinstance(g["limit_min"], int) and 0 <= g["limit_min"] <= 1440)) for g in groups.values()):
+        errs.append("groups.*.limit_min phải trong 0..1440")
     return errs
 
 

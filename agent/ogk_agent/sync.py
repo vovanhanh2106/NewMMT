@@ -10,21 +10,28 @@ def verify_pin(der_cert: bytes, pin_hex: str) -> bool:
     return hashlib.sha256(der_cert).hexdigest().lower() == pin_hex.lower().replace(":", "")
 
 
-def pinned_context() -> ssl.SSLContext:
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+def pinned_context(pin: str = "pin") -> ssl.SSLContext:
+    """pin khác rỗng  -> CA tự ký trong lab: bỏ xác thực CA, thay bằng ghim SHA-256 của chứng chỉ (kiểm ở PinnedHTTPSConnection).
+    pin rỗng        -> máy chủ có chứng chỉ CA thật (Codespaces, Cloudflare Tunnel, Let's Encrypt…): xác thực bình thường."""
+    if not pin:
+        ctx = ssl.create_default_context()
+    else:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-    ctx.check_hostname = False          # CA tự ký trong lab: thay xác thực CA bằng ghim SHA-256 của chứng chỉ
-    ctx.verify_mode = ssl.CERT_NONE
     return ctx
 
 
 class PinnedHTTPSConnection(http.client.HTTPSConnection):
     def __init__(self, host, port, pin, timeout=10):
-        super().__init__(host, port, timeout=timeout, context=pinned_context())
+        super().__init__(host, port, timeout=timeout, context=pinned_context(pin))
         self.pin = pin
 
     def connect(self):
         super().connect()
+        if not self.pin:      # đã xác thực bằng CA hệ thống
+            return
         der = self.sock.getpeercert(binary_form=True)
         if not der or not verify_pin(der, self.pin):
             self.close()
@@ -104,9 +111,9 @@ def ws_loop(client: ApiClient, on_message, stop: threading.Event, send_queue=Non
         try:
             scheme = "wss" if client.scheme == "https" else "ws"
             uri = f"{scheme}://{client.host}:{client.port}/ws/device"
-            kw = {"ssl": pinned_context()} if scheme == "wss" else {}
+            kw = {"ssl": pinned_context(client.pin)} if scheme == "wss" else {}
             with connect(uri, additional_headers={"Authorization": "Bearer " + client.sec["access_token"]}, open_timeout=10, **kw) as ws:
-                if scheme == "wss":
+                if scheme == "wss" and client.pin:
                     sock = ws.socket
                     if not verify_pin(sock.getpeercert(binary_form=True), client.pin):
                         raise ssl.SSLError("pin không khớp (ws)")

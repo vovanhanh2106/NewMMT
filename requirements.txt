@@ -1,3 +1,6 @@
-# Cài tất cả để chạy thử trên một máy (xem README để biết từng phần)
+# Cài mọi thứ để chạy thử/kiểm thử trên MỘT máy (Codespaces, Linux, macOS hoặc Windows):
+#     python -m venv .venv      (kích hoạt venv)      pip install -r requirements.txt
+# Phải chạy lệnh pip từ THƯ MỤC GỐC của dự án (chứa tệp này) vì "./common" là đường dẫn tương đối.
 -r server/requirements.txt
 -r agent/requirements.txt
+-e ./common

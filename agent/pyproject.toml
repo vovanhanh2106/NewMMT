@@ -1,0 +1,18 @@
+[project]
+name = "ogk-agent"
+version = "1.1.0"
+description = "OpenGuard Kids - agent cho Windows (dịch vụ + Tray + DNS proxy)"
+requires-python = ">=3.11"
+# ogk-common KHÔNG nằm trên PyPI: cài trước bằng `pip install ./common` (install_windows.ps1 và requirements.txt gốc đã làm sẵn).
+dependencies = [
+  "psutil>=5.9",
+  "pywin32>=306; sys_platform == 'win32'",
+  "pystray>=0.19",
+  "Pillow>=10",
+  "websockets>=12",
+]
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[tool.setuptools.packages.find]
+include = ["ogk_agent*"]

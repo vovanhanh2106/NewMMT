@@ -16,6 +16,7 @@ from ogk_common.policy import default_policy, sign_envelope, validate_policy
 from . import security as S
 from .db import (AuditLog, Base, Child, ChildRequest, Command, DailyUsage, Device, Event, IngestBatch, PairingCode,
                  Parent, PolicyRec, RefreshToken, SessionRec, make_engine, make_session_factory, now)
+from .migrations import migrate
 from .reports import build_report
 
 RETENTION_DAYS = 90
@@ -65,7 +66,7 @@ def purge_old(SF, retention_days: int = RETENTION_DAYS) -> dict:
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings()
     os.makedirs(cfg.data_dir, exist_ok=True)
-    engine = make_engine(cfg.db_url); Base.metadata.create_all(engine)
+    engine = make_engine(cfg.db_url); migrate(engine)      # migration có phiên bản (ogk_server/migrations.py)
     SF = make_session_factory(engine)
     secret = S.load_or_create_key("OGK_SECRET", os.path.join(cfg.data_dir, ".secret"))
     cipher = S.FieldCipher(S.load_or_create_key("OGK_DATA_KEY", os.path.join(cfg.data_dir, ".datakey")))
@@ -234,7 +235,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"id": p.id, "email": p.email, "display_name": p.display_name, "role": p.role, "csrf": rec.csrf, "totp_enabled": p.totp_enabled}
 
     @app.post("/api/auth/totp/setup")
-    async def totp_setup(p=Depends(current_parent), db=Depends(get_db)):
+    async def totp_setup(body: dict = Body(default={}), p=Depends(current_parent), db=Depends(get_db)):
+        if p.totp_enabled and not S.totp_verify(cipher.decrypt_str(p.totp_secret_enc), str(body.get("code", ""))):
+            raise HTTPException(403, "Đang bật 2FA: cần nhập mã hiện tại để đổi khóa")      # kẻ chiếm phiên không thể vô hiệu hóa 2FA
         sec = S.totp_new_secret(); p.totp_secret_enc, p.totp_enabled = cipher.encrypt(sec), False; db.commit()
         return {"secret": sec, "uri": f"otpauth://totp/OpenGuardKids:{p.email}?secret={sec}&issuer=OpenGuardKids"}
 

@@ -25,7 +25,7 @@ def workstation_locked() -> bool:
 
 class Tray:
     def __init__(self):
-        self.base = f"http://127.0.0.1:{C.load_config()['local_port']}"
+        self.base = f"http://127.0.0.1:{C.tray_port()}"
         self.token = ""
         self.notices: list[dict] = []
         self.status: dict = {}
@@ -33,7 +33,7 @@ class Tray:
 
     def _call(self, method, path, body=None):
         if not self.token:
-            self.token = (C.home() / "local_token").read_text().strip()
+            self.token = (C.public_dir() / "local_token").read_text().strip()
         req = urllib.request.Request(self.base + path, method=method, data=json.dumps(body).encode() if body is not None else None,
                                      headers={"X-OGK-Token": self.token, "Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=5) as r:

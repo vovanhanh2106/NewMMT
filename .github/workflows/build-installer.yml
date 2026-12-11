@@ -52,7 +52,8 @@ jobs:
           $p = Start-Process exe/OGKSetup/OGKSetup.exe -ArgumentList "selftest" -Wait -PassThru
           Get-Content "$env:TEMP/ogk-selftest.json"
           if ($p.ExitCode -ne 0) { throw "selftest thất bại" }
-      - name: Chạy máy chủ + lấy mã ghép
+      - name: Chạy máy chủ, cài (không đổi DNS), kiểm tra dịch vụ và thiết bị trên dashboard
+        # GỘP MỘT BƯỚC: runner Windows dọn tiến trình nền khi một bước kết thúc nên máy chủ phải chạy cùng bước với bộ cài.
         shell: pwsh
         run: |
           pip install -r requirements.txt
@@ -62,21 +63,21 @@ jobs:
           $last = ($out -split "`r?`n" | Where-Object { $_.Trim() })[-1]
           $code = ($last.Trim() -split "\s+")[-1]
           if ($code -notmatch '^[A-Z0-9]{8}$') { throw "Không lấy được mã ghép (dòng cuối: $last)" }
-          Set-Content code.txt $code
-          Start-Process python -ArgumentList "-m","uvicorn","ogk_server.main:app","--app-dir","server","--port","8000" -RedirectStandardOutput server.out -RedirectStandardError server.err
+          $srv = Start-Process python -ArgumentList "-m","uvicorn","ogk_server.main:app","--app-dir","server","--port","8000" -RedirectStandardOutput server.out -RedirectStandardError server.err -PassThru
           for ($i = 0; $i -lt 20; $i++) { Start-Sleep 1; try { if ((Invoke-WebRequest http://127.0.0.1:8000/login -UseBasicParsing).StatusCode -eq 200) { break } } catch {} }
-      - name: Cài (không đổi DNS) và kiểm tra dịch vụ
-        shell: pwsh
-        run: |
-          $code = (Get-Content code.txt).Trim()
-          $p = Start-Process exe/OGKSetup/OGKSetup.exe -ArgumentList "install","--server","http://127.0.0.1:8000","--code",$code,"--skip-network" -Wait -PassThru
-          Get-Content "$env:TEMP/ogk-install.log"
-          if ($p.ExitCode -ne 0) { throw "cài đặt thất bại ($($p.ExitCode))" }
-          Start-Sleep 20
-          sc.exe query OpenGuardKids
-          if ((Get-Service OpenGuardKids).Status -ne "Running") { throw "dịch vụ không chạy" }
-          $acl = (icacls C:/ProgramData/OpenGuardKids/secrets.bin 2>&1) -join "`n"; Write-Host $acl
-          if ($acl -match "BUILTIN\\Users") { throw "nhóm Users có quyền trên secrets.bin" }
+          try {
+            $p = Start-Process exe/OGKSetup/OGKSetup.exe -ArgumentList "install","--server","http://127.0.0.1:8000","--code",$code,"--skip-network" -Wait -PassThru
+            Get-Content "$env:TEMP/ogk-install.log"
+            if ($p.ExitCode -ne 0) { throw "cài đặt thất bại ($($p.ExitCode))" }
+            Start-Sleep 20
+            sc.exe query OpenGuardKids
+            if ((Get-Service OpenGuardKids).Status -ne "Running") { throw "dịch vụ không chạy" }
+            $acl = (icacls C:/ProgramData/OpenGuardKids/secrets.bin 2>&1) -join "`n"; Write-Host $acl
+            if ($acl -match "BUILTIN\\Users") { throw "nhóm Users có quyền trên secrets.bin" }
+            # thiết bị phải xuất hiện trên dashboard với nhịp tim (agent trong dịch vụ đã nối được máy chủ)
+            python -c "import httpx,sys; c=httpx.Client(base_url='http://127.0.0.1:8000'); c.post('/api/auth/login',json={'email':'phuhuynh@demo.vn','password':'MatKhauDemo2026'}); d=c.get('/api/children').json()[0]['devices']; print('devices:', d); sys.exit(0 if d and d[0]['last_seen']>0 else 1)"
+            if ($LASTEXITCODE -ne 0) { throw "thiết bị chưa có nhịp tim trên dashboard" }
+          } finally { Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue }
       - name: Nhật ký chẩn đoán (khi lỗi)
         if: failure()
         shell: pwsh
@@ -84,10 +85,12 @@ jobs:
           foreach ($f in "$env:TEMP/ogk-selftest.json","$env:TEMP/ogk-install.log","C:/ProgramData/OpenGuardKids/agent.log","server.err","server.out") {
             Write-Host "===== $f ====="; if (Test-Path $f) { Get-Content $f -Tail 60 } else { Write-Host "(không có)" } }
           sc.exe query OpenGuardKids
+          exit 0
       - name: Gỡ cài đặt
         if: always()
         shell: pwsh
         run: |
           Start-Process exe/OGKSetup/OGKSetup.exe -ArgumentList "uninstall","--force" -Wait
           Get-Content "$env:TEMP/ogk-install.log"
-          sc.exe query OpenGuardKids
+          sc.exe query OpenGuardKids      # sau khi gỡ, dịch vụ phải KHÔNG còn (mã 1060 là kết quả đúng)
+          exit 0

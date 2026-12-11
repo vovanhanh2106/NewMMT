@@ -267,6 +267,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         audit(db, c.id, f"parent:{p.email}", ip_of(request), "child_created", f"Tạo hồ sơ cho trẻ, độ tuổi {c.age_band}", None, pol); db.commit()
         return {"id": c.id}
 
+    @app.delete("/api/children/{child_id}")
+    async def delete_child(child_id: int, request: Request, p=Depends(current_parent), db=Depends(get_db)):
+        """Xóa hẳn hồ sơ một đứa trẻ cùng mọi dữ liệu liên quan (luật, báo cáo, yêu cầu, thiết bị). Không khôi phục được."""
+        c = own_child(db, p, child_id)
+        dev_ids = [d.id for d in c.devices]
+        if dev_ids:                                                     # xóa các bảng có khóa ngoại tới thiết bị trước
+            db.execute(delete(RefreshToken).where(RefreshToken.device_id.in_(dev_ids)))
+            db.execute(delete(Command).where(Command.device_id.in_(dev_ids)))
+            db.execute(delete(IngestBatch).where(IngestBatch.device_id.in_(dev_ids)))
+            db.execute(delete(DailyUsage).where(DailyUsage.device_id.in_(dev_ids)))
+        for model in (Event, DailyUsage, ChildRequest, PolicyRec, PairingCode):
+            db.execute(delete(model).where(model.child_id == c.id))
+        db.execute(delete(AuditLog).where(AuditLog.child_id == c.id))
+        db.delete(c)                                                    # cascade xóa các thiết bị của hồ sơ này
+        audit(db, None, f"parent:{p.email}", ip_of(request), "child_deleted", f"Xóa hồ sơ trẻ #{child_id} và toàn bộ dữ liệu liên quan")
+        db.commit()
+        for i in dev_ids:                                               # nếu agent đang online, bảo nó xóa bộ đệm cục bộ
+            await manager.send(i, {"type": "command", "id": 0, "kind": "purge_data"})
+        return {"ok": True, "devices": len(dev_ids)}
+    
     @app.post("/api/children/{child_id}/pairing-code")
     async def pairing(child_id: int, request: Request, p=Depends(current_parent), db=Depends(get_db)):
         c = own_child(db, p, child_id); code = S.pairing_code()

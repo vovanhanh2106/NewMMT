@@ -56,6 +56,17 @@ const OGK = {
       OGK.el("div", { class: "acts" }, OGK.el("button", { class: "btn line", onclick: () => { close(); res(false); } }, "Hủy"),
         OGK.el("button", { class: "btn" + (danger ? " bad" : ""), onclick: () => { close(); res(true); } }, okLabel))]));
   },
+  deleteChild(id, name, after) {
+    return OGK.modal(close => {
+      const inp = OGK.el("input", { type: "text", placeholder: name, "aria-label": "Gõ tên con để xác nhận", autocomplete: "off" });
+      const ok = OGK.el("button", { class: "btn bad", disabled: true, onclick: async () => {
+        try { await OGK.api("DELETE", "/api/children/" + id); close(); OGK.toast("Đã xóa hồ sơ " + name); if (after) after(); } catch (e) { OGK.toast(e.message); } } }, "Xóa vĩnh viễn");
+      inp.addEventListener("input", () => { ok.disabled = inp.value.trim() !== name; });
+      return [OGK.el("h3", {}, "Xóa hồ sơ “" + name + "”?"),
+        OGK.el("p", {}, "Sẽ xóa vĩnh viễn hồ sơ, luật, báo cáo, yêu cầu và các máy đã ghép đôi của con trong tài khoản này. Không thể khôi phục. Gõ đúng tên con để xác nhận."),
+        OGK.el("label", { class: "f" }, "Tên con", inp), OGK.el("div", { class: "acts" }, OGK.el("button", { class: "btn line", onclick: close }, "Hủy"), ok)];
+    });
+  },
   async init() {
     if (location.pathname.startsWith("/login")) return;
     const me = await OGK.api("GET", "/api/me"); OGK.csrf = me.csrf; OGK.me = me;

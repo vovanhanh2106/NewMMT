@@ -42,7 +42,7 @@ h1{font-family:var(--serif);font-size:clamp(1.7rem,4vw,2.3rem)} h2{font-size:1.5
 .card{background:var(--sheet);border:1px solid var(--rule);border-radius:20px;padding:20px;margin:0 0 16px;box-shadow: rgba(0, 0, 0, 0.35) 0px 5px 15px}
 .card>h3:first-child{margin-top:0}
 .card>h2:first-child{font-size:1.2rem;margin-top:0}
-.grid2{display:grid;gap:16px;margin-bottom:16px}
+.grid2{display:grid;gap:16px;margin-bottom:16px;grid-template-columns: repeat(2, 1fr);}
 .grid2>.card{margin:0}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 .row.c{align-items:center}

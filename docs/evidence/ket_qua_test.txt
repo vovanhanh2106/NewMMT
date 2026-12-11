@@ -1,4 +1,4 @@
-Chạy lúc: 2026-12-11 09:45:52  |  Python 3.12.16  |  Linux 6.8.0-1070-azure
+Chạy lúc: 2026-12-11 09:49:44  |  Python 3.12.16  |  Linux 6.8.0-1070-azure
 ============================= test session starts ==============================
 platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /workspaces/NewMMT/.venv/bin/python
 cachedir: .pytest_cache
@@ -120,10 +120,4 @@ tests/test_unit.py::TestStatusAndKidPages::test_kidpages_escape_untrusted_text P
 tests/test_unit.py::TestStatusAndKidPages::test_kidpages_ring_unlimited_and_warn PASSED
 tests/test_unit.py::TestStatusAndKidPages::test_status_reports_group_usage PASSED
 
-=============================== warnings summary ===============================
-.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
-  /workspaces/NewMMT/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
-    from starlette.testclient import TestClient as TestClient  # noqa
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================= 110 passed, 1 warning in 33.50s ========================
+============================= 110 passed in 33.67s =============================

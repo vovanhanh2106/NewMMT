@@ -1,0 +1,135 @@
+# Lấy đường link trang quản lý (từ con số 0)
+
+Trang quản lý (dashboard) chỉ mở được khi **máy chủ đang chạy**. Tài liệu này hướng dẫn bật máy chủ và lấy **đường link** trong hai tình huống:
+
+- **A. GitHub Codespaces mới** – link dùng được từ mọi nơi (điện thoại 4G, máy của con ở nhà khác).
+- **B. VS Code trên Windows vừa clone repo** – link dùng trên máy đó, hoặc cho thiết bị **cùng Wi‑Fi**.
+
+| | A. Codespaces | B. VS Code (Windows) |
+|---|---|---|
+| Ai mở được link | Bất kỳ ai có link, ở bất kỳ đâu (HTTPS) | Chỉ máy đó, hoặc máy **cùng Wi‑Fi** (HTTP) |
+| Cần cài gì | Chỉ trình duyệt + tài khoản GitHub | Python 3.11+, Git, VS Code |
+| Máy chủ tắt khi nào | Tự dừng sau ~30 phút không dùng | Khi tắt máy hoặc đóng cửa sổ lệnh |
+| Phù hợp | Demo, nộp bài, phụ huynh dùng từ xa | Thử nhanh ở nhà, không cần Internet |
+
+---
+
+## A. GitHub Codespaces mới
+
+**A1. Tạo Codespace** (chỉ lần đầu)
+1. Mở kho mã trên GitHub (trang của repo).
+2. Bấm nút xanh **Code** → tab **Codespaces** → **Create codespace on main** (hoặc chọn nhánh của bạn).
+3. Đợi **3–6 phút**: cửa sổ VS Code mở ngay trên trình duyệt; phần cuối bên dưới tự cài thư viện.
+
+**A2. Mở cửa sổ lệnh**: menu ☰ (góc trên trái) → **Terminal** → **New Terminal**. Hoặc nhấn **Ctrl + `**.
+
+**A3. Bật máy chủ** – gõ lệnh sau rồi Enter:
+```bash
+bash scripts/run_server.sh
+```
+Lần đầu mất 1–2 phút (cài thư viện). Khi xong, terminal in khung như sau:
+```
+===========================================================
+ LINK DASHBOARD (mở bằng điện thoại / máy khác):
+   https://<tên-codespace>-8000.app.github.dev
+ Cổng 8000 đã ở chế độ PUBLIC.
+ Bộ cài .exe cho máy trẻ: CHƯA có .exe -> bash scripts/fetch_installer.sh ...
+===========================================================
+```
+**Đường link ở dòng thứ ba chính là link trang quản lý.** *Giữ terminal này mở*: đóng nó là máy chủ tắt.
+
+**A4. Nếu lỡ cuộn mất khung đó**, lấy lại link theo một trong hai cách:
+- Mở tab **PORTS** (cạnh tab Terminal) → dòng cổng **8000** → cột **Forwarded Address** → bấm biểu tượng sao chép.
+- Mở terminal **mới** (dấu **+**) và gõ:
+  ```bash
+  echo "https://${CODESPACE_NAME}-8000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}"
+  ```
+
+**A5. Mở cổng công khai** (để điện thoại và máy của con mở được):
+- Dòng *“Cổng 8000 đã ở chế độ PUBLIC”* nghĩa là xong.
+- Nếu thấy *“CHƯA public”*: tab **PORTS** → **chuột phải** vào cổng 8000 → **Port Visibility** → **Public**.
+- **Kiểm tra:** mở link trong cửa sổ ẩn danh hoặc trên điện thoại. Thấy trang **đăng nhập OpenGuard Kids** là đúng. Thấy trang đăng nhập **GitHub** nghĩa là cổng vẫn đang Private.
+
+**A6. Đăng nhập thử** bằng tài khoản demo (xem bảng ở cuối tài liệu).
+
+**A7. Có bộ cài `.exe` cho máy của con** (làm một lần, sau khi workflow GitHub Actions `build-installer` đã xanh):
+```bash
+bash scripts/fetch_installer.sh
+```
+Dòng *“Bộ cài .exe”* trong khung link sẽ đổi thành **CÓ** ở lần chạy máy chủ kế tiếp; trang **Thiết bị** báo ngay *“Bản .exe, không cần cài Python”*. Nếu lệnh báo lỗi, xem `docs/huong-dan/03_CAI_DAT_KY_THUAT.md` (mục A4) để tải tay.
+
+**Mở lại Codespace sau khi nó tự dừng**
+1. GitHub → avatar → **Your codespaces** (hoặc github.com/codespaces) → mở Codespace cũ.
+2. Terminal: `cd /workspaces/<tên-repo> && git pull && bash scripts/run_server.sh`
+3. **Link giữ nguyên** nếu vẫn là Codespace cũ. Link chỉ đổi khi bạn **tạo Codespace mới** – khi đó phải **tải lại bộ cài** (địa chỉ máy chủ nằm sẵn trong tệp zip).
+
+**An toàn khi để cổng Public:** script tự tắt việc đăng ký tài khoản mới. Xong buổi demo hãy đặt cổng về **Private** (PORTS → chuột phải → Port Visibility → Private) và đổi mật khẩu demo nếu dùng lâu.
+
+---
+
+## B. VS Code trên Windows vừa clone repo
+
+**B1. Cài trước** (một lần): **Python 3.11 trở lên** từ python.org (**nhớ tích “Add python.exe to PATH”**), **Git**, và **Visual Studio Code**.
+
+**B2. Clone kho mã**
+1. Mở VS Code → nhấn **Ctrl + Shift + P** → gõ **Git: Clone** → Enter.
+2. Dán địa chỉ kho (nút **Code** trên GitHub → copy địa chỉ HTTPS) → chọn thư mục lưu → **Open** khi hỏi mở thư mục.
+   *(Hoặc dùng terminal: `git clone <địa chỉ kho>` rồi `code <tên-thư-mục>`.)*
+
+**B3. Mở cửa sổ lệnh** trong VS Code: menu **Terminal → New Terminal**. Kiểm tra Python:
+```
+python --version
+```
+Phải hiện `Python 3.11` trở lên. Không nhận lệnh = chưa tích “Add to PATH” khi cài Python → cài lại.
+
+**B4. Cài thư viện** (một lần, ~2 phút):
+```
+scripts\setup.bat
+```
+
+**B5. Bật máy chủ – chọn một trong hai:**
+
+*Chỉ dùng trên chính máy này:*
+```
+scripts\run_server.bat
+```
+Trình duyệt tự mở trang đăng nhập. **Link: `http://127.0.0.1:8000`** (hoặc `http://localhost:8000`). Chỉ máy này mở được.
+
+*Cho điện thoại / máy của con **cùng Wi‑Fi** mở:*
+```
+scripts\run_server.bat lan
+```
+Terminal in ra khung `LINK DASHBOARD: http://192.168.x.x:8000` – **đó là link** để gõ trên điện thoại/máy khác (cùng Wi‑Fi). Lần đầu Windows hỏi về **tường lửa**: chọn **Allow access** cho mạng **Private**. Không tự tìm được địa chỉ? Mở cmd gõ `ipconfig`, lấy dòng **IPv4 Address** (ví dụ `192.168.1.25`) rồi dùng `http://192.168.1.25:8000`.
+
+*Giữ cửa sổ lệnh mở* trong lúc dùng; đóng cửa sổ là máy chủ tắt.
+
+**B6. Lần sau:** chỉ cần mở thư mục dự án bằng VS Code và chạy lại `scripts\run_server.bat` (hoặc `... lan`).
+
+**Lưu ý quan trọng của cách B**
+- Link kiểu `http://192.168.x.x:8000` **đổi nếu router cấp địa chỉ khác** → khi đó hãy **tải lại bộ cài**.
+- Đây là kết nối **HTTP không mã hóa**, chỉ dùng trong **mạng ở nhà/lab**, không mở ra Internet.
+- Muốn link **ra Internet** từ VS Code: nên dùng **Codespaces (mục A)**. VS Code có tính năng *Forward a Port* (Dev Tunnels) nhưng **chưa được kiểm chứng** với agent và bộ cài của dự án nên đừng dùng cho buổi demo chính.
+- Máy chủ HTTPS có mã ghim chứng chỉ trong mạng nhà: `scripts\run_server_lan.bat 192.168.1.25` (xem `docs/huong-dan/03_CAI_DAT_KY_THUAT.md`).
+- Linux/macOS: `bash scripts/setup.sh` rồi `OGK_LOCAL=1 bash scripts/run_server.sh`.
+
+---
+
+## Tài khoản demo (do `seed.py` tạo mỗi lần chạy máy chủ)
+
+| Vai trò | Đăng nhập | Mật khẩu |
+|---|---|---|
+| Phụ huynh (quản trị) | `phuhuynh@demo.vn` | `MatKhauDemo2026` |
+| Trẻ (chỉ xem) | `be.an` | `BeAn2026Demo` |
+
+Mỗi lần bật máy chủ, `seed.py` cũng in **mã ghép 8 ký tự** mới ở đầu terminal (hiệu lực 10 phút) – dùng được ngay cho bộ cài.
+
+## Khi link không mở được
+
+| Triệu chứng | Nguyên nhân thường gặp |
+|---|---|
+| Trình duyệt báo không truy cập được | Máy chủ đã tắt (đóng terminal, Codespace tự dừng) → chạy lại lệnh bật máy chủ |
+| Đòi đăng nhập **GitHub** | Cổng chưa **Public** (A5) |
+| Điện thoại không vào được link `192.168…` | Khác Wi‑Fi; hoặc chưa chạy `run_server.bat lan`; hoặc tường lửa Windows đang chặn (cho phép Python/uvicorn ở mạng Private) |
+| Đăng nhập xong lại quay về trang đăng nhập | Đang mở bằng `http://` ở máy chủ không đặt `OGK_DEV=1` – dùng đúng lệnh của tài liệu này |
+| Báo “Đăng ký bị tắt” | Bình thường khi cổng Public; dùng tài khoản demo hoặc `OGK_ALLOW_REGISTRATION=1 bash scripts/run_server.sh` |
+| **Quên mật khẩu** | Trên máy chủ: `python server/reset_password.py <email>` (hoặc `--kid <tên-đăng-nhập>`; thêm `--disable-2fa` nếu mất điện thoại Authenticator) |

@@ -1,31 +1,95 @@
 # OpenGuard Kids – Quản lý máy tính trẻ em (đồ án Mạng máy tính)
 
-Phần mềm **minh bạch, có sự đồng ý của phụ huynh**, giúp phụ huynh đặt giờ dùng máy, lọc web theo độ tuổi, kiểm soát ứng dụng và xem báo cáo cho máy Windows của con. Không ẩn mình, không ghi bàn phím/màn hình/nội dung: trẻ luôn thấy biểu tượng ở khay hệ thống và xem được phần mềm ghi nhận gì.
+Phần mềm **minh bạch, có sự đồng ý của phụ huynh**, giúp bố mẹ đặt giờ dùng máy, lọc web theo độ tuổi, kiểm soát ứng dụng và xem báo cáo cho máy Windows của con. Không ẩn mình, không ghi bàn phím/màn hình/nội dung: trẻ luôn thấy biểu tượng ở khay hệ thống và xem được phần mềm ghi nhận gì.
 
-> **Trạng thái (bản 1.2):** 108 test tự động đạt trên Linux, kể cả kịch bản end-to-end thật (HTTPS ghim chứng chỉ ⇄ agent ⇄ WebSocket ⇄ DNS qua UDP ⇄ gỡ máy từ xa) và kiểm thử giao diện bằng jsdom. Các phần chỉ có trên Windows (dịch vụ, Tray, khóa máy, tường lửa, đổi DNS, **bộ cài `.exe`**) **chưa được chạy thử trên Windows thật** – xem [`docs/KIEM_THU_WINDOWS.md`](docs/KIEM_THU_WINDOWS.md); workflow GitHub Actions `build-installer` dựng và cài thử `.exe` trên máy Windows của GitHub. Đánh giá so với đề: [`docs/DANH_GIA_DO_AN.md`](docs/DANH_GIA_DO_AN.md).
+> **Trạng thái (bản 1.2):** 110 test tự động đạt trên Linux, gồm kịch bản end-to-end thật (HTTPS ghim chứng chỉ ⇄ agent ⇄ WebSocket ⇄ DNS qua UDP ⇄ gỡ máy từ xa) và kiểm thử giao diện bằng jsdom. Phần chỉ chạy trên Windows (dịch vụ, Tray, khóa máy, tường lửa, đổi DNS, bộ cài `.exe`) **chưa được chạy thử đầy đủ trên Windows thật** – xem [Giới hạn đã biết](#9-giới-hạn-đã-biết) và [`docs/huong-dan/04_KIEM_THU_WINDOWS.md`](docs/huong-dan/04_KIEM_THU_WINDOWS.md).
 
-## 1. Bắt đầu nhanh
+**Mục lục:** [1. Cài đặt trong 15 phút](#1-cài-đặt-trong-15-phút) · [2. Tài khoản demo](#2-tài-khoản-demo) · [3. Kiểm tra nhanh](#3-kiểm-tra-nhanh-các-yêu-cầu-chính) · [4. Chạy kiểm thử](#4-chạy-kiểm-thử) · [5. Kiến trúc](#5-kiến-trúc) · [6. Cấu trúc thư mục](#6-cấu-trúc-thư-mục) · [7. Cấu hình & lệnh](#7-cấu-hình-và-lệnh-hay-dùng) · [8. Sản phẩm nộp](#8-sản-phẩm-nộp-đối-chiếu-đề-bài) · [9. Giới hạn](#9-giới-hạn-đã-biết) · [10. Pháp lý](#10-pháp-lý-và-đạo-đức) · [Tài liệu](docs/README.md)
+
+---
+
+## 1. Cài đặt trong 15 phút
+
+Hệ thống gồm **hai phần**: **máy chủ + dashboard** (chạy ở đâu cũng được) và **agent trên máy Windows của trẻ**. Làm theo thứ tự; chọn **một** trong hai cách ở Bước 2.
+
+### Bước 1. Lấy mã nguồn
+```bash
+git clone <địa chỉ kho> NewMMT && cd NewMMT      # hoặc giải nén NewMMT-main.zip
+```
+
+### Bước 2. Chạy máy chủ và lấy đường link dashboard
+
+| Cách | Khi nào dùng | Lệnh |
+|---|---|---|
+| **A. GitHub Codespaces** (không cần cài gì, ~8 phút) | Có tài khoản GitHub; muốn link dùng được từ điện thoại/Internet | Tạo Codespace từ kho (nút **Code → Codespaces → Create**), mở Terminal rồi: `bash scripts/run_server.sh` |
+| **B. Windows + VS Code** (~12 phút) | Máy Windows có Python 3.11+ (tick *Add to PATH*) và Git | `scripts\setup.bat` rồi `scripts\run_server.bat` (thêm `lan` để điện thoại cùng Wi‑Fi mở được) |
+| Linux / macOS | | `bash scripts/setup.sh` rồi `OGK_LOCAL=1 bash scripts/run_server.sh` |
+
+Terminal in ra **khung `LINK DASHBOARD`** với đường link (Codespaces: `https://<tên>-8000.app.github.dev`; Windows: `http://127.0.0.1:8000`) và tạo sẵn tài khoản demo (mục 2). **Giữ terminal mở.** Chi tiết, cách lấy lại link, mở cổng công khai, xử lý lỗi: [`docs/huong-dan/02_LAY_LINK.md`](docs/huong-dan/02_LAY_LINK.md).
+
+### Bước 3. Đăng nhập dashboard
+Mở đường link (trên máy tính hoặc điện thoại), đăng nhập bằng tài khoản **phụ huynh** ở mục 2 → trang chủ có hồ sơ **Bé An** đã tạo sẵn.
+
+### Bước 4. Cài agent lên máy Windows của trẻ
+1. Dashboard → hồ sơ → **Thiết bị** → bấm **⬇ Tải bộ cài (.zip)** và **Tạo mã** (8 ký tự, hiệu lực 10 phút).
+2. Trên máy Windows: giải nén zip → bấm đúp **`OGKSetup.exe`** (hoặc **`CAI_DAT.bat`** nếu máy chủ chưa có bản `.exe`) → nhập mã → tích đồng ý → **Cài đặt** (~2 phút).
+3. ~1 phút sau biểu tượng **OGK** hiện ở khay hệ thống; dashboard thấy máy "trực tuyến".
+
+Lần đầu nên tích **Chế độ thử** (chưa đổi DNS/tường lửa). Bản `.exe` do GitHub Actions dựng (`bash scripts/fetch_installer.sh` đưa nó vào máy chủ); bản script cần Python 3.11+ cài "for all users". Từng bước kèm hình dung giao diện: [`docs/huong-dan/01_PHU_HUYNH.md`](docs/huong-dan/01_PHU_HUYNH.md). Cài bằng PowerShell, gỡ cài đặt, khắc phục sự cố: [`docs/huong-dan/03_CAI_DAT_KY_THUAT.md`](docs/huong-dan/03_CAI_DAT_KY_THUAT.md).
+
+> Chỉ muốn xem hệ thống phản ứng mà **chưa có máy Windows**? Trong Codespaces: `bash scripts/agent_dev.sh enroll <MÃ>` rồi `bash scripts/agent_dev.sh run` (agent thử, không có Tray/khóa màn hình thật).
+
+---
+
+## 2. Tài khoản demo
+
+Do `server/seed.py` tạo (tự chạy trong `run_server.*`; chạy lại bao nhiêu lần cũng được, mỗi lần in **mã ghép mới**):
+
+| Vai trò | Đăng nhập | Mật khẩu | Thấy gì |
+|---|---|---|---|
+| Phụ huynh (quản trị) | `phuhuynh@demo.vn` | `MatKhauDemo2026` | Toàn bộ bảng điều khiển |
+| Trẻ (chỉ xem) | `be.an` | `BeAn2026Demo` | Trang riêng của em (`/kid`): giờ dùng, luật, xin thêm giờ |
+
+Cùng một trang đăng nhập; hệ thống tự nhận vai trò. **Đổi mật khẩu demo** nếu mở máy chủ ra Internet. Quên mật khẩu: `python server/reset_password.py <email>` (hoặc `--kid <tên>`).
+
+---
+
+## 3. Kiểm tra nhanh các yêu cầu chính
+
+Sau khi cài xong agent, đối chiếu đề bài (kịch bản quay video đầy đủ: [`demo/KICH_BAN_DEMO.md`](demo/KICH_BAN_DEMO.md)):
+
+| Yêu cầu của đề | Cách thử (~1 phút mỗi mục) | Kết quả mong đợi |
+|---|---|---|
+| F1 Hạn mức theo ngày | Dashboard → *Ứng dụng & Khung giờ* → đặt hạn mức 3 phút | Máy cảnh báo rồi khóa đúng hạn (có 60 s ân hạn) |
+| F1 Khóa khẩn < 5 s | *Điều khiển từ xa* → **Khóa ngay** | Máy khóa trong vài giây (đo thực tế e2e ≈ 0,7 s) |
+| F4 Chính sách ≤ 60 s | Đổi một luật bất kỳ | Có hiệu lực trên máy trong ≤ 60 s (đo e2e ≈ 0,1 s) |
+| F2 Lọc web theo nhóm | Máy trẻ mở `facebook.com` (trẻ 6–11) và `vietjack.com` | Facebook bị chặn có giải thích; trang học được vào |
+| F2 Đổi DNS thủ công | Cài đầy đủ (không *Chế độ thử*), đặt DNS 8.8.8.8 | Bị tường lửa chặn / watchdog đặt lại (xem giới hạn) |
+| F2 Chặn ứng dụng | Thêm luật chặn `notepad.exe` | Notepad bị đóng + cửa sổ giải thích lý do |
+| F3 Báo cáo, xóa dữ liệu | *Báo cáo*; *Thiết bị → Xóa toàn bộ dữ liệu* | Có biểu đồ, xuất CSV/PDF; xóa cả máy chủ và bộ đệm agent |
+| F4 Ngoại tuyến | Tắt mạng máy trẻ 10 phút | Vẫn cưỡng chế luật đã lưu; đồng bộ lại không mất sự kiện |
+| F5 Vai trò & bảo mật | Đăng nhập `be.an`; thử mật khẩu sai 5 lần | Trẻ chỉ xem; tài khoản bị khóa 15 phút |
+| NT4 Gỡ hợp pháp | *Gỡ máy này* hoặc `OGKSetup.exe` → gỡ cài đặt | Máy trả về bình thường, có nhật ký |
+
+Danh sách đo trên Windows điền kết quả: [`docs/huong-dan/04_KIEM_THU_WINDOWS.md`](docs/huong-dan/04_KIEM_THU_WINDOWS.md).
+
+---
+
+## 4. Chạy kiểm thử
 
 ```bash
-bash scripts/setup.sh          # cài thư viện (1 lần)
-bash scripts/run_server.sh     # chạy máy chủ + tạo tài khoản demo; IN RA LINK dashboard mở được bằng điện thoại
-bash scripts/run_tests.sh      # 108 test, lưu minh chứng vào docs/evidence/
+bash scripts/run_tests.sh          # Linux/Codespaces — hoặc scripts\run_tests.bat (Windows)
 ```
-Windows (VS Code): `scripts\setup.bat`, `scripts\run_server.bat`, `scripts\run_tests.bat`. Hướng dẫn từng bước đầy đủ: **[`docs/HUONG_DAN_CAI_DAT.md`](docs/HUONG_DAN_CAI_DAT.md)**.
+Chạy toàn bộ **110 test** (đề yêu cầu ≥ 15 đơn vị + ≥ 5 tích hợp) và lưu kết quả vào `docs/evidence/ket_qua_test.txt` (chụp màn hình nộp kèm). Nhóm test: đơn vị (`test_unit.py`, `test_hardening.py`), tích hợp agent (`test_integration_agent.py`), API máy chủ (`test_server_*.py`, `test_accounts.py`), cài đặt (`test_setup_core.py`) và **hệ thống thật** `test_e2e_live.py` (tự dựng máy chủ HTTPS + agent, in số đo trễ). Giao diện: `bash scripts/ui_smoke.sh` (jsdom, không cần trình duyệt). Dữ liệu kiểm thử tên miền: 50 miền chặn + 20 miền học tập **công khai, an toàn** (`test_acceptance_block_50_allow_20`).
 
-**Luồng sử dụng:** chạy máy chủ → mở link trên điện thoại, đăng nhập phụ huynh → *Thêm hồ sơ trẻ* → *Thiết bị → Thêm thiết bị* (tải `.zip` + tạo mã 8 ký tự) → trên máy của trẻ giải nén, bấm đúp `OGKSetup.exe`, nhập mã → tự cài và chạy. Trẻ xem phần của mình bằng biểu tượng OGK ở khay hệ thống / lối tắt trên màn hình, hoặc đăng nhập link bằng tài khoản của trẻ.
+Máy chủ dùng FastAPI (xây trên thư viện Starlette); bộ kiểm thử dùng `TestClient` của Starlette để gọi API không cần mở cổng mạng. Cảnh báo `StarletteDeprecationWarning` khi chạy test đến từ thư viện này, không phải từ mã của nhóm, nên đã được ẩn trong `pytest.ini`.
 
-| Vai trò | Đăng nhập demo | Mật khẩu |
-|---|---|---|
-| Phụ huynh (quản trị) | `phuhuynh@demo.vn` | `MatKhauDemo2026` |
-| Trẻ (chỉ xem) | `be.an` | `BeAn2026Demo` |
+---
 
-Đổi mật khẩu demo nếu mở máy chủ ra Internet. Đường dây bảo vệ trẻ em: **111**.
-
-## 2. Kiến trúc
+## 5. Kiến trúc
 
 ```
- Máy Windows của trẻ                                   Máy chủ (FastAPI)              Phụ huynh
+ Máy Windows của trẻ                                   Máy chủ (FastAPI)              Phụ huynh / trẻ
 ┌───────────────────────────────────────┐   HTTPS/TLS1.2+   ┌──────────────────┐   ┌───────────────┐
 │ Dịch vụ OGK (SYSTEM, tự khởi động lại) │ ── nhịp tim 60 s ─►│ API + SQLite     │◄──│ Dashboard web │
 │  • Enforcer: giờ, hạn mức, ứng dụng    │ ◄─ WebSocket ──────│ chính sách ký    │   │ (điện thoại/PC)│
@@ -36,47 +100,90 @@ Windows (VS Code): `scripts\setup.bat`, `scripts\run_server.bat`, `scripts\run_t
 │ OGKSetup.exe: cài/gỡ bằng mã ghép      │
 └───────────────────────────────────────┘
 ```
-Vai trò (đề mục F5): **parent / admin** (dashboard đầy đủ) và **child** (tài khoản của trẻ: chỉ xem phần của mình + gửi yêu cầu; hai bảng phiên tách biệt). Điểm then chốt: chính sách do máy chủ **ký HMAC** gắn với từng thiết bị; agent từ chối chính sách sai chữ ký/sai định dạng/phiên bản cũ; khi phụ huynh gỡ máy hoặc xóa hồ sơ, máy **tự nhả** luật (khôi phục DNS/tường lửa) thay vì bị kẹt; mất mạng vẫn cưỡng chế theo chính sách đã lưu; đồng hồ hệ thống bị chỉnh được phát hiện (mốc đơn điệu).
+- **Vai trò (đề F5):** `parent`/`admin` (dashboard đầy đủ) và `child` (tài khoản của trẻ: chỉ xem phần của mình + gửi yêu cầu; hai bảng phiên tách biệt, chống leo thang đặc quyền và IDOR).
+- **Chính sách** do máy chủ **ký HMAC** gắn với từng thiết bị; agent từ chối chính sách sai chữ ký, sai định dạng hoặc phiên bản cũ.
+- **Giao thức:** nhịp tim 60 s (agent gửi trạng thái, nhận phiên bản chính sách + lệnh chờ); WebSocket cho lệnh khẩn; token truy cập 15 phút + refresh token; TLS ≥ 1.2 và ghim chứng chỉ (hoặc chứng chỉ CA thật).
+- **Bền vững:** mất mạng vẫn cưỡng chế theo chính sách đã lưu; đồng hồ hệ thống bị chỉnh được phát hiện (mốc đơn điệu); khi phụ huynh gỡ máy/xóa hồ sơ, máy **tự nhả** luật (khôi phục DNS/tường lửa) thay vì bị kẹt.
 
-## 3. Cấu trúc thư mục
+---
+
+## 6. Cấu trúc thư mục
 
 | Thư mục | Nội dung |
 |---|---|
-| `common/` | Gói `ogk_common` dùng chung: lập lịch/hạn mức (`timeeval`), chính sách + chữ ký, phân loại tên miền (`data/classification.csv`, 216 mục), sự kiện |
-| `agent/` | Agent Windows: `enforcer`, `dnsproxy/dnsfilter`, `upstream` (UDP/DoH), `app_control`, `netenforce`, `tray`, `service`; **bộ cài**: `setup_core`, `installer_gui`, `launcher`, `installer/build_exe.*`; script thay thế `install_windows.ps1`, `uninstall_windows.ps1` |
-| `server/` | FastAPI: `app.py`, `db.py`, `migrations.py` (3 phiên bản), `security.py`, `reports.py`, `installer_pack.py` (tạo zip bộ cài); `seed.py`, `migrate.py`, `gen_cert.py` |
+| `agent/` | Agent Windows: `enforcer`, `dnsproxy`/`dnsfilter`, `upstream` (UDP/DoH), `app_control`, `netenforce`, `tray`, `service`; bộ cài: `setup_core`, `installer_gui`, `launcher`, `installer/build_exe.*`; script thay thế `install_windows.ps1`, `uninstall_windows.ps1` |
+| `common/` | Gói `ogk_common` dùng chung: lập lịch/hạn mức, chính sách + chữ ký, phân loại tên miền (`data/classification.csv`, 216 mục, 6 nhóm), sự kiện |
+| `server/` | FastAPI: `app.py`, `db.py`, `migrations.py` (3 phiên bản), `security.py`, `reports.py`, `installer_pack.py`; `seed.py`, `migrate.py`, `reset_password.py`, `gen_cert.py` |
 | `dashboard/` | Giao diện phụ huynh + trang của trẻ `/kid` (HTML/JS thuần, CSP chặt) |
-| `installer/dist/` | Nơi đặt `OGKSetup-win64.zip` (không nằm trong git) |
-| `.github/workflows/` | `build-installer.yml`: dựng + kiểm tra + cài thử `.exe` trên Windows |
-| `tests/` | 108 test: đơn vị, tích hợp, `test_e2e_live.py` (hệ thống thật), `test_accounts.py`, `test_setup_core.py`; `tests/ui/` kiểm thử giao diện |
+| `tests/` | 110 test (xem mục 4); `tests/ui/` kiểm thử giao diện |
 | `tools/` | Đo độ trễ DNS, đo CPU/RAM agent, nhập danh sách chặn |
 | `scripts/` | `setup`, `run_server` (in link), `run_server_lan`, `fetch_installer`, `run_tests`, `ui_smoke`, `agent_dev` cho Linux (`.sh`) và Windows (`.bat`) |
-| `docs/` | Đánh giá, hướng dẫn, mô hình đe dọa, quyền riêng tư, báo cáo mạng, checklist nộp bài |
+| `installer/dist/` | Nơi đặt `OGKSetup-win64.zip` (không nằm trong git) |
+| `.github/workflows/` | `build-installer.yml`: dựng + kiểm tra + cài thử `.exe` trên Windows |
+| `docs/` | Tài liệu (xem [`docs/README.md`](docs/README.md)) |
+| `demo/` | Kịch bản quay video demo |
 
-## 4. Cấu hình máy chủ (biến môi trường)
+---
+
+## 7. Cấu hình và lệnh hay dùng
+
+**Máy chủ** (biến môi trường):
 
 | Biến | Ý nghĩa | Mặc định |
 |---|---|---|
-| `OGK_DEV=1` | Chạy HTTP thuần để thử (cookie không đặt cờ Secure, bật `/api/docs`). **Không dùng khi triển khai** | tắt |
-| `OGK_ALLOW_REGISTRATION=0` | Tắt đăng ký tài khoản mới (**bật khi mở cổng ra Internet/Codespaces public**) | bật |
+| `OGK_DEV=1` | HTTP thuần để thử (cookie không Secure, bật `/api/docs`). **Không dùng khi triển khai** | tắt |
+| `OGK_ALLOW_REGISTRATION=0` | Tắt đăng ký phụ huynh mới (bật khi mở cổng ra Internet) | bật |
 | `OGK_DATA_DIR` | Nơi lưu CSDL và khóa | `server/data` |
-| `OGK_PUBLIC_URL` | Địa chỉ công khai của máy chủ, nhúng vào bộ cài (`run_server.sh` tự đặt trong Codespaces) | suy ra từ trình duyệt phụ huynh |
-| `OGK_PIN` | SHA-256 chứng chỉ tự ký, nhúng vào bộ cài (`run_server_lan.*` đặt); bỏ trống khi dùng chứng chỉ CA thật | rỗng |
-| `OGK_INSTALLER_DIR` | Thư mục chứa `OGKSetup-win64.zip` | `installer/dist` |
-| `OGK_SECRET`, `OGK_DATA_KEY` | Khóa ký phiên / khóa AES-GCM (nếu không đặt sẽ tự sinh vào `OGK_DATA_DIR`) | tự sinh |
+| `OGK_SECRET`, `OGK_DATA_KEY` | Khóa ký phiên / khóa AES-GCM (không đặt = tự sinh vào `OGK_DATA_DIR`) | tự sinh |
 | `OGK_DB_URL` | Chuỗi kết nối CSDL | SQLite trong `OGK_DATA_DIR` |
+| `OGK_PUBLIC_URL` | Địa chỉ công khai nhúng vào bộ cài (`run_server.*` tự đặt) | suy ra từ trình duyệt |
+| `OGK_PIN` | SHA-256 chứng chỉ tự ký nhúng vào bộ cài (`run_server_lan.*` đặt) | rỗng |
+| `OGK_INSTALLER_DIR` | Thư mục chứa `OGKSetup-win64.zip` | `installer/dist` |
 
-Agent: `python -m ogk_agent config show` / `config set <khóa> <giá trị>` (vd. `upstream_mode doh`, `dns_port 5353`).
+**Agent:** `python -m ogk_agent config show` / `config set <khóa> <giá trị>` (ví dụ `upstream_mode doh`, `dns_port 5353`).
 
-## 5. Lệnh hay dùng
-
+**Lệnh:**
 ```bash
-python server/seed.py          # tạo/tái sử dụng tài khoản demo + hồ sơ "Bé An" + MÃ GHÉP mới (10 phút)
-python server/migrate.py       # in/áp dụng phiên bản CSDL
-python -m pytest tests -v      # toàn bộ test (cần đã cài: pip install -r requirements.txt)
-bash scripts/fetch_installer.sh   # tải OGKSetup.exe do GitHub Actions dựng về máy chủ
-python tools/measure_dns_latency.py --proxy 127.0.0.1 --proxy-port 5353   # số liệu M4
+python server/seed.py                  # tạo/tái sử dụng tài khoản demo + hồ sơ "Bé An" + MÃ GHÉP mới
+python server/migrate.py               # in/áp dụng phiên bản CSDL (máy chủ cũng tự chạy khi khởi động)
+python server/reset_password.py <email>   # đặt lại mật khẩu (--kid <tên>; --disable-2fa)
+bash scripts/fetch_installer.sh        # tải OGKSetup.exe do GitHub Actions dựng về máy chủ
+python tools/measure_dns_latency.py --proxy 127.0.0.1 --proxy-port 5353    # số liệu M4
 ```
 
-## 6. Pháp lý & đạo đức
-Ghép đôi (nhập mã + tích đồng ý trong cửa sổ cài đặt) = ghi nhận phụ huynh đồng ý (Nghị định 13/2023/NĐ-CP). Dữ liệu tối thiểu, lưu 90 ngày, xóa được. Xem [`docs/PRIVACY.md`](docs/PRIVACY.md), [`docs/PRIVACY_TRE_EM.md`](docs/PRIVACY_TRE_EM.md), [`docs/THREATMODEL.md`](docs/THREATMODEL.md). Khai báo AI: [`docs/AI_USAGE.md`](docs/AI_USAGE.md). Đường dây bảo vệ trẻ em: **111**.
+---
+
+## 8. Sản phẩm nộp (đối chiếu đề bài)
+
+| Sản phẩm (đề mục 8) | Đường dẫn | Tình trạng |
+|---|---|---|
+| Mã agent | `/agent` | ✅ (cần chạy `docs/huong-dan/04_KIEM_THU_WINDOWS.md`) |
+| Mã máy chủ, migration, seed + tài khoản demo | `/server`, mục 2 README | ✅ |
+| Dashboard | `/dashboard` | ✅ |
+| Kiểm thử tự động + ảnh chụp kết quả | `/tests`, `docs/evidence/` | ✅ 110 test; ⬜ nhóm chụp ảnh (`scripts/run_tests.*`) |
+| Báo cáo chính 20–30 trang | `docs/BaoCao.docx` | ⬜ nhóm viết – khung gợi ý: [`docs/nop-bai/BAO_CAO_DE_CUONG.md`](docs/nop-bai/BAO_CAO_DE_CUONG.md) |
+| Phụ lục kỹ thuật mạng M1–M6 | `docs/BaoCaoKyThuatMang.pdf` | ⬜ điền số đo vào [`docs/BaoCaoKyThuatMang.md`](docs/BaoCaoKyThuatMang.md) rồi xuất PDF |
+| Dữ liệu – mục đích – thời hạn – người xem (+ bản cho trẻ) | [`docs/PRIVACY.md`](docs/PRIVACY.md), [`docs/PRIVACY_TRE_EM.md`](docs/PRIVACY_TRE_EM.md) | ✅ |
+| Mô hình đe dọa STRIDE (≥ 8) + ASVS | [`docs/THREATMODEL.md`](docs/THREATMODEL.md) | ✅ 19 mối đe dọa |
+| Khai báo dùng AI | [`docs/AI_USAGE.md`](docs/AI_USAGE.md) | ✅ nhóm rà lại cho đúng thực tế |
+| Video demo | `demo/video.mp4` | ⬜ nhóm quay theo [`demo/KICH_BAN_DEMO.md`](demo/KICH_BAN_DEMO.md) |
+| README cài đặt được trong 15 phút | `README.md` (tệp này) | ✅ |
+
+Đánh giá độ hoàn thiện so với đề và danh sách việc còn lại: [`docs/nop-bai/DANH_GIA_DO_AN.md`](docs/nop-bai/DANH_GIA_DO_AN.md), [`docs/nop-bai/CHECKLIST_NOP_BAI.md`](docs/nop-bai/CHECKLIST_NOP_BAI.md).
+
+---
+
+## 9. Giới hạn đã biết
+
+Nêu trung thực theo đề (LO3: phân tích đường vòng và giới hạn). Chi tiết: [`docs/THREATMODEL.md`](docs/THREATMODEL.md), [`docs/BaoCaoKyThuatMang.md`](docs/BaoCaoKyThuatMang.md).
+
+- Không chặn được: truy cập thẳng bằng địa chỉ IP, VPN/Tor, trẻ có quyền Administrator, khởi động từ USB.
+- Chế độ DNS `udp` (dùng khi thử) chừa máy chủ upstream nên đặt DNS 8.8.8.8 vẫn lọt; chế độ `doh` (mặc định khi cài đủ) chặn mọi cổng 53/853.
+- `OGKSetup.exe`: dựng và cài thử tự động trên Windows bằng GitHub Actions nhưng **chưa được người chạy thử trọn vẹn** (UAC, SmartScreen, khóa máy thật, luật tường lửa). Bản chưa ký số nên Windows/diệt virus có thể cảnh báo.
+- Mật khẩu trẻ ≥ 8 ký tự (phụ huynh ≥ 10), không có 2FA cho trẻ; chưa có nút "quên mật khẩu" trên web (dùng `reset_password.py`).
+- Agent không tự cập nhật: đổi mã phải cài lại bằng bộ cài mới. Địa chỉ máy chủ nằm trong bộ cài nên đổi địa chỉ phải tải lại bộ cài.
+- Số đo hiệu năng (M4) phải đo trên Windows; số trong test e2e (Linux) chỉ là ví dụ.
+
+## 10. Pháp lý và đạo đức
+
+Ghép đôi (nhập mã + tích đồng ý trong cửa sổ cài đặt) là ghi nhận phụ huynh đồng ý theo Nghị định 13/2023/NĐ-CP. Dữ liệu tối thiểu, lưu 90 ngày, xóa được; trẻ xem được đúng dữ liệu phụ huynh xem. Đường dây bảo vệ trẻ em: **111**. Xem [`docs/PRIVACY.md`](docs/PRIVACY.md), [`docs/PRIVACY_TRE_EM.md`](docs/PRIVACY_TRE_EM.md), [`docs/THREATMODEL.md`](docs/THREATMODEL.md).

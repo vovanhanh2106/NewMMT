@@ -1,5 +1,5 @@
 """Lõi cài đặt/gỡ cài đặt của OGKSetup.exe. Chạy trên Linux bằng FakeRunner (ghi lại lệnh thay vì chạy);
-việc chạy thật trên Windows được kiểm tra bằng docs/KIEM_THU_WINDOWS.md và workflow GitHub Actions build-installer."""
+việc chạy thật trên Windows được kiểm tra bằng docs/huong-dan/04_KIEM_THU_WINDOWS.md và workflow GitHub Actions build-installer."""
 import _path  # noqa
 import json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path

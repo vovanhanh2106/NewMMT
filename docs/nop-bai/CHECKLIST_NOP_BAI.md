@@ -2,13 +2,14 @@
 
 | Sản phẩm | Đường dẫn | Tình trạng | Ai làm |
 |---|---|---|---|
-| Mã agent + bộ cài `.exe` (nguồn + workflow dựng) | `/agent`, `.github/workflows` | ✅ có (cần chạy `KIEM_THU_WINDOWS.md` mục A–C) | — |
+| Mã agent + bộ cài `.exe` (nguồn + workflow dựng) | `/agent`, `.github/workflows` | ✅ có (cần chạy `docs/huong-dan/04_KIEM_THU_WINDOWS.md` mục A–C) | — |
 | Tệp `OGKSetup-win64.zip` | Actions → release `installer-latest` | ⬜ chạy workflow, chụp màn hình job xanh | nhóm |
 | Máy chủ + migration (3 phiên bản) + seed (có tài khoản trẻ demo) | `/server` | ✅ | — |
 | Dashboard | `/dashboard` | ✅ | — |
-| Test (≥15 đơn vị, ≥5 tích hợp) | `/tests` | ✅ 108 test + kiểm thử giao diện | — |
+| Hướng dẫn cho phụ huynh / lấy link | `docs/huong-dan/01_PHU_HUYNH.md`, `02_LAY_LINK.md` | ✅ nhóm đọc thử theo từng bước trên máy thật | nhóm |
+| Test (≥15 đơn vị, ≥5 tích hợp) | `/tests` | ✅ 110 test + kiểm thử giao diện | — |
 | Ảnh chụp kết quả test | `docs/evidence/` | ⬜ chạy `scripts/run_tests.sh` (hoặc `.bat`) rồi chụp màn hình | nhóm |
-| Báo cáo 20–30 trang | `docs/BaoCao.docx` | ⬜ theo `BaoCao_DeCuong.md` | nhóm |
+| Báo cáo 20–30 trang | `docs/BaoCao.docx` | ⬜ theo `docs/nop-bai/BAO_CAO_DE_CUONG.md` | nhóm |
 | Báo cáo kỹ thuật mạng PDF | `docs/BaoCaoKyThuatMang.pdf` | ⬜ điền [ĐIỀN] từ số đo rồi xuất PDF | người dùng Windows |
 | Mô hình đe dọa | `docs/THREATMODEL.md` | ✅ | — |
 | Quyền riêng tư (phụ huynh + trẻ) | `docs/PRIVACY*.md` | ✅ | — |

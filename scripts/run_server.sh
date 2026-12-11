@@ -20,7 +20,7 @@ if [ -n "${CODESPACE_NAME:-}" ] && [ "${OGK_LOCAL:-0}" != "1" ]; then
 else
   IP="$(hostname -I 2>/dev/null | awk '{print $1}')"; URL="http://${IP:-127.0.0.1}:8000"; VIS="(chạy cục bộ, không có HTTPS)"
 fi
-[ -f installer/dist/OGKSetup-win64.zip ] && EXE="CÓ (bản .exe)" || EXE="CHƯA có .exe -> bash scripts/fetch_installer.sh (xem docs/HUONG_DAN_CAI_DAT.md mục F)"
+[ -f installer/dist/OGKSetup-win64.zip ] && EXE="CÓ (bản .exe)" || EXE="CHƯA có .exe -> bash scripts/fetch_installer.sh (xem docs/huong-dan/03_CAI_DAT_KY_THUAT.md mục F)"
 echo "==========================================================="
 echo " LINK DASHBOARD (mở bằng điện thoại / máy khác):"
 echo "   $URL"

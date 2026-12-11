@@ -159,6 +159,35 @@ class TestInstallerDownload(Base):
         self.assertEqual(c.get("/api/installer/download").status_code, 422)               # chống chèn lệnh vào CAI_DAT.bat
 
 
+class TestResetPassword(Base):
+    def test_parent_reset_clears_lockout_sessions_and_2fa(self):
+        import reset_password as R
+        from sqlalchemy.orm import sessionmaker
+        from ogk_server import security as S
+        a, ha = self.parent()
+        sec = a.post("/api/auth/totp/setup", json={}, headers=ha).json()["secret"]
+        a.post("/api/auth/totp/enable", json={"code": S.totp_code(sec)}, headers=ha)
+        for _ in range(5): TestClient(self.app).post("/api/auth/login", json={"email": "a@x.vn", "password": "sai-sai-sai-1", "totp": "000000"})
+        self.assertEqual(TestClient(self.app).post("/api/auth/login", json={"email": "a@x.vn", "password": PW}).status_code, 429)      # đang bị khóa
+        with self.app.state.SF() as db:
+            with self.assertRaises(R.ResetError): R.reset(db, "ngan", email="a@x.vn")                                                     # mật khẩu yếu
+            with self.assertRaises(R.ResetError): R.reset(db, "MatKhauMoi12345", email="khong-co@x.vn")
+            self.assertIn("tắt xác thực 2 lớp", R.reset(db, "MatKhauMoi12345", email="a@x.vn", disable_2fa=True))
+        self.assertEqual(a.get("/api/me").status_code, 401)                                                                              # phiên cũ bị xóa
+        self.assertEqual(TestClient(self.app).post("/api/auth/login", json={"email": "a@x.vn", "password": "MatKhauMoi12345"}).status_code, 200)
+
+    def test_kid_reset(self):
+        import reset_password as R
+        from sqlalchemy.orm import sessionmaker
+        a, ha = self.parent(); cid = self.child(a, ha)
+        a.put(f"/api/children/{cid}/account", json={"username": "be.an", "password": "BeAn2026Demo"}, headers=ha)
+        with self.app.state.SF() as db:
+            with self.assertRaises(R.ResetError): R.reset(db, "12345678", kid="be.an")
+            R.reset(db, "BeAnMoi2027", kid="be.an")
+        self.assertEqual(self.kid_login(pw="BeAn2026Demo")[2].status_code, 401)
+        self.assertEqual(self.kid_login(pw="BeAnMoi2027")[2].status_code, 200)
+
+
 class TestPages(Base):
     def test_pages_and_static_assets_are_served(self):
         c = TestClient(self.app)

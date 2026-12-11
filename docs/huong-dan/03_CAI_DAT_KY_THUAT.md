@@ -1,4 +1,6 @@
-# Hướng dẫn cài đặt & sử dụng (từng bước)
+# Cài đặt kỹ thuật chi tiết
+
+> **Mới bắt đầu?** Đọc [`02_LAY_LINK.md`](02_LAY_LINK.md) (bật máy chủ, lấy link) và [`01_PHU_HUYNH.md`](01_PHU_HUYNH.md) (dành cho phụ huynh) trước. Tài liệu này là phần kỹ thuật bổ sung: bộ cài `.exe`, GitHub Actions, PowerShell, phối hợp nhóm, sự cố.
 
 ## 0. Bức tranh tổng thể
 
@@ -63,7 +65,7 @@ Chưa có `.exe`? Dashboard vẫn cho tải **bản dùng script** (`CAI_DAT.bat
 
 ### A5. Chạy kiểm thử
 ```bash
-bash scripts/run_tests.sh      # 108 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
+bash scripts/run_tests.sh      # 110 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
 bash scripts/ui_smoke.sh       # kiểm tra giao diện bằng jsdom (không cần trình duyệt)
 ```
 
@@ -144,7 +146,7 @@ Cần Python 3.11+ cài **"Install for all users"** (Python cài theo người d
 ---
 
 ## F. Phối hợp hai người (Codespaces ⇄ VS Code Windows)
-- Mỗi người một **nhánh**, `git pull` trước khi làm, `git push` khi xong. Kết quả thử trên Windows ghi vào `docs/KIEM_THU_WINDOWS.md` rồi commit.
+- Mỗi người một **nhánh**, `git pull` trước khi làm, `git push` khi xong. Kết quả thử trên Windows ghi vào `docs/huong-dan/04_KIEM_THU_WINDOWS.md` rồi commit.
 - `.gitattributes` giữ đúng ký tự xuống dòng (`.sh` = LF, `.ps1/.bat` = CRLF). **Không commit** `server/data/`, `.venv/`, `installer/dist/*.zip`.
 - `.ps1` có BOM: đừng lưu lại thành "không BOM".
 - Đổi mã agent → `git push` → Actions dựng lại `OGKSetup.exe` → `bash scripts/fetch_installer.sh` → phụ huynh tải lại bộ cài. (Agent đã cài sẽ không tự cập nhật; cài lại bằng bộ cài mới.)

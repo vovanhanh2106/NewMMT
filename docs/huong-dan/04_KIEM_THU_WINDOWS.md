@@ -2,7 +2,7 @@
 
 Các mục dưới đây **chưa từng được chạy** vì môi trường phát triển/kiểm tra là Linux (Codespaces). Hãy chạy theo thứ tự trên **một máy ảo/máy thử** (không dùng máy chính) có một tài khoản quản trị và một tài khoản thường dành cho "trẻ". Điền cột *Kết quả*; mục lỗi hãy gửi lại nội dung `C:\ProgramData\OpenGuardKids\agent.log` (và `%TEMP%\ogk-install.log`) để chỉnh mã.
 
-Chuẩn bị: Windows 10/11 x64; máy chủ đang chạy (xem `HUONG_DAN_CAI_DAT.md`); `OGKSetup-win64.zip` đã có trên máy chủ (mục A4) – hoặc dùng `CAI_DAT.bat` ở phần C.
+Chuẩn bị: Windows 10/11 x64; máy chủ đang chạy (xem `docs/huong-dan/03_CAI_DAT_KY_THUAT.md`); `OGKSetup-win64.zip` đã có trên máy chủ (mục A4) – hoặc dùng `CAI_DAT.bat` ở phần C.
 
 ## A. Bộ cài `OGKSetup.exe`
 

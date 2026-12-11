@@ -6,7 +6,7 @@
 
 - **Phần mã: hoàn thiện ở mức cao.** Mọi yêu cầu **PHẢI CÓ** (F1–F5, NT1–NT6) đều đã có mã tương ứng và có test; bản gốc còn một số lỗi thật (mục 3) đã được vá ở bản 1.1.
 - **Phần chưa xong là các sản phẩm bắt buộc phải do nhóm làm bằng tay**: báo cáo `BaoCao.docx` 20–30 trang, video demo, số liệu đo M1–M6 trên Windows, ảnh chụp kết quả test, tự đánh giá phần trăm đóng góp.
-- **Điểm rủi ro lớn nhất**: toàn bộ phần chạy trên Windows (cài đặt, dịch vụ, Tray, khóa máy, firewall, đổi DNS) **chưa ai chạy thử** (cả bản gốc lẫn bản 1.1 – môi trường kiểm tra là Linux). Cần chạy theo `docs/KIEM_THU_WINDOWS.md` trên máy Windows của cộng sự.
+- **Điểm rủi ro lớn nhất**: toàn bộ phần chạy trên Windows (cài đặt, dịch vụ, Tray, khóa máy, firewall, đổi DNS) **chưa ai chạy thử** (cả bản gốc lẫn bản 1.1 – môi trường kiểm tra là Linux). Cần chạy theo `docs/huong-dan/04_KIEM_THU_WINDOWS.md` trên máy Windows của cộng sự.
 
 ## 2. Ma trận đáp ứng
 
@@ -32,10 +32,10 @@
 | Cài đặt "trong 15 phút trên máy sạch" | ⚠️→✅ **đơn giản hóa (v1.2)** | Zip do máy chủ trả về + `OGKSetup.exe` có ô nhập mã ghép; không cần Python trên máy trẻ. *Bản dựng `.exe` do GitHub Actions thực hiện – chưa chạy thử trên Windows* |
 | NT1–NT6 Minh bạch, ghép đôi có đồng ý, không ẩn, tắt/gỡ hợp pháp, quyền riêng tư, đường dây 111 | ✅ | `PRIVACY.md`, `PRIVACY_TRE_EM.md`, Tray luôn hiển thị |
 | Migration + seed | ⚠️→✅ **đã bổ sung** | Bản gốc chỉ `create_all`. 1.1: `migrations.py`, `migrate.py`, `seed.py` chạy lặp lại được |
-| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **108 test** (bản gốc 61) + kiểm thử giao diện jsdom |
+| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **110 test** (bản gốc 61) + kiểm thử giao diện jsdom |
 | Mô hình đe dọa ≥ 8 dòng, có kẻ tấn công là trẻ + stalkerware | ✅ | `THREATMODEL.md` (13 dòng) |
-| Báo cáo kỹ thuật mạng (M1–M6) | ⚠️ khung + phân tích có sẵn, **số liệu [ĐIỀN] do nhóm đo** | `BaoCaoKyThuatMang.md`, `tools/`, `KIEM_THU_WINDOWS.md` |
-| `BaoCao.docx` 20–30 trang, video ≤ 10 phút, ảnh chụp test, bảng đóng góp | ❌ **chưa có – việc của nhóm** | Khung gợi ý: `docs/BaoCao_DeCuong.md` |
+| Báo cáo kỹ thuật mạng (M1–M6) | ⚠️ khung + phân tích có sẵn, **số liệu [ĐIỀN] do nhóm đo** | `BaoCaoKyThuatMang.md`, `tools/`, `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
+| `BaoCao.docx` 20–30 trang, video ≤ 10 phút, ảnh chụp test, bảng đóng góp | ❌ **chưa có – việc của nhóm** | Khung gợi ý: `docs/nop-bai/BAO_CAO_DE_CUONG.md` |
 
 ## 3. Lỗi/thiếu thật tìm thấy ở bản gốc và cách xử lý
 
@@ -54,6 +54,16 @@
 | 11 | README sai thứ tự mục, ghi "server chưa chạy" (thực tế test đạt), lẫn lệnh PowerShell/bash; không có hướng dẫn Codespaces | Trung bình | Viết lại toàn bộ |
 | 12 | Script `.ps1` lưu UTF-8 không BOM: Windows PowerShell 5.1 đọc sai tiếng Việt, có thể vỡ chuỗi | Trung bình | Lưu UTF-8 BOM + `.gitattributes` |
 
+## 3a. Cập nhật tài liệu và công cụ vận hành (v1.2.3)
+
+| Hạng mục | Thay đổi |
+|---|---|
+| Hướng dẫn cho phụ huynh | `docs/huong-dan/01_PHU_HUYNH.md`: ngôn ngữ đời thường, từng bước từ vào web → đăng nhập → tải/cài bộ cài → thiết lập → dùng hằng ngày → gỡ máy → sự cố |
+| Lấy link | `docs/huong-dan/02_LAY_LINK.md`: Codespaces mới và VS Code (Windows) vừa clone; `scripts\run_server.bat lan` in link cho điện thoại cùng Wi‑Fi |
+| Quên mật khẩu | **Thiếu ở bản trước** → thêm `server/reset_password.py` (phụ huynh/trẻ, tắt 2FA, xóa phiên, ghi kiểm toán) + test; THREATMODEL T19 |
+| Bố cục tài liệu | Tệp đề bài yêu cầu giữ nguyên ở `docs/`; còn lại chia `docs/huong-dan/` (đọc theo thứ tự 01–04) và `docs/nop-bai/`; thêm `docs/README.md` làm mục lục |
+| README | Viết lại theo mục 8 của đề: cài đặt trong 15 phút, tài khoản demo, bảng kiểm tra nhanh, chạy test, cấu hình, bảng sản phẩm nộp, giới hạn |
+
 ## 3b. Lựa chọn thiết kế cho đợt nâng cấp 1.2 (đối chiếu với đề)
 
 | Yêu cầu của nhóm | Cách làm | Vì sao phù hợp với đề |
@@ -71,8 +81,8 @@ Quyết định cố ý **không** làm: chế độ ẩn/không biểu tượng
 ## 4. Những giới hạn còn lại (hãy nêu trung thực trong báo cáo)
 
 - Truy cập thẳng bằng địa chỉ IP, VPN/Tor, trẻ có quyền Administrator, khởi động từ USB: **không chặn được** (đã nêu trong M3/THREATMODEL).
-- Windows Firewall dùng khoảng địa chỉ dạng CIDR cho luật chặn: cú pháp chưa kiểm chứng trên Windows thật (xem `KIEM_THU_WINDOWS.md`, mục W5).
+- Windows Firewall dùng khoảng địa chỉ dạng CIDR cho luật chặn: cú pháp chưa kiểm chứng trên Windows thật (xem `docs/huong-dan/04_KIEM_THU_WINDOWS.md`, mục W5).
 - Chế độ `udp` chừa máy chủ upstream; chỉ nên dùng để thử.
-- `OGKSetup.exe` (PyInstaller + pywin32 + tkinter) **chưa từng được dựng/chạy trên Windows** khi viết; rủi ro cụ thể: dịch vụ chạy từ file đóng gói (`servicemanager` trong exe), cú pháp `sc.exe create`, SmartScreen/diệt virus cảnh báo vì chưa ký số. Workflow `build-installer` + `KIEM_THU_WINDOWS.md` mục A–B là cách kiểm chứng.
+- `OGKSetup.exe` (PyInstaller + pywin32 + tkinter) **chưa từng được dựng/chạy trên Windows** khi viết; rủi ro cụ thể: dịch vụ chạy từ file đóng gói (`servicemanager` trong exe), cú pháp `sc.exe create`, SmartScreen/diệt virus cảnh báo vì chưa ký số. Workflow `build-installer` + `docs/huong-dan/04_KIEM_THU_WINDOWS.md` mục A–B là cách kiểm chứng.
 - Mật khẩu trẻ chỉ cần ≥ 8 ký tự (khác phụ huynh ≥ 10) và không có 2FA – bù bằng quyền chỉ-xem, khóa 15 phút sau 5 lần sai.
 - Hiệu năng (M4) phải đo trên Windows; số trong e2e chỉ là phép thử trên Linux.

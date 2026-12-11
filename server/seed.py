@@ -3,6 +3,9 @@ Dùng:  python server/seed.py            (mỗi lần chạy in ra một mã gh�
 Tạo luôn TÀI KHOẢN CỦA TRẺ để thử vai trò child-view (đăng nhập cùng trang với phụ huynh, tự chuyển sang trang của trẻ).
 Tùy chọn biến môi trường: OGK_SEED_EMAIL, OGK_SEED_PASSWORD, OGK_SEED_KID_USER, OGK_SEED_KID_PASSWORD (mặc định như README)."""
 import os, sys
+for _s in (sys.stdout, sys.stderr):      # Windows cmd/PowerShell dùng cp1252: ép UTF-8 để in tiếng Việt
+    try: _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception: pass
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "common"), os.path.join(ROOT, "server")]
 os.environ.setdefault("OGK_DEV", "1")        # TestClient dùng HTTP => cookie không đặt cờ Secure

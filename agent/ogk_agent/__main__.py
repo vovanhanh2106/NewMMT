@@ -14,6 +14,9 @@ def fingerprint() -> str:
 
 
 def main():
+    for _s in (sys.stdout, sys.stderr):                  # console Windows cp1252/cp437: in tiếng Việt không được làm sập lệnh
+        try: _s.reconfigure(encoding="utf-8", errors="replace")
+        except Exception: pass
     ap = argparse.ArgumentParser(prog="ogk_agent")
     sub = ap.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("enroll", help="ghép đôi với máy chủ bằng mã 8 ký tự của phụ huynh")

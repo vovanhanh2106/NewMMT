@@ -1,4 +1,6 @@
 @echo off
+set PYTHONUTF8=1
+chcp 65001 >nul
 rem Cai moi truong tren Windows (chay trong thu muc goc du an, vi du bang Terminal cua VS Code)
 cd /d "%~dp0.."
 if not exist .venv python -m venv .venv

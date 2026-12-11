@@ -1,4 +1,6 @@
 @echo off
+set PYTHONUTF8=1
+chcp 65001 >nul
 rem Chay may chu thu tren Windows (HTTP, chi dung de phat trien). Mo cong cho dien thoai: dat OGK_HOST=0.0.0.0 truoc khi chay.
 cd /d "%~dp0.."
 if not exist .venv call scripts\setup.bat

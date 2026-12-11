@@ -15,8 +15,12 @@ from pathlib import Path
 def _fix_stdio() -> None:
     """Bản .exe không có console: sys.stdout/stderr là None làm print() và argparse bị lỗi."""
     for name in ("stdout", "stderr"):
-        if getattr(sys, name) is None:
+        s = getattr(sys, name)
+        if s is None:
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+        else:
+            try: s.reconfigure(encoding="utf-8", errors="replace")       # console Windows cp1252: không để print() tiếng Việt làm sập chương trình
+            except Exception: pass
 
 
 def selftest(out: Path | None = None) -> int:

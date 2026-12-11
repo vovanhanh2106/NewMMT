@@ -1,4 +1,6 @@
 @echo off
+set PYTHONUTF8=1
+chcp 65001 >nul
 rem May chu HTTPS tu ky cho mang nha/lab. Dung: scripts\run_server_lan.bat 192.168.1.25
 cd /d "%~dp0.."
 if "%~1"=="" (echo Thieu dia chi IP, vi du: scripts\run_server_lan.bat 192.168.1.25 & exit /b 1)

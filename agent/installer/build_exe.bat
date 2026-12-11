@@ -1,4 +1,6 @@
 @echo off
+set PYTHONUTF8=1
+chcp 65001 >nul
 rem Dung OGKSetup.exe tren Windows. Chay trong thu muc goc du an: agent\installer\build_exe.bat
 cd /d "%~dp0\..\.."
 if not exist .venv-build python -m venv .venv-build

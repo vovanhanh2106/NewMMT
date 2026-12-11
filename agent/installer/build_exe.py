@@ -6,6 +6,13 @@ Vì sao KHÔNG dùng --uac-admin: cùng file .exe chạy chế độ 'tray' cho 
 import json, os, shutil, subprocess, sys, zipfile
 from pathlib import Path
 
+def _utf8_console() -> None:
+    """Console Windows mặc định là cp1252/cp437 nên print() tiếng Việt ném UnicodeEncodeError. Ép UTF-8 (thay ký tự lỗi thay vì dừng)."""
+    for s in (sys.stdout, sys.stderr):
+        try: s.reconfigure(encoding="utf-8", errors="replace")
+        except Exception: pass
+
+
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "installer" / "dist"
 HIDDEN = ["win32timezone", "servicemanager", "win32serviceutil", "win32service", "win32event", "win32ts", "win32process", "win32profile", "win32con",
@@ -13,6 +20,7 @@ HIDDEN = ["win32timezone", "servicemanager", "win32serviceutil", "win32service",
 
 
 def main() -> int:
+    _utf8_console()
     if os.name != "nt":
         print("Lỗi: build .exe phải chạy trên Windows (dùng GitHub Actions: .github/workflows/build-installer.yml)."); return 2
     import PyInstaller.__main__ as PI

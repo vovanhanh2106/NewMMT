@@ -8,6 +8,9 @@ on:
     paths: ["agent/**", "common/**", ".github/workflows/build-installer.yml"]
 permissions:
   contents: write
+env:
+  PYTHONUTF8: "1"            # Windows runner mặc định cp1252: không được để print() tiếng Việt làm job đỏ
+  PYTHONIOENCODING: utf-8
 jobs:
   build:
     runs-on: windows-latest

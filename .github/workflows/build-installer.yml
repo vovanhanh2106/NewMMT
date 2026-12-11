@@ -57,11 +57,14 @@ jobs:
         run: |
           pip install -r requirements.txt
           $env:OGK_DEV = "1"
-          $out = python server/seed.py | Out-String; Write-Host $out
-          $code = ($out -split "`n" | Where-Object { $_ -match "MÃ GHÉP" }) -replace ".*: ", ""
-          Set-Content code.txt $code.Trim()
-          Start-Process python -ArgumentList "-m","uvicorn","ogk_server.main:app","--app-dir","server","--port","8000" -RedirectStandardError server.err
-          Start-Sleep 6
+          $out = (python server/seed.py) -join "`n"; Write-Host $out
+          # Mã ghép là TOKEN CUỐI của dòng cuối (không dựa vào chữ có dấu: PowerShell đọc output Python theo cp1252)
+          $last = ($out -split "`r?`n" | Where-Object { $_.Trim() })[-1]
+          $code = ($last.Trim() -split "\s+")[-1]
+          if ($code -notmatch '^[A-Z0-9]{8}$') { throw "Không lấy được mã ghép (dòng cuối: $last)" }
+          Set-Content code.txt $code
+          Start-Process python -ArgumentList "-m","uvicorn","ogk_server.main:app","--app-dir","server","--port","8000" -RedirectStandardOutput server.out -RedirectStandardError server.err
+          for ($i = 0; $i -lt 20; $i++) { Start-Sleep 1; try { if ((Invoke-WebRequest http://127.0.0.1:8000/login -UseBasicParsing).StatusCode -eq 200) { break } } catch {} }
       - name: Cài (không đổi DNS) và kiểm tra dịch vụ
         shell: pwsh
         run: |
@@ -71,9 +74,16 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "cài đặt thất bại ($($p.ExitCode))" }
           Start-Sleep 20
           sc.exe query OpenGuardKids
-          if ((Get-Service OpenGuardKids).Status -ne "Running") { Get-Content C:/ProgramData/OpenGuardKids/agent.log -ErrorAction SilentlyContinue; throw "dịch vụ không chạy" }
-          $acl = icacls C:/ProgramData/OpenGuardKids/secrets.bin 2>&1; Write-Host $acl
-          if ($acl -match "Users") { throw "nhóm Users có quyền trên secrets.bin" }
+          if ((Get-Service OpenGuardKids).Status -ne "Running") { throw "dịch vụ không chạy" }
+          $acl = (icacls C:/ProgramData/OpenGuardKids/secrets.bin 2>&1) -join "`n"; Write-Host $acl
+          if ($acl -match "BUILTIN\\Users") { throw "nhóm Users có quyền trên secrets.bin" }
+      - name: Nhật ký chẩn đoán (khi lỗi)
+        if: failure()
+        shell: pwsh
+        run: |
+          foreach ($f in "$env:TEMP/ogk-selftest.json","$env:TEMP/ogk-install.log","C:/ProgramData/OpenGuardKids/agent.log","server.err","server.out") {
+            Write-Host "===== $f ====="; if (Test-Path $f) { Get-Content $f -Tail 60 } else { Write-Host "(không có)" } }
+          sc.exe query OpenGuardKids
       - name: Gỡ cài đặt
         if: always()
         shell: pwsh

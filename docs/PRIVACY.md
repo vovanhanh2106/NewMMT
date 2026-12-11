@@ -29,12 +29,16 @@ Sự đồng ý của phụ huynh được ghi nhận tại bước **ghép đô
 | Khoá HMAC chính sách (mã hoá AES-GCM) | Ký chính sách để agent từ chối chính sách bị sửa | Đến khi thu hồi | Không ai (chỉ máy chủ và agent) |
 | Nhật ký kiểm toán (ai, lúc nào, IP, giá trị cũ/mới) | Trách nhiệm giải trình; trẻ được xem (NT5) – **trẻ không thấy IP và giá trị chi tiết, chỉ thấy tóm tắt** | Không tự xóa cùng sự kiện; xóa khi xóa hồ sơ | Phụ huynh (đầy đủ); trẻ (tóm tắt) |
 | Yêu cầu của trẻ (xin giờ/báo chặn nhầm) + phản hồi | NT3: trẻ có tiếng nói | 90 ngày | Phụ huynh; trẻ |
-| Phiên đăng nhập (băm token) | Duy trì phiên 12 giờ | Hết hạn tự xóa | Hệ thống |
+| Phiên đăng nhập (băm token) của phụ huynh và của trẻ (bảng `sessions`, `child_sessions`) | Duy trì phiên 12 giờ | Hết hạn tự xóa | Hệ thống |
+| **Tài khoản đăng nhập của trẻ** (tên đăng nhập, băm scrypt của mật khẩu; bảng `child_accounts`) – do phụ huynh tạo | Cho trẻ tự xem phần của mình (vai trò child-view, chỉ đọc + gửi yêu cầu) | Đến khi phụ huynh xóa tài khoản hoặc xóa hồ sơ | Phụ huynh thấy tên đăng nhập, **không ai** thấy mật khẩu |
+| **"Bia mộ" hồ sơ đã xóa** (hàng `children` đã xóa tên + thiết bị bị thu hồi) | Để máy cũ nhận tín hiệu "đã bị gỡ" và tự nhả luật; không chứa dữ liệu cá nhân | **30 ngày** rồi bị dọn hẳn | Hệ thống |
 
 ## C. Dữ liệu KHÔNG thu thập
 Nội dung phím gõ, tin nhắn/email/tài liệu, ảnh chụp màn hình, tiêu đề cửa sổ, URL đầy đủ/đường dẫn/tham số truy vấn, lịch sử tìm kiếm, vị trí, camera/micro. Không gửi dữ liệu tới bên thứ ba.
 
 ## D. Quyền của chủ thể dữ liệu
 - **Xem**: dashboard phụ huynh + màn hình của trẻ dùng *cùng một hàm báo cáo*.
-- **Xóa**: nút "Xóa toàn bộ dữ liệu của con tôi" xóa trên máy chủ và gửi lệnh `purge_data` để agent xóa bộ đệm cục bộ; tác vụ nền tự xóa sau 90 ngày.
-- **Rút lại đồng ý**: thu hồi thiết bị / gỡ cài đặt bằng mật khẩu phụ huynh (có ghi sự kiện).
+- **Xóa dữ liệu**: nút "Xóa toàn bộ dữ liệu của con tôi" xóa trên máy chủ và gửi lệnh `purge_data` để agent xóa bộ đệm cục bộ; tác vụ nền tự xóa sau 90 ngày.
+- **Xóa hồ sơ** (v1.2): nút "Xóa hồ sơ" (cần nhập lại mật khẩu phụ huynh) xóa sự kiện, mức dùng, yêu cầu, chính sách, mã ghép, **tài khoản và phiên đăng nhập của trẻ**, xóa tên trẻ; các máy đã ghép bị thu hồi và **tự nhả** (khôi phục DNS/tường lửa) khi nhận tín hiệu. Chỉ **nhật ký kiểm toán** được giữ lại (không chứa tên trẻ) để bảo đảm trách nhiệm giải trình.
+- **Rút lại đồng ý**: "Gỡ máy" trên dashboard (máy tự nhả luật ngay nếu đang trực tuyến, nếu không thì ở lần kết nối kế tiếp) hoặc gỡ cài đặt tại máy bằng mật khẩu phụ huynh (có ghi sự kiện).
+- **Trẻ tự xem**: trẻ đăng nhập (tài khoản do phụ huynh tạo) hoặc bấm biểu tượng OGK/lối tắt trên máy để xem đúng dữ liệu phụ huynh thấy; trẻ không xem được IP và giá trị chi tiết trong nhật ký kiểm toán.

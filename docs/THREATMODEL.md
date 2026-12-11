@@ -2,7 +2,7 @@
 
 Ranh giới tin cậy: (1) máy của trẻ [agent SYSTEM | tray user | **tài khoản trẻ = không tin cậy**], (2) mạng, (3) máy chủ, (4) trình duyệt phụ huynh.
 
-## Bảng STRIDE (12 mối đe dọa)
+## Bảng STRIDE (18 mối đe dọa)
 
 | # | Loại | Mối đe dọa | Tác nhân | Biện pháp trong mã | Rủi ro còn lại |
 |---|---|---|---|---|---|
@@ -19,6 +19,11 @@ Ranh giới tin cậy: (1) máy của trẻ [agent SYSTEM | tray user | **tài k
 | T11 | E | Nâng quyền: DLL hijacking/ghi vào thư mục agent | Trẻ | Mã agent được **cài (không `-e`) vào venv trong ProgramData**, Users chỉ có quyền đọc-thực thi, không có quyền ghi; Python phải cài "for all users" (script kiểm tra) | Phụ thuộc cấu hình Windows đúng |
 | T12 | — | **Kịch bản "chính trẻ là kẻ tấn công"** (vượt DNS/VPN/Safe Mode…) | Trẻ | Xem phân tích 9 kỹ thuật ở `BaoCaoKyThuatMang.md` mục M3, có nêu giới hạn | Không có biện pháp kỹ thuật tuyệt đối; kết hợp giáo dục & thoả thuận |
 | T13 | — | **Stalkerware: lạm dụng sản phẩm để theo dõi người lớn** | Người dùng xấu | Không có chế độ ẩn; biểu tượng khay luôn hiện + thông báo khi khởi động; **agent tự dừng nếu không hiển thị được biểu tượng** (`runtime._tray_watchdog`); không thu nội dung/vị trí; sự kiện `agent_stopped`; tài liệu nêu phạm vi hợp pháp (con chưa thành niên, có sự đồng ý của phụ huynh, trẻ biết) | Người có quyền admin trên máy người khác vẫn có thể cài; chỉ giảm được, không chặn tuyệt đối. **Cấm cài trên máy người lớn khi họ không biết.** |
+| T14 | E | **Tài khoản của trẻ (child-view) leo thang đặc quyền**: dùng phiên của trẻ gọi API phụ huynh (sửa luật, tải bộ cài, xóa hồ sơ) hoặc đọc dữ liệu trẻ khác | Trẻ | Hai bảng phiên tách biệt (`sessions` / `child_sessions`); mọi API phụ huynh dùng `current_parent` (từ chối 403 nếu phiên là của trẻ); API `/api/kid/*` lấy `child_id` **từ phiên**, không nhận tham số ⇒ không IDOR; CSRF cho mọi thao tác ghi; test `test_roles_are_identified_and_isolated`, `test_kid_sees_only_own_data` | Mật khẩu trẻ yếu hơn (≥ 8 ký tự) – bù bằng khóa 15 phút sau 5 lần sai và quyền chỉ-xem |
+| T15 | R/T | **Xóa hồ sơ nhầm hoặc do kẻ chiếm phiên phụ huynh** (mất dữ liệu, thả máy trẻ khỏi quản lý) | Kẻ chiếm phiên / thao tác nhầm | Xóa hồ sơ cần **nhập lại mật khẩu** + hộp thoại cảnh báo; giới hạn tần suất; có nhật ký `child_deleted`; 2FA bảo vệ đăng nhập | Kẻ biết mật khẩu vẫn xóa được (đúng quyền của phụ huynh) |
+| T16 | T | **Bộ cài bị thay đổi/độc hại**: zip tải về bị sửa, hoặc trẻ đưa một OGKSetup.exe giả | Trẻ/mạng | Zip chỉ tải được khi phụ huynh đăng nhập; chứa **địa chỉ + mã ghim** (không bí mật); mã ghép 8 ký tự dùng một lần, hết hạn 10 phút ⇒ bộ cài giả không ghép được vào hồ sơ thật; chương trình được **chép vào `ProgramData\OpenGuardKids\app`** (Users chỉ đọc) nên trẻ không sửa được bản đang chạy | Chưa ký số (Authenticode) nên Windows SmartScreen cảnh báo; nên tải bộ cài từ chính dashboard |
+| T17 | D | **Gỡ thiết bị/xóa hồ sơ làm máy trẻ bị kẹt luật vĩnh viễn** (agent mất liên lạc nhưng vẫn cưỡng chế) | Lỗi vận hành | Máy chủ trả **HTTP 410 `device_revoked`** (tín hiệu riêng, khác token hết hạn 401) và đẩy tin `released` qua WebSocket ⇒ agent **tự nhả**: hiện thông báo, khôi phục DNS/tường lửa/chính sách trình duyệt, tắt tự khởi động, dừng; khởi động lại thì thoát ngay (`released=true`). Test e2e `test_11` | Máy ngoại tuyến lâu chỉ nhả khi kết nối lại (hoặc hết `offline_max_days` theo chính sách) |
+| T18 | S | **Trẻ giả tín hiệu `released`** để tắt quản lý (dựng máy chủ giả, DNS giả) | Trẻ | Tín hiệu chỉ hợp lệ qua kênh TLS tới máy chủ đã ghim/CA xác thực (T1); trẻ không sửa được hosts/DNS (tài khoản thường) và không đọc được khoá/token | Như T1 khi trẻ có quyền Administrator |
 
 ## Checklist ASVS (rút gọn, tự đánh giá – điền cột "Đã kiểm chứng" khi nghiệm thu)
 

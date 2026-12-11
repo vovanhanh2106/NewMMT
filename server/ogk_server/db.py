@@ -34,6 +34,8 @@ class Child(Base):
     name_enc: Mapped[str] = mapped_column(String(300))                       # AES-GCM
     age_band: Mapped[str] = mapped_column(String(10), default="6-11")
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
+    # Xóa hồ sơ = xóa MỌI dữ liệu + xóa tên, chỉ giữ một "bia mộ" rỗng trong 30 ngày để các máy cũ nhận tín hiệu "đã bị gỡ" và tự nhả (xem app.py)
+    deleted_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     parent: Mapped[Parent] = relationship(back_populates="children")
     devices: Mapped[list["Device"]] = relationship(back_populates="child", cascade="all, delete-orphan")
 
@@ -51,6 +53,26 @@ class Device(Base):
     state: Mapped[str] = mapped_column(String(20), default="unknown")
     policy_version_ack: Mapped[int] = mapped_column(Integer, default=0)
     child: Mapped[Child] = relationship(back_populates="devices")
+
+
+class ChildAccount(Base):
+    """Tài khoản đăng nhập của TRẺ (vai trò child-view: chỉ xem phần của chính mình + gửi yêu cầu). Do phụ huynh tạo."""
+    __tablename__ = "child_accounts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    child_id: Mapped[int] = mapped_column(ForeignKey("children.id"), unique=True, index=True)   # mỗi trẻ tối đa 1 tài khoản
+    username: Mapped[str] = mapped_column(String(30), unique=True, index=True)
+    pw_hash: Mapped[str] = mapped_column(String(300))
+    failed_count: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[int] = mapped_column(BigInteger, default=0)
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now)
+
+
+class ChildSession(Base):
+    __tablename__ = "child_sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("child_accounts.id"), index=True)
+    csrf: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[int] = mapped_column(BigInteger)
 
 
 class PairingCode(Base):

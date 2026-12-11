@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id), msg = (t, ok) => { $("msg").textContent = t; $("msg").className = "msg" + (ok ? " ok" : ""); };
 $("login").addEventListener("click", async () => {
-  try { await OGK.api("POST", "/api/auth/login", { email: $("email").value, password: $("password").value, totp: $("totp").value || null }); location.href = "/"; }
+  try { const r = await OGK.api("POST", "/api/auth/login", { email: $("email").value.trim(), password: $("password").value, totp: $("totp").value || null }); location.href = r.role === "child" ? "/kid" : "/"; }
   catch (e) { msg(e.message); }
 });
 $("register").addEventListener("click", async () => {

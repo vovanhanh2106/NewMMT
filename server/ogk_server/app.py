@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response as RawResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
@@ -14,17 +14,20 @@ from ogk_common.classify import category_of, load_classification
 from ogk_common.events import validate_event
 from ogk_common.policy import default_policy, sign_envelope, validate_policy
 from . import security as S
-from .db import (AuditLog, Base, Child, ChildRequest, Command, DailyUsage, Device, Event, IngestBatch, PairingCode,
+from .db import (AuditLog, Base, Child, ChildAccount, ChildRequest, ChildSession, Command, DailyUsage, Device, Event, IngestBatch, PairingCode,
                  Parent, PolicyRec, RefreshToken, SessionRec, make_engine, make_session_factory, now)
+from .installer_pack import build_zip, installer_info
 from .migrations import migrate
 from .reports import build_report
 
 RETENTION_DAYS = 90
+TOMBSTONE_DAYS = 30            # sau khi xóa hồ sơ, giữ 30 ngày một 'bia mộ' rỗng để máy cũ biết mình đã bị gỡ
 SESSION_TTL = 12 * 3600
 ACCESS_TTL = 15 * 60
 REFRESH_TTL = 90 * 86400
 DOMAIN_RE = re.compile(r"^(?=.{3,253}$)([a-z0-9-]{1,63}\.)+[a-z0-9-]{2,63}$")
 BASE_DIR = Path(__file__).resolve().parents[2]
+USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,29}$")
 
 
 class Settings:
@@ -34,6 +37,11 @@ class Settings:
         self.dev = kw.get("dev", os.environ.get("OGK_DEV") == "1")                      # dev: cho phép HTTP, cookie không Secure
         self.allow_registration = kw.get("allow_registration", os.environ.get("OGK_ALLOW_REGISTRATION", "1") == "1")
         self.dashboard_dir = kw.get("dashboard_dir") or str(BASE_DIR / "dashboard")
+        # Địa chỉ công khai của máy chủ (để nhúng vào bộ cài). Bỏ trống = suy ra từ yêu cầu của trình duyệt phụ huynh.
+        self.public_url = (kw.get("public_url") or os.environ.get("OGK_PUBLIC_URL", "")).rstrip("/")
+        self.pin = kw.get("pin", os.environ.get("OGK_PIN", ""))          # SHA-256 chứng chỉ tự ký (nếu máy chủ tự chạy TLS)
+        self.installer_dir = Path(kw.get("installer_dir") or os.environ.get("OGK_INSTALLER_DIR", str(BASE_DIR / "installer" / "dist")))
+        self.repo_root = Path(kw.get("repo_root") or BASE_DIR)
 
 
 class Manager:
@@ -59,6 +67,11 @@ def purge_old(SF, retention_days: int = RETENTION_DAYS) -> dict:
         db.execute(delete(SessionRec).where(SessionRec.expires_at < t))
         db.execute(delete(PairingCode).where(PairingCode.expires_at < t - 86400))
         db.execute(delete(RefreshToken).where(RefreshToken.expires_at < t))
+        db.execute(delete(ChildSession).where(ChildSession.expires_at < t))
+        for c in db.scalars(select(Child).where(Child.deleted_at.is_not(None), Child.deleted_at < t - TOMBSTONE_DAYS * 86400)).all():
+            for d in c.devices:
+                db.execute(delete(RefreshToken).where(RefreshToken.device_id == d.id))
+            db.delete(c); n["tombstones"] = n.get("tombstones", 0) + 1       # cascade xóa luôn các thiết bị đã thu hồi
         db.commit()
     return n
 
@@ -84,7 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         task.cancel()
 
-    app = FastAPI(title="OpenGuard Kids Server", version="1.0.0", lifespan=lifespan, docs_url="/api/docs" if cfg.dev else None, redoc_url=None, openapi_url="/api/openapi.json" if cfg.dev else None)
+    app = FastAPI(title="OpenGuard Kids Server", version="1.2.0", lifespan=lifespan, docs_url="/api/docs" if cfg.dev else None, redoc_url=None, openapi_url="/api/openapi.json" if cfg.dev else None)
     app.state.SF, app.state.cipher, app.state.manager, app.state.cfg = SF, cipher, manager, cfg
     templates = Jinja2Templates(directory=os.path.join(cfg.dashboard_dir, "templates"))
     app.mount("/static", StaticFiles(directory=os.path.join(cfg.dashboard_dir, "static")), name="static")
@@ -111,15 +124,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         old_value=json.dumps(old, ensure_ascii=False) if old is not None else None,
                         new_value=json.dumps(new, ensure_ascii=False) if new is not None else None))
 
-    def current_session(request: Request, db=Depends(get_db)):
+    def session_any(request: Request, db=Depends(get_db)):
+        """Trả về (vai trò, bản ghi phiên). Cùng một cookie cho phụ huynh và trẻ; hai bảng phiên tách biệt để trẻ KHÔNG BAO GIỜ
+        dùng được phiên của mình gọi API của phụ huynh."""
         tok = request.cookies.get("ogk_session")
         if not tok: raise HTTPException(401, "Chưa đăng nhập")
-        rec = db.get(SessionRec, S.sha256_hex(tok))
+        h = S.sha256_hex(tok)
+        kind, rec = "parent", db.get(SessionRec, h)
+        if not rec: kind, rec = "child", db.get(ChildSession, h)
         if not rec or rec.expires_at < now(): raise HTTPException(401, "Phiên hết hạn")
         if request.method not in ("GET", "HEAD", "OPTIONS"):           # CSRF cho mọi thao tác ghi
             if not S.hmac.compare_digest(request.headers.get("X-CSRF-Token", ""), rec.csrf):
                 raise HTTPException(403, "CSRF token không hợp lệ")
-        return rec
+        return kind, rec
+
+    def current_session(kr=Depends(session_any)):
+        if kr[0] != "parent": raise HTTPException(403, "Chức năng này dành cho phụ huynh")
+        return kr[1]
+
+    def current_kid(kr=Depends(session_any), db=Depends(get_db)) -> ChildAccount:
+        if kr[0] != "child": raise HTTPException(403, "Chức năng này dành cho tài khoản của trẻ")
+        a = db.get(ChildAccount, kr[1].account_id)
+        c = db.get(Child, a.child_id) if a else None
+        if not a or not c or c.deleted_at: raise HTTPException(401, "Tài khoản không còn tồn tại")
+        return a
 
     def current_parent(rec=Depends(current_session), db=Depends(get_db)) -> Parent:
         p = db.get(Parent, rec.parent_id)
@@ -128,14 +156,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def own_child(db, parent: Parent, child_id: int) -> Child:
         """Kiểm tra quyền sở hữu Ở TẦNG TRUY VẤN (chống IDOR). admin được xem mọi trẻ."""
-        q = select(Child).where(Child.id == child_id)
+        q = select(Child).where(Child.id == child_id, Child.deleted_at.is_(None))
         if parent.role != "admin": q = q.where(Child.parent_id == parent.id)
         c = db.scalars(q).first()
         if not c: raise HTTPException(404, "Không tìm thấy")
         return c
 
     def own_device(db, parent: Parent, device_id: int) -> Device:
-        q = select(Device).join(Child, Device.child_id == Child.id).where(Device.id == device_id)
+        q = select(Device).join(Child, Device.child_id == Child.id).where(Device.id == device_id, Child.deleted_at.is_(None))
         if parent.role != "admin": q = q.where(Child.parent_id == parent.id)
         d = db.scalars(q).first()
         if not d: raise HTTPException(404, "Không tìm thấy")
@@ -146,7 +174,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         p = S.verify_token(secret, h[7:]) if h.startswith("Bearer ") else None
         if not p or p.get("k") != "a": raise HTTPException(401, "Token không hợp lệ")
         d = db.get(Device, p["d"])
-        if not d or d.revoked: raise HTTPException(401, "Thiết bị đã bị thu hồi")
+        if not d or d.revoked: raise HTTPException(410, "device_revoked")      # 410 = tín hiệu riêng để agent tự nhả (gỡ khỏi quản lý)
         return d
 
     def latest_policy(db, child_id: int) -> tuple[int, dict]:
@@ -202,9 +230,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         db.add(p); audit(db, None, f"parent:{email}", ip_of(request), "register"); db.commit()
         return {"id": p.id}
 
+    def kid_password_problems(pw: str, username: str) -> list[str]:
+        errs = []
+        if len(pw) < 8: errs.append("Mật khẩu của con tối thiểu 8 ký tự")
+        if not (any(c.isalpha() for c in pw) and any(c.isdigit() for c in pw)): errs.append("Cần có cả chữ và số")
+        if pw.lower() == username.lower(): errs.append("Mật khẩu không được trùng tên đăng nhập")
+        return errs
+
+    async def login_kid(body: "LoginIn", request: Request, response: Response, db):
+        a = db.scalars(select(ChildAccount).where(ChildAccount.username == body.email.strip().lower())).first()
+        if a and a.locked_until > now():
+            raise HTTPException(429, f"Tài khoản bị khóa tạm thời, thử lại sau {max(1, (a.locked_until - now()) // 60)} phút")
+        ok = S.verify_password(body.password, a.pw_hash if a else S.DUMMY_HASH) and a is not None
+        child = db.get(Child, a.child_id) if a else None
+        if ok and (not child or child.deleted_at): ok = False
+        if not ok:
+            if a:
+                a.failed_count += 1
+                if a.failed_count >= 5: a.locked_until, a.failed_count = now() + 900, 0
+                audit(db, a.child_id, f"child:{a.username}", ip_of(request), "login_failed"); db.commit()
+            raise HTTPException(401, "Tên đăng nhập hoặc mật khẩu không đúng")
+        a.failed_count = 0
+        tok, csrf = S.random_token(), S.random_token(16)
+        db.add(ChildSession(token_hash=S.sha256_hex(tok), account_id=a.id, csrf=csrf, expires_at=now() + SESSION_TTL))
+        audit(db, a.child_id, f"child:{a.username}", ip_of(request), "child_login"); db.commit()
+        response.set_cookie("ogk_session", tok, max_age=SESSION_TTL, httponly=True, secure=not cfg.dev, samesite="lax", path="/")
+        return {"csrf": csrf, "display_name": cipher.decrypt_str(child.name_enc), "role": "child"}
+
     @app.post("/api/auth/login")
     async def login(body: LoginIn, request: Request, response: Response, db=Depends(get_db)):
         rate(request, "login", 20, 600)
+        if "@" not in body.email:                    # không có '@' => tên đăng nhập của trẻ
+            return await login_kid(body, request, response, db)
         p = db.scalars(select(Parent).where(Parent.email == body.email.strip().lower())).first()
         if p and p.locked_until > now():
             raise HTTPException(429, f"Tài khoản bị khóa tạm thời, thử lại sau {max(1, (p.locked_until - now()) // 60)} phút")
@@ -225,13 +282,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"csrf": csrf, "display_name": p.display_name, "role": p.role}
 
     @app.post("/api/auth/logout")
-    async def logout(response: Response, rec=Depends(current_session), db=Depends(get_db)):
-        db.delete(rec); db.commit()                                                              # hủy phiên phía máy chủ
+    async def logout(response: Response, kr=Depends(session_any), db=Depends(get_db)):
+        db.delete(kr[1]); db.commit()                                                              # hủy phiên phía máy chủ
         response.delete_cookie("ogk_session", path="/")
         return {"ok": True}
 
     @app.get("/api/me")
-    async def me(rec=Depends(current_session), p=Depends(current_parent)):
+    async def me(kr=Depends(session_any), db=Depends(get_db)):
+        """Nhận diện người đang đăng nhập: role = parent | admin | child (giao diện dựa vào đây để chuyển trang)."""
+        kind, rec = kr
+        if kind == "child":
+            a = db.get(ChildAccount, rec.account_id); c = db.get(Child, a.child_id) if a else None
+            if not a or not c or c.deleted_at: raise HTTPException(401, "Tài khoản không còn tồn tại")
+            return {"id": a.id, "role": "child", "display_name": cipher.decrypt_str(c.name_enc), "username": a.username, "child_id": c.id, "csrf": rec.csrf, "totp_enabled": False}
+        p = db.get(Parent, rec.parent_id)
+        if not p: raise HTTPException(401, "Tài khoản không tồn tại")
         return {"id": p.id, "email": p.email, "display_name": p.display_name, "role": p.role, "csrf": rec.csrf, "totp_enabled": p.totp_enabled}
 
     @app.post("/api/auth/totp/setup")
@@ -253,11 +318,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/children")
     async def list_children(p=Depends(current_parent), db=Depends(get_db)):
-        q = select(Child) if p.role == "admin" else select(Child).where(Child.parent_id == p.id)
+        q = select(Child).where(Child.deleted_at.is_(None)) if p.role == "admin" else select(Child).where(Child.parent_id == p.id, Child.deleted_at.is_(None))
         out = []
         for c in db.scalars(q.order_by(Child.id)).all():
             out.append({"id": c.id, "name": cipher.decrypt_str(c.name_enc), "age_band": c.age_band,
-                        "devices": [{"id": d.id, "hostname": d.hostname, "last_seen": d.last_seen, "state": d.state, "revoked": d.revoked} for d in c.devices],
+                        "has_account": db.scalar(select(func.count()).select_from(ChildAccount).where(ChildAccount.child_id == c.id)) > 0,
+                        "devices": [{"id": d.id, "hostname": d.hostname, "last_seen": d.last_seen, "state": d.state, "revoked": d.revoked} for d in c.devices if not d.revoked],
                         "pending_requests": db.scalar(select(func.count()).where(ChildRequest.child_id == c.id, ChildRequest.status == "pending")) or 0})
         return out
 
@@ -280,9 +346,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.delete("/api/devices/{device_id}")
     async def revoke_device(device_id: int, request: Request, p=Depends(current_parent), db=Depends(get_db)):
         d = own_device(db, p, device_id); d.revoked = True
-        db.execute(delete(RefreshToken).where(RefreshToken.device_id == d.id))
+        db.execute(delete(Command).where(Command.device_id == d.id))
         audit(db, d.child_id, f"parent:{p.email}", ip_of(request), "device_revoked", d.hostname); db.commit()
-        return {"ok": True}
+        # Máy đang trực tuyến: báo ngay để nó tự nhả (khôi phục DNS/firewall, dừng cưỡng chế). Máy ngoại tuyến sẽ nhận 410 ở lần liên lạc sau.
+        released = await manager.send(d.id, {"type": "released"})
+        return {"ok": True, "agent_notified": released}
 
     @app.delete("/api/children/{child_id}/data")
     async def delete_child_data(child_id: int, request: Request, p=Depends(current_parent), db=Depends(get_db)):
@@ -295,6 +363,91 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         audit(db, c.id, f"parent:{p.email}", ip_of(request), "data_deleted", "Xóa toàn bộ dữ liệu sử dụng"); db.commit()
         for cm in cmds: await manager.send(cm.device_id, {"type": "command", "id": cm.id, "kind": "purge_data"})
         return {"ok": True, "devices_notified": len(dev_ids)}
+
+    class DeleteChildIn(BaseModel):
+        password: str = Field(max_length=200)
+
+    @app.delete("/api/children/{child_id}")
+    async def delete_child(child_id: int, body: DeleteChildIn, request: Request, p=Depends(current_parent), db=Depends(get_db)):
+        """Xóa hồ sơ trẻ: cần nhập lại mật khẩu (thao tác không hoàn tác). Xóa MỌI dữ liệu và tên; các máy đã ghép bị thu hồi để tự nhả."""
+        rate(request, "delchild", 10, 600)
+        if p.locked_until > now() or not S.verify_password(body.password, p.pw_hash):
+            p.failed_count += 1
+            if p.failed_count >= 5: p.locked_until, p.failed_count = now() + 900, 0
+            db.commit(); raise HTTPException(403, "Mật khẩu không đúng")
+        c = own_child(db, p, child_id); dev_ids = [d.id for d in c.devices]
+        for model in (Event, DailyUsage, ChildRequest, PairingCode, PolicyRec):
+            db.execute(delete(model).where(model.child_id == c.id))
+        if dev_ids:
+            db.execute(delete(IngestBatch).where(IngestBatch.device_id.in_(dev_ids)))
+            db.execute(delete(Command).where(Command.device_id.in_(dev_ids)))
+        acc = db.scalars(select(ChildAccount).where(ChildAccount.child_id == c.id)).first()
+        if acc:
+            db.execute(delete(ChildSession).where(ChildSession.account_id == acc.id)); db.delete(acc)
+        for d in c.devices: d.revoked = True                        # bia mộ: refresh token giữ lại để trả 410
+        c.name_enc, c.deleted_at = cipher.encrypt("(đã xóa)"), now()
+        audit(db, c.id, f"parent:{p.email}", ip_of(request), "child_deleted", "Xóa hồ sơ trẻ và toàn bộ dữ liệu"); db.commit()
+        notified = 0
+        for i in dev_ids: notified += 1 if await manager.send(i, {"type": "released"}) else 0
+        return {"ok": True, "devices_released": len(dev_ids), "agents_notified_now": notified}
+
+    class KidAccountIn(BaseModel):
+        username: str = Field(min_length=3, max_length=30)
+        password: str = Field(max_length=200)
+
+    @app.get("/api/children/{child_id}/account")
+    async def get_kid_account(child_id: int, p=Depends(current_parent), db=Depends(get_db)):
+        c = own_child(db, p, child_id)
+        a = db.scalars(select(ChildAccount).where(ChildAccount.child_id == c.id)).first()
+        return {"username": a.username if a else None}
+
+    @app.put("/api/children/{child_id}/account")
+    async def put_kid_account(child_id: int, body: KidAccountIn, request: Request, p=Depends(current_parent), db=Depends(get_db)):
+        """Tạo hoặc đặt lại tài khoản đăng nhập của trẻ (chỉ xem phần của chính trẻ + gửi yêu cầu)."""
+        c = own_child(db, p, child_id); u = body.username.strip().lower()
+        if not USERNAME_RE.match(u): raise HTTPException(422, "Tên đăng nhập: 3–30 ký tự gồm chữ thường, số, dấu . _ -")
+        errs = kid_password_problems(body.password, u)
+        if errs: raise HTTPException(422, errs)
+        clash = db.scalars(select(ChildAccount).where(ChildAccount.username == u)).first()
+        a = db.scalars(select(ChildAccount).where(ChildAccount.child_id == c.id)).first()
+        if clash and (not a or clash.id != a.id): raise HTTPException(409, "Tên đăng nhập đã có người dùng")
+        if a:
+            a.username, a.pw_hash, a.failed_count, a.locked_until = u, S.hash_password(body.password), 0, 0
+            db.execute(delete(ChildSession).where(ChildSession.account_id == a.id))      # đăng xuất mọi phiên cũ
+        else:
+            db.add(ChildAccount(child_id=c.id, username=u, pw_hash=S.hash_password(body.password)))
+        audit(db, c.id, f"parent:{p.email}", ip_of(request), "child_account_set", f"Đặt tài khoản đăng nhập cho trẻ: {u}"); db.commit()
+        return {"username": u}
+
+    @app.delete("/api/children/{child_id}/account")
+    async def delete_kid_account(child_id: int, request: Request, p=Depends(current_parent), db=Depends(get_db)):
+        c = own_child(db, p, child_id)
+        a = db.scalars(select(ChildAccount).where(ChildAccount.child_id == c.id)).first()
+        if a:
+            db.execute(delete(ChildSession).where(ChildSession.account_id == a.id)); db.delete(a)
+            audit(db, c.id, f"parent:{p.email}", ip_of(request), "child_account_deleted", "Xóa tài khoản đăng nhập của trẻ"); db.commit()
+        return {"ok": True}
+
+    # ---------------- bộ cài cho máy của trẻ ----------------
+    def public_base(request: Request) -> str:
+        """Địa chỉ mà MÁY CỦA TRẺ phải dùng để nối về máy chủ (cũng là địa chỉ phụ huynh đang mở trên điện thoại)."""
+        if cfg.public_url: return cfg.public_url
+        cs, dom = os.environ.get("CODESPACE_NAME"), os.environ.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN")
+        host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+        if cs and dom and host.endswith(dom): return f"https://{host}"          # Codespaces luôn HTTPS ở phía ngoài
+        scheme = request.headers.get("x-forwarded-proto") if cfg.dev is False and request.headers.get("x-forwarded-proto") in ("http", "https") else request.url.scheme
+        return f"{scheme}://{host}".rstrip("/")
+
+    @app.get("/api/installer/info")
+    async def installer_info_api(request: Request, p=Depends(current_parent)):
+        return {"server_url": public_base(request), "pin": bool(cfg.pin), **installer_info(cfg.installer_dir)}
+
+    @app.get("/api/installer/download")
+    async def installer_download(request: Request, p=Depends(current_parent), db=Depends(get_db)):
+        try: data, mode = build_zip(cfg.installer_dir, cfg.repo_root, public_base(request), cfg.pin)
+        except ValueError as e: raise HTTPException(422, str(e))
+        audit(db, None, f"parent:{p.email}", ip_of(request), "installer_downloaded", f"Tải bộ cài ({mode})"); db.commit()
+        return RawResponse(data, media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="OpenGuardKids-Setup.zip"'})
 
     # ---------------- chính sách, nhật ký, báo cáo, yêu cầu ----------------
     @app.get("/api/children/{child_id}/policy")
@@ -397,9 +550,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def refresh(request: Request, body: dict = Body(...), db=Depends(get_db)):
         rate(request, "refresh", 30, 600)
         rt = db.scalars(select(RefreshToken).where(RefreshToken.token_hash == S.sha256_hex(str(body.get("refresh_token", ""))))).first()
-        if not rt or rt.revoked or rt.expires_at < now(): raise HTTPException(401, "Refresh token không hợp lệ")
+        if not rt: raise HTTPException(401, "Refresh token không hợp lệ")
         dev = db.get(Device, rt.device_id)
-        if not dev or dev.revoked: raise HTTPException(401, "Thiết bị đã bị thu hồi")
+        if not dev or dev.revoked: raise HTTPException(410, "device_revoked")
+        if rt.revoked or rt.expires_at < now(): raise HTTPException(401, "Refresh token không hợp lệ")
         rt.revoked = True                                                                    # xoay vòng refresh token
         toks = issue_tokens(db, dev); db.commit(); return toks
 
@@ -466,6 +620,49 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = db.scalars(select(AuditLog).where(AuditLog.child_id == dev.child_id, AuditLog.action.in_(("policy_updated", "command", "request_resolved", "child_created"))).order_by(AuditLog.id.desc()).limit(50)).all()
         return {"items": [{"ts": r.ts, "actor": "Bố/Mẹ" if r.actor.startswith("parent:") else r.actor, "summary": r.summary} for r in rows]}
 
+    # ---------------- API cho TÀI KHOẢN CỦA TRẺ (child-view: chỉ xem phần của chính mình) ----------------
+    def kid_child(db, a: ChildAccount) -> Child:
+        return db.get(Child, a.child_id)            # child_id lấy từ phiên đăng nhập, KHÔNG nhận từ tham số => không thể IDOR sang trẻ khác
+
+    @app.get("/api/kid/me")
+    async def kid_me(a=Depends(current_kid), db=Depends(get_db)):
+        c = kid_child(db, a); _, pol = latest_policy(db, c.id)
+        day = db.scalar(select(func.max(DailyUsage.day)).where(DailyUsage.child_id == c.id))
+        used = db.scalar(select(func.sum(DailyUsage.used_sec)).where(DailyUsage.child_id == c.id, DailyUsage.day == day)) if day else 0
+        return {"name": cipher.decrypt_str(c.name_enc), "age_band": c.age_band, "set_by": pol.get("set_by", ""),
+                "quota_min": pol["daily_quota_min"], "schedule": pol["schedule"], "categories": pol["categories"], "groups": pol.get("groups", {}),
+                "app_mode": pol.get("app_mode"), "safesearch": pol.get("safesearch", True),
+                "usage_day": day, "used_sec": int(used or 0),
+                "devices": [{"hostname": d.hostname, "last_seen": d.last_seen, "state": d.state} for d in c.devices if not d.revoked]}
+
+    @app.get("/api/kid/summary")
+    async def kid_summary(days: int = 1, a=Depends(current_kid), db=Depends(get_db)):
+        return build_report(db, a.child_id, days)                   # NT5: cùng bộ báo cáo với phụ huynh
+
+    @app.get("/api/kid/audit")
+    async def kid_audit(a=Depends(current_kid), db=Depends(get_db)):
+        rows = db.scalars(select(AuditLog).where(AuditLog.child_id == a.child_id, AuditLog.action.in_(("policy_updated", "command", "request_resolved", "child_created"))).order_by(AuditLog.id.desc()).limit(50)).all()
+        return {"items": [{"ts": r.ts, "actor": "Bố/Mẹ" if r.actor.startswith("parent:") else r.actor, "summary": r.summary} for r in rows]}
+
+    @app.get("/api/kid/requests")
+    async def kid_requests(a=Depends(current_kid), db=Depends(get_db)):
+        rows = db.scalars(select(ChildRequest).where(ChildRequest.child_id == a.child_id).order_by(ChildRequest.id.desc()).limit(20)).all()
+        return {"items": [{"kind": r.kind, "subject": r.subject, "status": r.status, "response_text": r.response_text, "created_at": r.created_at} for r in rows]}
+
+    @app.post("/api/kid/requests")
+    async def kid_request_create(request: Request, body: dict = Body(...), a=Depends(current_kid), db=Depends(get_db)):
+        if not limiter.allow(f"kq:{a.id}", 10, 3600): raise HTTPException(429, "Em gửi nhiều quá, đợi một lát nhé")
+        kind, subj = body.get("kind"), str(body.get("subject", ""))[:120]
+        if kind not in ("more_time", "unblock"): raise HTTPException(422, "Loại yêu cầu không hợp lệ")
+        dev = db.scalars(select(Device).where(Device.child_id == a.child_id, Device.revoked.is_(False)).order_by(Device.last_seen.desc())).first()
+        if not dev: raise HTTPException(409, "Chưa có máy nào được ghép với hồ sơ của em")
+        if kind == "more_time": subj = subj.strip() if subj.strip().isdigit() and 1 <= int(subj.strip()) <= 240 else "15"
+        else:
+            subj = subj.strip().lower().removeprefix("https://").removeprefix("http://").split("/")[0]
+            if not DOMAIN_RE.match(subj): raise HTTPException(422, "Hãy nhập tên trang web, ví dụ vietjack.com")
+        db.add(ChildRequest(child_id=a.child_id, device_id=dev.id, kind=kind, subject=subj, note=str(body.get("note", ""))[:300])); db.commit()
+        return {"ok": True}
+
     @app.post("/api/device/uninstall")
     async def device_uninstall(request: Request, body: dict = Body(...), dev=Depends(current_device), db=Depends(get_db)):
         rate(request, "uninstall", 5, 600)
@@ -486,7 +683,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not p or p.get("k") != "a": await ws.close(code=4401); return
         with SF() as db:
             d = db.get(Device, p["d"])
-            if not d or d.revoked: await ws.close(code=4401); return
+            if not d or d.revoked: await ws.close(code=4410); return
             pending = [(c.id, c.kind, c.minutes) for c in db.scalars(select(Command).where(Command.device_id == d.id, Command.acked_at.is_(None), Command.created_at > now() - 3600)).all()]
         await ws.accept(); manager.conns[p["d"]] = ws
         try:
@@ -507,6 +704,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def page_index(request: Request): return templates.TemplateResponse(request, "index.html", {})
     @app.get("/login", response_class=HTMLResponse)
     async def page_login(request: Request): return templates.TemplateResponse(request, "login.html", {})
+    @app.get("/kid", response_class=HTMLResponse)
+    async def page_kid(request: Request): return templates.TemplateResponse(request, "kid.html", {})
     @app.get("/children/{child_id}", response_class=HTMLResponse)
     async def page_child(request: Request, child_id: int): return templates.TemplateResponse(request, "child.html", {"child_id": child_id})
 

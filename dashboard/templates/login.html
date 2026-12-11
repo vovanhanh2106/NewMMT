@@ -13,10 +13,11 @@
   </section>
   <section class="auth-form">
     <div class="card">
-      <h2>Đăng nhập phụ huynh</h2>
-      <label>Email <input id="email" type="email" autocomplete="username"></label>
+      <h2>Đăng nhập</h2>
+      <p class="sub" style="margin:0 0 8px">Phụ huynh nhập email. Con nhập tên đăng nhập do bố mẹ tạo – hệ thống tự mở đúng trang.</p>
+      <label>Email hoặc tên đăng nhập <input id="email" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
       <label>Mật khẩu <input id="password" type="password" autocomplete="current-password"></label>
-      <label>Mã 2FA (nếu đã bật) <input id="totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+      <label>Mã 2FA (chỉ phụ huynh đã bật) <input id="totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
       <div class="row"><button id="login" class="btn">Đăng nhập</button><button id="register" class="btn soft">Tạo tài khoản</button></div>
       <p id="msg" class="msg" role="alert"></p>
       <details><summary>Tạo tài khoản mới</summary>

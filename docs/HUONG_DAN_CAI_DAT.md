@@ -1,128 +1,153 @@
-# Hướng dẫn cài đặt & chạy (từng bước)
+# Hướng dẫn cài đặt & sử dụng (từng bước)
 
-Có **hai máy khác nhau** nên có hai cách làm việc:
+## 0. Bức tranh tổng thể
 
-- **Codespaces (Linux, trên web)**: chạy được máy chủ, dashboard, test, và agent ở chế độ thử. **Không** có Tray, khóa máy, dịch vụ Windows, firewall.
-- **Máy Windows**: nơi duy nhất chạy được agent đầy đủ.
+```
+ ① Chạy máy chủ (Codespaces)  ──►  ② Mở LINK trên điện thoại, đăng nhập phụ huynh
+                                        │  Thêm hồ sơ trẻ  →  Thiết bị → Thêm thiết bị
+                                        │  [Tải bộ cài .zip]   [Tạo mã ghép 8 ký tự]
+                                        ▼
+ ③ Máy Windows của trẻ: giải nén .zip → bấm đúp OGKSetup.exe → nhập MÃ GHÉP → Cài đặt (tự chạy)
+                                        ▼
+ ④ Biểu tượng OGK ở khay hệ thống + lối tắt "Hôm nay em đã dùng gì" trên màn hình (trẻ bấm để xem)
+    hoặc trẻ đăng nhập link ở bước ② bằng TÀI KHOẢN CỦA TRẺ trên điện thoại/máy khác
+```
 
-Hai bạn dùng chung **một kho GitHub** (xem mục E về cách phối hợp).
+**Tài khoản demo** (do `seed.py` tạo, cùng một trang đăng nhập – hệ thống tự nhận ra vai trò):
+
+| Vai trò | Đăng nhập | Mật khẩu | Thấy gì |
+|---|---|---|---|
+| Phụ huynh (quản trị) | `phuhuynh@demo.vn` | `MatKhauDemo2026` | Toàn bộ bảng điều khiển |
+| Trẻ (chỉ xem) | `be.an` | `BeAn2026Demo` | Trang của em: giờ dùng, luật, xin thêm giờ, ai đổi luật |
+
+> Chỉ dùng demo trong lab. Khi mở máy chủ ra Internet hãy đổi mật khẩu (`OGK_SEED_PASSWORD`, `OGK_SEED_KID_PASSWORD` trước lần chạy seed đầu) hoặc tạo tài khoản thật trên dashboard.
+
+Hai bạn dùng chung **một kho GitHub**. **Codespaces** (Linux) chạy máy chủ, dashboard, test và agent thử. **Máy Windows** là nơi duy nhất cài agent thật (chương trình khóa máy, lọc DNS, khay hệ thống).
 
 ---
 
 ## A. GitHub Codespaces
 
 ### A1. Mở môi trường
-1. Vào kho trên GitHub → **Code** → tab **Codespaces** → **Create codespace on main**.
-2. Chờ vài phút: tệp `.devcontainer/devcontainer.json` tự chạy `scripts/setup.sh` (tạo `.venv`, cài thư viện).
-3. Nếu thấy lỗi "No module named …" sau này, chạy lại tay: `bash scripts/setup.sh`.
+1. Vào kho trên GitHub → **Code** → **Codespaces** → **Create codespace on …**.
+2. Chờ vài phút: `.devcontainer/devcontainer.json` tự chạy `scripts/setup.sh` (tạo `.venv`, cài thư viện). Nếu sau này báo "No module named …": `bash scripts/setup.sh`.
 
-### A2. Chạy máy chủ + dashboard
+### A2. Chạy máy chủ và lấy LINK dashboard
 ```bash
 bash scripts/run_server.sh
 ```
-Terminal in ra: tài khoản demo và **MÃ GHÉP** (8 ký tự, hết hạn sau 10 phút – chạy lại `python server/seed.py` để lấy mã mới).
-
-Mở dashboard: tab **PORTS** (cạnh Terminal) → dòng cổng **8000** → bấm biểu tượng quả địa cầu. Đăng nhập `phuhuynh@demo.vn` / `MatKhauDemo2026`.
-
-> Trình duyệt chạy qua địa chỉ HTTPS `https://<tên-codespace>-8000.app.github.dev` nên cookie bảo mật hoạt động bình thường. **Đừng** đặt `OGK_DEV=1` trong Codespaces.
-
-### A3. Chạy kiểm thử
-```bash
-bash scripts/run_tests.sh      # 83 test; kết quả lưu ở docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
+Terminal in ra khung như sau (đường link là của riêng bạn):
 ```
-Test `test_e2e_live.py` tự dựng cả máy chủ HTTPS lẫn agent nên mất ~10 giây và in ra số đo (thời gian áp dụng chính sách, thời gian khóa khẩn).
-
-### A4. Chạy thử agent trong Codespaces (không cần Windows)
-Mở **terminal thứ hai** (dấu `+`), rồi:
-```bash
-bash scripts/agent_dev.sh enroll <MÃ GHÉP>        # ghép đôi với máy chủ ở http://127.0.0.1:8000
-bash scripts/agent_dev.sh run                      # giữ terminal này mở
+ LINK DASHBOARD (mở bằng điện thoại / máy khác):
+   https://<tên-codespace>-8000.app.github.dev
+ Cổng 8000 đã ở chế độ PUBLIC.            (hoặc hướng dẫn đặt tay – xem A3)
+ Bộ cài .exe cho máy trẻ: CHƯA có .exe -> bash scripts/fetch_installer.sh
 ```
-Terminal thứ ba:
-```bash
-bash scripts/agent_dev.sh dns facebook.com         # BỊ CHẶN (NXDOMAIN) – nhóm mạng xã hội bị chặn với trẻ 6–11
-bash scripts/agent_dev.sh dns vietjack.com         # CHO PHÉP
-bash scripts/agent_dev.sh status                   # trạng thái agent
-```
-Trên dashboard: thay đổi chính sách, bấm **Khóa ngay**… rồi chạy lại `status` để thấy agent phản ứng. (Trên Linux việc "khóa màn hình" thật không có; trạng thái `locked` vẫn hiện.) Nếu trạng thái là `locked / schedule` ngay từ đầu thì do giờ hiện tại nằm ngoài khung giờ mặc định 06:00–21:00 (giờ máy Codespaces thường là UTC) – sửa khung giờ trong dashboard.
+Giữ terminal này mở (máy chủ đang chạy). Mở **terminal mới** (dấu `+`) cho các lệnh khác.
 
-### A5. Cho máy Windows của cộng sự nối vào máy chủ Codespaces
-1. Tab **PORTS** → chuột phải cổng 8000 → **Port Visibility → Public**. *(Công khai nghĩa là ai có đường dẫn cũng thấy trang đăng nhập. Chỉ để khi demo, xong thì đặt lại **Private**.)*
-2. Trước khi công khai: `export OGK_ALLOW_REGISTRATION=0` rồi chạy lại `run_server.sh`, để người lạ không tự tạo tài khoản; và **đổi mật khẩu demo** (đặt `OGK_SEED_PASSWORD` trước khi chạy seed lần đầu).
-3. Địa chỉ máy chủ để đưa cho agent: `https://<tên-codespace>-8000.app.github.dev` (**không cần `-Pin`**, vì chứng chỉ do GitHub cấp là chứng chỉ thật).
-4. Codespaces tự dừng sau một thời gian không dùng (mặc định 30 phút) → máy chủ tắt; agent sẽ chạy offline theo chính sách đã lưu (đúng thiết kế) và nối lại khi bạn bật lại.
+### A3. Dùng bằng điện thoại
+1. Mở đường link ở trên bằng trình duyệt điện thoại. Nếu trình duyệt đòi **đăng nhập GitHub** nghĩa là cổng chưa Public: trong Codespaces mở tab **PORTS** → chuột phải cổng 8000 → **Port Visibility → Public**.
+2. Đăng nhập `phuhuynh@demo.vn` / `MatKhauDemo2026`. Trang chủ có khung **"Mở bảng điều khiển trên điện thoại"** (nút Sao chép) để gửi link cho thiết bị khác.
+3. Cho con thử: mở link trên một thiết bị khác và đăng nhập `be.an` / `BeAn2026Demo` → tự chuyển tới **trang của em** (nhãn "Tài khoản của em" ở góc trên).
+
+> **An toàn khi để cổng Public**: script tự **tắt đăng ký tài khoản mới** (`OGK_ALLOW_REGISTRATION=0`) để người lạ không tự tạo tài khoản; chỉ để Public khi demo rồi đặt lại **Private**. Đổi mật khẩu demo nếu để lâu. Codespaces tự dừng sau ~30 phút không dùng → link ngừng hoạt động; agent chạy offline theo luật đã lưu rồi nối lại khi bạn bật lại (đúng thiết kế).
+
+### A4. Có bộ cài `.exe` trên máy chủ (một lần)
+Codespaces là Linux nên **không dựng được `.exe`**. GitHub Actions dựng giúp trên máy Windows của GitHub:
+1. Đẩy mã lên GitHub (`git push`): workflow **build-installer** tự chạy khi thư mục `agent/` hoặc `common/` đổi. Xem tại tab **Actions** (đợi dấu ✓ xanh, ~5–10 phút). Nếu đỏ: bấm vào bước lỗi, chép nhật ký gửi người hỗ trợ.
+   *(Nút "Run workflow" thủ công chỉ xuất hiện sau khi workflow có trên nhánh mặc định, tức sau khi merge vào `main`.)*
+2. Trong Codespaces: `bash scripts/fetch_installer.sh` → tải `installer/dist/OGKSetup-win64.zip`. Không cần khởi động lại máy chủ.
+3. Vào dashboard → **Thiết bị**: dòng ghi chú đổi thành *"Bản .exe, không cần cài Python"*.
+
+Chưa có `.exe`? Dashboard vẫn cho tải **bản dùng script** (`CAI_DAT.bat`, cần Python 3.11+ cài "for all users" trên máy trẻ) – xem mục C2.
+
+### A5. Chạy kiểm thử
+```bash
+bash scripts/run_tests.sh      # 108 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
+bash scripts/ui_smoke.sh       # kiểm tra giao diện bằng jsdom (không cần trình duyệt)
+```
+
+### A6. Chạy thử agent ngay trong Codespaces (không cần Windows)
+Terminal mới: `bash scripts/agent_dev.sh enroll <MÃ GHÉP>` (mã lấy ở dashboard → Thiết bị → *Tạo mã*) rồi `bash scripts/agent_dev.sh run` (giữ mở).
+Terminal khác: `bash scripts/agent_dev.sh dns facebook.com` (BỊ CHẶN) · `… dns vietjack.com` (CHO PHÉP) · `… status`.
+Trên dashboard thử: đổi luật, **Khóa ngay**, **Tạm nghỉ**, và **Gỡ máy này** (agent hiện `released` rồi tự dừng). Trên Linux không có khóa màn hình/Tray thật.
 
 ---
 
 ## B. VS Code trên Windows (máy của cộng sự)
 
-Cần: Python 3.11+ (python.org, tick **Add to PATH**), Git, VS Code.
-
-1. Tải kho: `git clone <địa chỉ kho>` rồi mở thư mục bằng VS Code.
-2. Terminal của VS Code (PowerShell hoặc cmd) tại **thư mục gốc**:
-   ```
-   scripts\setup.bat
-   scripts\run_server.bat
-   ```
-   `run_server.bat` tạo tài khoản demo, mở trang đăng nhập và chạy máy chủ HTTP tại `127.0.0.1:8000` (chỉ để phát triển, `OGK_DEV=1`).
-3. Chạy test: `scripts\run_tests.bat` (kết quả ở `docs\evidence\ket_qua_test.txt`).
-4. Gỡ lỗi bằng F5: `.vscode/launch.json` có sẵn "Server" và "Agent (cổng 5353)".
-5. Nếu PowerShell chặn script: `Set-ExecutionPolicy -Scope Process Bypass`.
-
-### Máy chủ dùng chung trong mạng nhà (HTTPS tự ký, thay cho Codespaces)
-```
-python server\gen_cert.py 192.168.1.25            # thay bằng IP LAN của máy chủ; in ra MÃ GHIM sha256
-uvicorn ogk_server.main:app --app-dir server --host 0.0.0.0 --port 8443 --ssl-keyfile server\data\server.key --ssl-certfile server\data\server.crt
-```
-(Không đặt `OGK_DEV`.) Cho phép cổng 8443 trong Windows Firewall nếu thiết bị khác không vào được. Điện thoại truy cập `https://192.168.1.25:8443` (trình duyệt sẽ cảnh báo chứng chỉ tự ký – chấp nhận trong lab).
+Cần Python 3.11+ (python.org, tick **Add to PATH**), Git, VS Code.
+1. `git clone <địa chỉ kho>`, mở thư mục bằng VS Code.
+2. Terminal tại **thư mục gốc**: `scripts\setup.bat` rồi `scripts\run_server.bat` (HTTP, `127.0.0.1:8000`, chỉ để phát triển). `scripts\run_tests.bat` chạy test.
+3. F5 trong VS Code: `.vscode/launch.json` có sẵn "Server" và "Agent (cổng 5353)".
+4. Máy chủ HTTPS tự ký trong mạng nhà (thay cho Codespaces): `scripts\run_server_lan.bat 192.168.1.25` (thay bằng IP LAN). Bộ cài tải từ dashboard sẽ tự mang theo địa chỉ + mã ghim.
 
 ---
 
-## C. Cài agent thật lên máy Windows của trẻ
+## C. Cài agent lên máy Windows của trẻ
 
-**Chuẩn bị (một lần):**
-- Dùng **máy thử/máy ảo** trước. Tài khoản của trẻ phải là **tài khoản thường** (không thuộc Administrators); cài đặt do tài khoản quản trị thực hiện.
-- Cài Python 3.11+ từ python.org và chọn **Install for all users** (cài kiểu "chỉ cho tôi" khiến dịch vụ không chạy – script sẽ báo lỗi rõ ràng).
-- Có máy chủ đang chạy (mục A5 hoặc B) và một **mã ghép mới** (`python server/seed.py`, hoặc dashboard → thêm thiết bị).
-- Nói cho trẻ biết trước (phần mềm sẽ hiện biểu tượng và thông báo).
+### C1. Bằng `OGKSetup.exe` (khuyến nghị, không cần Python trên máy trẻ)
+1. **Trên điện thoại hoặc máy của phụ huynh**: dashboard → chọn hồ sơ → **Thiết bị**.
+   - Bước 1 *Tải bộ cài (.zip)* (tải trực tiếp trên máy của trẻ nếu mở dashboard ở đó).
+   - Bước 2 *Tạo mã (hiệu lực 10 phút)* → ghi lại mã 8 ký tự.
+2. **Trên máy của trẻ**: chuột phải file zip → *Extract All* (đừng chạy trong zip) → mở thư mục `OGKSetup` → **bấm đúp `OGKSetup.exe`** → bấm *Yes* khi Windows hỏi quyền quản trị.
+3. Trong cửa sổ: nhập **mã ghép** → tích *"Tôi là phụ huynh… đồng ý"* → **Cài đặt**. Thanh tiến trình chạy 8 bước (quyền thư mục, ghép đôi, chép chương trình, dịch vụ, biểu tượng, bộ lọc DNS…). Xong có hộp thoại thông báo.
+   - *Chế độ thử*: tích ô "Chế độ thử" để cài nhưng **chưa đổi DNS/tường lửa** (kiểm tra trước khi bật lọc web).
+4. ~1 phút sau: biểu tượng **OGK** hiện ở khay hệ thống; lối tắt **"Hôm nay em đã dùng gì"** trên màn hình và Start Menu. Dashboard thấy thiết bị "trực tuyến".
 
-**Cài đặt** – PowerShell mở bằng **Run as Administrator**:
-```powershell
-# thử nhẹ trước (không đổi DNS/firewall):
-.\agent\install_windows.ps1 -SkipNetwork -Server https://192.168.1.25:8443 -Pin <MÃ GHIM> -Code <MÃ GHÉP>
+Lưu ý Windows: bản `.exe` chưa **ký số** nên SmartScreen có thể hiện "Windows protected your PC" → *More info* → *Run anyway*; một số phần mềm diệt virus có thể cảnh báo nhầm với chương trình đóng gói PyInstaller (chuyển bản dựng vào danh sách tin cậy khi chạy lab). Muốn **ghim biểu tượng lên thanh tác vụ**: chuột phải lối tắt "Hôm nay em đã dùng gì" → *Pin to taskbar* (Windows không cho chương trình tự ghim).
 
-# cài đầy đủ (lọc web, khóa DNS ngoài). Máy chủ Codespaces: bỏ -Pin.
-.\agent\install_windows.ps1 -Server https://<tên-codespace>-8000.app.github.dev -Code <MÃ GHÉP>
-```
-Script tự: tạo `C:\ProgramData\OpenGuardKids`, đặt quyền, tạo môi trường Python riêng, cài mã (bản sao, trẻ không sửa được), ghép đôi, cài dịch vụ **OpenGuardKids** (tự khởi động, tự dựng lại khi bị tắt), đăng ký Tray, rồi **chờ DNS proxy chạy** mới chuyển DNS máy về 127.0.0.1 và bật luật firewall.
+### C2. Bằng script (khi chưa có `.exe`)
+Cần Python 3.11+ cài **"Install for all users"** (Python cài theo người dùng làm dịch vụ không chạy – script báo lỗi rõ ràng). Giải nén zip → bấm đúp **`CAI_DAT.bat`** → nhập mã ghép. (Tương đương: PowerShell *Run as Administrator* chạy `.\agent\install_windows.ps1 -Server <địa chỉ> [-Pin <ghim>] -Code <mã> [-SkipNetwork]`.)
 
-**Kiểm tra:** `services.msc` → OpenGuardKids đang *Running*; đăng nhập tài khoản trẻ thấy biểu tượng ở khay; dashboard thấy thiết bị "trực tuyến". Sau đó làm theo [`KIEM_THU_WINDOWS.md`](KIEM_THU_WINDOWS.md).
-
-**Gỡ cài đặt:** PowerShell Admin: `.\agent\uninstall_windows.ps1` (hỏi email + mật khẩu phụ huynh; tự trả DNS, firewall, chính sách trình duyệt). Máy chủ đã mất? dùng `-Force`. Thêm `-RemoveData` để xóa cả dữ liệu.
-
-**Phòng khi mất mạng sau cài đặt:** DNS về tay: `Get-NetAdapter | % { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses }` và `Remove-NetFirewallRule -DisplayName OGK-Block-DNS`.
+### C3. Gỡ cài đặt
+- **Từ dashboard (khuyến nghị)**: **Thiết bị → Gỡ máy này** (hoặc nút *Gỡ* ở trang chủ). Máy đang bật và có mạng sẽ **tự nhả trong vài giây**: hiện thông báo cho con, trả DNS/tường lửa/chính sách trình duyệt, tắt tự khởi động, biểu tượng khay biến mất. Máy đang tắt/ngoại tuyến sẽ nhả ngay khi kết nối lại.
+- **Xóa hồ sơ của con** (cần nhập lại mật khẩu) cũng làm các máy của hồ sơ đó tự nhả.
+- **Tại máy**: bấm đúp `OGKSetup.exe` (khi đã cài sẽ hiện màn hình quản lý) → nhập email + mật khẩu **phụ huynh** → *Gỡ cài đặt*. Máy chủ không còn: PowerShell Admin `.\agent\uninstall_windows.ps1 -Force`.
+- **Cứu hộ tay** (mất mạng sau cài): `Get-NetAdapter | % { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses }` và `Remove-NetFirewallRule -DisplayName OGK-Block-DNS`.
 
 ---
 
-## D. Xử lý sự cố
+## D. Dùng dashboard
+
+**Phụ huynh**
+- **Thêm hồ sơ trẻ**: trang chủ → *Thêm hồ sơ* (tên + độ tuổi → luật mặc định theo tuổi).
+- **Thêm thiết bị**: hồ sơ → **Thiết bị** (3 bước ở mục C1). Mỗi hồ sơ nhiều máy được.
+- **Gỡ thiết bị / Xóa hồ sơ**: nút *Gỡ máy này* · *Xóa hồ sơ này* (hộp thoại cảnh báo → nhập lại mật khẩu). Xóa hồ sơ là **xóa hẳn** dữ liệu, tên và tài khoản của con; chỉ nhật ký kiểm toán được giữ.
+- **Tài khoản cho con**: hồ sơ → **Hồ sơ & Độ tuổi** → *Tài khoản đăng nhập của con* (tên đăng nhập + mật khẩu ≥ 8 ký tự có chữ và số; đặt lại bất kỳ lúc nào, phiên cũ bị đăng xuất).
+- **Bảo mật**: cùng trang đó có nút **bật xác thực 2 lớp (TOTP)**.
+
+**Trẻ** (hai cách, cùng dữ liệu phụ huynh thấy – tính minh bạch NT5):
+1. Trên máy của con: bấm **biểu tượng OGK** ở khay (hoặc lối tắt trên màn hình) – xem giờ còn lại, ghi nhận gì, ai đổi luật, *Xin thêm giờ / Báo chặn nhầm*.
+2. Từ điện thoại/máy khác: mở link dashboard → đăng nhập tài khoản của con → trang **"Chào <tên>!"** (chỉ xem + gửi yêu cầu cho bố mẹ).
+
+---
+
+## E. Xử lý sự cố
 
 | Triệu chứng | Nguyên nhân / cách xử lý |
 |---|---|
 | `pip install -r requirements.txt` báo "not a valid editable requirement" | Đang đứng sai thư mục: phải ở **thư mục gốc** dự án |
-| Đăng nhập dashboard không giữ được (quay lại trang login) | Máy chủ chạy HTTP mà không đặt `OGK_DEV=1` (cookie Secure bị trình duyệt bỏ). Dùng `OGK_LOCAL=1 bash scripts/run_server.sh`, hoặc HTTPS |
-| `enroll` báo "ghim"/SSL | Sai mã ghim, hoặc máy chủ có chứng chỉ CA thật mà bạn vẫn truyền `--pin` – bỏ `--pin` |
-| `enroll` báo mã hết hạn/đã dùng | Mã sống 10 phút, dùng một lần: lấy mã mới |
-| Agent Linux: `dns` hết thời gian chờ | Agent chưa chạy, hoặc không ra Internet (upstream 1.1.1.1:53 bị chặn): `python -m ogk_agent config set upstream '["<DNS của mạng>"]'` |
-| Windows: "service did not respond in a timely fashion" | `python -m pywin32_postinstall -install` bằng python của `...\OpenGuardKids\venv`, rồi `Start-Service OpenGuardKids`; xem `agent.log` |
-| Windows: cài báo Python trong thư mục `\Users\` | Gỡ Python, cài lại "Install for all users" |
-| Chữ tiếng Việt trong PowerShell bị vỡ | Tệp `.ps1` phải lưu **UTF-8 with BOM** (VS Code: góc dưới phải → Save with Encoding) |
-| Xem trang của trẻ trong Codespaces: lỗi 403 | Bảo vệ DNS-rebinding. Đặt `OGK_LOCAL_HOSTS=<tên-codespace>-47600.app.github.dev` trước khi chạy agent (chỉ để thử) |
+| Điện thoại mở link bị đòi đăng nhập GitHub / lỗi 404 | Cổng 8000 chưa **Public** (A3), hoặc Codespace đã tự dừng – mở lại Codespace và chạy `run_server.sh` |
+| Đăng nhập dashboard không giữ được (quay lại trang login) | Máy chủ chạy HTTP mà không đặt `OGK_DEV=1` (cookie Secure bị bỏ). Dùng link **https** của Codespaces, hoặc `OGK_LOCAL=1 bash scripts/run_server.sh` khi thử cục bộ |
+| "Đăng ký bị tắt" | Cổng public tắt đăng ký theo thiết kế. Cần thêm phụ huynh: `OGK_ALLOW_REGISTRATION=1 bash scripts/run_server.sh` |
+| Bộ cài báo *"Mã ghép không đúng/hết hạn"* | Mã sống 10 phút, dùng một lần – tạo mã mới ở trang Thiết bị |
+| Bộ cài báo *"Không kết nối được tới máy chủ"* | Codespace đang dừng / link đổi (Codespace mới có địa chỉ mới – **tải lại bộ cài** vì địa chỉ nằm trong zip) / máy trẻ không ra Internet |
+| Bộ cài: *"Bộ lọc DNS chưa trả lời… CHƯA đổi DNS"* | Cố ý để không mất mạng của trẻ. Xem `C:\ProgramData\OpenGuardKids\agent.log`; có thể cài lại ở *Chế độ thử* |
+| Bộ cài chạy từ trong file zip báo thiếu `OGKSetup.exe`/thư viện | Phải **giải nén** trước rồi mới chạy |
+| `fetch_installer.sh` báo "release not found" | Workflow build chưa chạy xong/chưa xanh – xem tab Actions (A4) |
+| Trình duyệt máy trẻ chặn tải `.zip`/`.exe` | Tải bằng trình duyệt khác hoặc chép bằng USB từ máy phụ huynh |
+| Chữ tiếng Việt trong PowerShell bị vỡ | Tệp `.ps1` phải lưu **UTF-8 with BOM** (VS Code: góc dưới phải → *Save with Encoding*) |
+| Agent Linux: `dns` hết thời gian chờ | Agent chưa chạy hoặc không ra Internet: `python -m ogk_agent config set upstream '["<DNS của mạng>"]'` |
+| Xem trang của trẻ trong Codespaces: lỗi 403 | Chống DNS-rebinding. Đặt `OGK_LOCAL_HOSTS=<tên-codespace>-47600.app.github.dev` trước khi chạy agent (chỉ để thử) |
 
 ---
 
-## E. Phối hợp hai người (Codespaces ⇄ VS Code Windows)
+## F. Phối hợp hai người (Codespaces ⇄ VS Code Windows)
+- Mỗi người một **nhánh**, `git pull` trước khi làm, `git push` khi xong. Kết quả thử trên Windows ghi vào `docs/KIEM_THU_WINDOWS.md` rồi commit.
+- `.gitattributes` giữ đúng ký tự xuống dòng (`.sh` = LF, `.ps1/.bat` = CRLF). **Không commit** `server/data/`, `.venv/`, `installer/dist/*.zip`.
+- `.ps1` có BOM: đừng lưu lại thành "không BOM".
+- Đổi mã agent → `git push` → Actions dựng lại `OGKSetup.exe` → `bash scripts/fetch_installer.sh` → phụ huynh tải lại bộ cài. (Agent đã cài sẽ không tự cập nhật; cài lại bằng bộ cài mới.)
 
-- Mỗi người làm trên **nhánh riêng**, `git pull` trước khi bắt đầu và `git push` khi xong. Việc thử trên Windows xong thì ghi kết quả vào `docs/KIEM_THU_WINDOWS.md` rồi commit.
-- Tệp `.gitattributes` giữ đúng ký tự xuống dòng cho `.sh` (LF) và `.ps1/.bat` (CRLF) khi đi qua lại hai hệ điều hành. **Không commit** `server/data/`, `.venv/`, `docs/evidence` có thông tin thật nhạy cảm.
-- Bản `.ps1` có BOM: đừng dùng trình soạn thảo lưu lại thành "không BOM".
-- Windows chỉ cần tải kho (`git pull`) rồi chạy lại script cài; Codespaces dùng lại cùng mã. Đổi mã agent → trên Windows phải cài lại (`install_windows.ps1`) vì agent chạy từ bản sao trong `ProgramData`.
+## G. Tự dựng `OGKSetup.exe` trên Windows (không dùng Actions)
+`agent\installer\build_exe.bat` (cần Python 3.11+). Kết quả `installer\dist\OGKSetup-win64.zip`; chép vào thư mục `installer/dist/` của máy chủ. Kiểm tra bản dựng: `OGKSetup.exe selftest` rồi mở `%TEMP%\ogk-selftest.json` (mọi mục phải `ok`). Lệnh không giao diện (cho CI): `OGKSetup.exe install --server <url> --code <mã> --skip-network` (nhật ký ở `%TEMP%\ogk-install.log`).

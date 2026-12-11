@@ -89,7 +89,7 @@ def spawn_tray() -> bool:
         token = win32ts.WTSQueryUserToken(sid)
         env = win32profile.CreateEnvironmentBlock(token, False)
         si = win32process.STARTUPINFO(); si.lpDesktop = "winsta0\\default"
-        win32process.CreateProcessAsUser(token, None, f'"{C.pythonw_path()}" -m ogk_agent tray', None, None, False,
+        win32process.CreateProcessAsUser(token, None, C.tray_command(), None, None, False,
                                          win32con.NORMAL_PRIORITY_CLASS | 0x400, env, None, si)
         return True
     except Exception as e:

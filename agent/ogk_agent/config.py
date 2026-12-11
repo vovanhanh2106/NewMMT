@@ -17,7 +17,7 @@ def home() -> Path:
 DEFAULTS = {"server_url": "", "pin_sha256": "", "device_id": 0, "child_id": 0, "upstream": ["1.1.1.1", "8.8.8.8"],
             "upstream_mode": "udp", "doh_url": "https://1.1.1.1/dns-query",
             "dns_port": 53, "local_port": 47600, "heartbeat_sec": 60, "pythonw": "",
-            "enforce_network": False}   # True do install_windows.ps1 đặt: bật watchdog giữ DNS = 127.0.0.1
+            "enforce_network": False, "released": False}   # True do install_windows.ps1 đặt: bật watchdog giữ DNS = 127.0.0.1
 
 
 def public_dir() -> Path:
@@ -49,6 +49,19 @@ def tray_port() -> int:
         return int(json.loads((public_dir() / "tray.json").read_text(encoding="utf-8"))["local_port"])
     except Exception:
         return int(DEFAULTS["local_port"])
+
+
+def frozen() -> bool:
+    import sys
+    return bool(getattr(sys, "frozen", False))
+
+
+def tray_command() -> str:
+    """Dòng lệnh dựng lại Tray trong phiên người dùng. Bản .exe: OGKSetup.exe tray. Bản script: pythonw -m ogk_agent tray."""
+    import sys
+    if frozen():
+        return f'"{sys.executable}" tray'
+    return f'"{pythonw_path()}" -m ogk_agent tray'
 
 
 def pythonw_path() -> str:

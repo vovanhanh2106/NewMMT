@@ -1,6 +1,6 @@
 """Tray UI – chạy trong phiên người dùng (quyền thường). Biểu tượng LUÔN hiển thị (NT1); báo idle/khóa cho service; hiện lý do chặn (NT4)."""
 from __future__ import annotations
-import ctypes, json, threading, time, urllib.request, webbrowser
+import ctypes, json, os, threading, time, urllib.request, webbrowser
 from ctypes import wintypes
 from . import config as C
 
@@ -50,6 +50,8 @@ class Tray:
                     ctypes.windll.user32.LockWorkStation()
                 with self.lock: self.notices += out.get("notices", [])
                 self.status = self._call("GET", "/api/status")
+                if self.status.get("state") == "released":      # máy đã được gỡ khỏi quản lý: để thông báo hiện vài giây rồi thoát
+                    time.sleep(8); os._exit(0)
             except Exception:
                 self.token = ""
             time.sleep(2)

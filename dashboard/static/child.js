@@ -204,15 +204,26 @@
   // ================= THIẾT BỊ =================
   async function devices() {
     await loadKid(); const code = E("p", { class: "code", "aria-live": "polite" });
-    const list = S.kid.devices.length ? S.kid.devices.map(d => card(E("div", { class: "dev-head" }, E("h3", { style: "margin:0" }, E("span", { class: "dot " + (d.revoked ? "off" : OGK.live(d.last_seen)), "aria-hidden": "true" }), d.hostname),
-      E("small", {}, d.revoked ? "Đã thu hồi" : "Thấy lần cuối " + OGK.ago(d.last_seen) + " · trạng thái: " + (d.state || "?"))),
-      d.revoked ? null : E("div", { class: "row", style: "margin-top:10px" }, E("button", { class: "btn soft sm", onclick: async () => { if (await OGK.confirm("Thu hồi thiết bị này?", "Máy sẽ bị cắt khỏi tài khoản của bạn và không nhận được luật mới. Muốn dùng lại phải ghép đôi bằng mã mới.", "Thu hồi", true)) { await OGK.api("DELETE", "/api/devices/" + d.id); show("devices"); } } }, "Thu hồi")))) : [card(E("p", { class: "empty" }, "Chưa có máy nào. Tạo mã ghép rồi cài agent trên máy của con."))];
+    const info = await OGK.api("GET", "/api/installer/info");
+    const list = S.kid.devices.length ? S.kid.devices.map(d => card(E("div", { class: "dev-head" }, E("h3", { style: "margin:0" }, E("span", { class: "dot " + OGK.live(d.last_seen), "aria-hidden": "true" }), d.hostname),
+      E("small", {}, "Thấy lần cuối " + OGK.ago(d.last_seen) + " · trạng thái: " + (d.state || "?"))),
+      E("div", { class: "row", style: "margin-top:10px" }, E("button", { class: "btn soft sm", onclick: async () => {
+        if (await OGK.confirm("Gỡ máy " + d.hostname + " khỏi quản lý?", "Máy sẽ ngừng được kiểm soát: DNS, tường lửa và giờ dùng máy trả về bình thường (ngay nếu máy đang trực tuyến, nếu không thì ở lần kết nối tới máy chủ kế tiếp). Muốn quản lý lại phải ghép đôi bằng mã mới.", "Gỡ máy", true)) {
+          const r = await OGK.api("DELETE", "/api/devices/" + d.id); OGK.toast(r.agent_notified ? "Đã gỡ, máy đã được báo ngay." : "Đã gỡ, máy sẽ tự nhả khi kết nối lại."); show("devices"); } } }, "Gỡ máy này")))) : [card(E("p", { class: "empty" }, "Chưa có máy nào. Làm theo 3 bước ở trên để thêm máy của con."))];
+    const step = (n, ...kids) => E("li", { style: "margin:0 0 12px" }, E("b", {}, n + ". "), ...kids);
     return E("div", {}, head("Thiết bị & Ghép đôi", "Mỗi máy của con được ghép đôi bằng một mã dùng một lần. Việc ghép đôi là bước ghi nhận sự đồng ý của phụ huynh."),
-      card(E("h3", {}, "Ghép đôi máy mới"), E("button", { class: "btn", onclick: async () => { code.textContent = (await OGK.api("POST", base + "/pairing-code")).code; } }, "Tạo mã ghép (hiệu lực 10 phút)"), code,
-        E("small", {}, "Trên máy của con (quyền Administrator): ", E("code", {}, "install_windows.ps1 -Server https://… -Pin … -Code MÃ"))),
+      card(E("h3", {}, "Thêm thiết bị (máy Windows của con)"),
+        E("ol", { style: "padding-left:18px;margin:0" },
+          step(1, "Tải bộ cài về máy của con: ", E("a", { class: "btn sm", href: "/api/installer/download", download: "OpenGuardKids-Setup.zip" }, "⬇ Tải bộ cài (.zip)"), " ",
+            E("small", {}, info.exe_ready ? "Bản .exe, không cần cài Python." : "Chưa có bản .exe trên máy chủ – đang dùng bản dùng script (cần Python 3.11+ “for all users”). Xem hướng dẫn dựng .exe.")),
+          step(2, "Tạo mã ghép: ", E("button", { class: "btn sm", onclick: async () => { code.textContent = (await OGK.api("POST", base + "/pairing-code")).code; } }, "Tạo mã (hiệu lực 10 phút)"), code),
+          step(3, "Trên máy của con: giải nén zip → bấm đúp ", E("code", {}, info.exe_ready ? "OGKSetup.exe" : "CAI_DAT.bat"), " → nhập mã ở bước 2 → tích đồng ý → Cài đặt. Khoảng 1 phút sau biểu tượng OGK hiện ở khay hệ thống.")),
+        E("small", {}, "Máy của con sẽ nối về: ", E("code", {}, info.server_url), info.pin ? " (có ghim chứng chỉ)" : "")),
       ...list,
-      card(E("h3", {}, "Xóa dữ liệu"), E("p", { class: "sub", style: "margin:0 0 10px" }, "Xóa toàn bộ dữ liệu sử dụng của con trên máy chủ và trong bộ đệm của agent. Dữ liệu cũng tự xóa sau 90 ngày."),
-        E("button", { class: "btn bad", onclick: async () => { if (await OGK.confirm("Xóa toàn bộ dữ liệu của con?", "Không thể khôi phục.", "Xóa dữ liệu", true)) { const r = await OGK.api("DELETE", base + "/data"); OGK.toast("Đã xóa. Đã báo " + r.devices_notified + " máy xóa bộ đệm."); } } }, "Xóa toàn bộ dữ liệu của con tôi")));
+      card(E("h3", {}, "Xóa dữ liệu"), E("p", { class: "sub", style: "margin:0 0 10px" }, "Xóa toàn bộ dữ liệu sử dụng của con trên máy chủ và trong bộ đệm của agent (giữ nguyên hồ sơ và luật). Dữ liệu cũng tự xóa sau 90 ngày."),
+        E("button", { class: "btn bad", onclick: async () => { if (await OGK.confirm("Xóa toàn bộ dữ liệu của con?", "Không thể khôi phục.", "Xóa dữ liệu", true)) { const r = await OGK.api("DELETE", base + "/data"); OGK.toast("Đã xóa. Đã báo " + r.devices_notified + " máy xóa bộ đệm."); } } }, "Xóa toàn bộ dữ liệu của con tôi")),
+      card(E("h3", {}, "Xóa hồ sơ của con"), E("p", { class: "sub", style: "margin:0 0 10px" }, "Xóa hẳn hồ sơ này cùng luật, báo cáo, tài khoản đăng nhập của con; các máy đã ghép được gỡ khỏi quản lý. Cần nhập lại mật khẩu."),
+        E("button", { class: "btn bad", onclick: async () => { if (await OGK.deleteChild(S.kid)) location.href = "/"; } }, "Xóa hồ sơ này")));
   }
 
   // ================= NHẬT KÝ =================
@@ -234,7 +245,26 @@
       E("div", { class: "consent" }, E("div", { class: "ico", "aria-hidden": "true" }, "✓"), E("div", {}, E("b", {}, "Đồng thuận đã ghi nhận"),
         E("div", { style: "font-size:.9rem" }, enr ? "Bạn đã ghép đôi máy của con vào " + OGK.when(enr.ts) + " (ghi nhận sự đồng ý của phụ huynh theo Nghị định 13/2023/NĐ-CP). " : "Chưa ghép đôi máy nào. ",
           "Hãy giải thích cho con biết phần mềm làm gì; con xem lại bất cứ lúc nào trong mục “Phần mềm này làm gì?” trên máy của con."))),
-      security());
+      await kidAccount(), security());
+  }
+
+  // Tài khoản đăng nhập của trẻ (vai trò child-view: chỉ xem phần của mình + gửi yêu cầu)
+  async function kidAccount() {
+    const cur = (await OGK.api("GET", base + "/account")).username;
+    const out = E("div", {});
+    const draw = (username) => {
+      const u = E("input", { value: username || "", placeholder: "vd. be.an", autocapitalize: "none", "aria-label": "Tên đăng nhập của con", maxlength: 30 });
+      const p = E("input", { type: "password", placeholder: "Mật khẩu (≥ 8 ký tự, có chữ và số)", autocomplete: "new-password", "aria-label": "Mật khẩu của con" });
+      out.replaceChildren(
+        E("p", { class: "sub", style: "margin:0 0 10px" }, username ? "Con đăng nhập bằng tên: " : "Tạo tài khoản để con tự xem giờ dùng máy, luật và gửi yêu cầu cho bố mẹ (chỉ xem, không sửa được gì).", username ? E("b", {}, username) : null),
+        E("div", { class: "row" }, u, p),
+        E("div", { class: "row", style: "margin-top:10px" },
+          E("button", { class: "btn", onclick: async () => { try { const r = await OGK.api("PUT", base + "/account", { username: u.value.trim(), password: p.value }); OGK.toast("Đã lưu tài khoản của con."); draw(r.username); } catch (e) { OGK.toast(e.message); } } }, username ? "Đặt lại mật khẩu / đổi tên" : "Tạo tài khoản cho con"),
+          username ? E("button", { class: "btn line", onclick: async () => { if (await OGK.confirm("Xóa tài khoản của con?", "Con sẽ không đăng nhập xem được nữa. Máy của con vẫn được quản lý bình thường.", "Xóa tài khoản", true)) { await OGK.api("DELETE", base + "/account"); draw(null); } } }, "Xóa tài khoản") : null),
+        E("small", {}, "Cùng trang đăng nhập với phụ huynh (", E("code", {}, location.origin), ") – hệ thống tự nhận ra tài khoản của con."));
+    };
+    draw(cur);
+    return card(E("h3", {}, "Tài khoản đăng nhập của con"), out);
   }
 
   // Xác thực 2 lớp (TOTP, RFC 6238) – điểm cộng F5

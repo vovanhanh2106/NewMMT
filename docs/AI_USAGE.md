@@ -19,5 +19,16 @@ Nhóm cần bổ sung: những chỗ đã đọc hiểu và sửa, lỗi AI gây
 | Phần | Công cụ | Việc AI làm | Kiểm chứng |
 |---|---|---|---|
 | Rà soát đối chiếu đề bài, `docs/DANH_GIA_DO_AN.md` | Claude | Đọc đề + mã, lập ma trận đáp ứng, liệt kê lỗi | Chạy lại toàn bộ test |
-| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: 83 test, gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/KIEM_THU_WINDOWS.md` |
+| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: nay là 108 test (xem bản 1.2), gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/KIEM_THU_WINDOWS.md` |
 | README, hướng dẫn cài đặt, Codespaces/VS Code | Claude | Soạn tài liệu | Nhóm làm theo từng bước trên máy thật |
+
+## Bản 1.2 (tài khoản trẻ, xóa hồ sơ/thiết bị, bộ cài `.exe`, link điện thoại)
+
+> Nhóm đọc lại, thử trên máy thật và sửa mục này cho đúng thực tế trước khi nộp.
+
+| Phần | Công cụ | Việc AI làm | Kiểm chứng |
+|---|---|---|---|
+| Server: `ChildAccount/ChildSession`, vai trò, `/api/kid/*`, xóa hồ sơ, gỡ thiết bị (410 + `released`), `installer_pack.py`, migration 003 | Claude | Thiết kế + sinh mã + `test_accounts.py` (13 test) | Chạy trên Linux; test e2e `test_11` (agent tự nhả) |
+| Dashboard: đăng nhập nhận vai trò, trang `/kid`, thêm/xóa, tài khoản của con, khung link điện thoại | Claude | Sinh mã JS/HTML/CSS | `tests/ui/ui_smoke.js` (jsdom) – **chưa bấm thử trên điện thoại thật** |
+| Agent: `setup_core`, `installer_gui`, `launcher`, tự nhả, build PyInstaller, workflow GitHub Actions | Claude | Sinh mã + `test_setup_core.py` (FakeRunner) | Logic chạy được trên Linux; **`.exe`, dịch vụ, UAC, tkinter chưa chạy trên Windows** |
+| Tài liệu | Claude | Viết lại README, hướng dẫn, đánh giá, threat model, privacy | Nhóm làm theo từng bước |

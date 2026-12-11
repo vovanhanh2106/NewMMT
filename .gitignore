@@ -13,3 +13,7 @@ build/
 *.secret
 .secret
 .datakey
+installer/dist/*
+!installer/dist/.gitkeep
+build/
+.venv-build/

@@ -20,4 +20,6 @@ with open(os.path.join(out, "server.key"), "wb") as f:
     f.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
 os.chmod(os.path.join(out, "server.key"), 0o600)
 with open(os.path.join(out, "server.crt"), "wb") as f: f.write(cert.public_bytes(serialization.Encoding.PEM))
-print("Đã tạo", out, "\nMã ghim SHA-256 (dùng cho agent --pin):", hashlib.sha256(cert.public_bytes(serialization.Encoding.DER)).hexdigest())
+pin = hashlib.sha256(cert.public_bytes(serialization.Encoding.DER)).hexdigest()
+with open(os.path.join(out, "server.pin"), "w") as f: f.write(pin)          # scripts/run_server_lan.* đọc để nhúng vào bộ cài (OGK_PIN)
+print("Đã tạo", out, "\nMã ghim SHA-256 (dùng cho agent --pin):", pin)

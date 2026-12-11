@@ -94,7 +94,9 @@ class ServerApi(unittest.TestCase):
         e = self.enroll(a, ha, cid); dc = TestClient(self.app); dh = {"Authorization": "Bearer " + e["access_token"]}
         self.assertEqual(a.delete(f"/api/children/{cid}/data", headers=ha).status_code, 200)
         a.delete(f"/api/devices/{e['device_id']}", headers=ha)
-        self.assertEqual(dc.get("/api/device/policy", headers=dh).status_code, 401)
+        r = dc.get("/api/device/policy", headers=dh)
+        self.assertEqual((r.status_code, r.json()["detail"]), (410, "device_revoked"))     # tín hiệu để agent tự nhả
+        self.assertEqual(dc.post("/api/device/refresh", json={"refresh_token": e["refresh_token"]}).status_code, 410)
 
     def test_09_retention_job_deletes_old_events(self):
         from ogk_server.app import purge_old

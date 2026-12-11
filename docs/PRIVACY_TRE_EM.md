@@ -13,7 +13,8 @@ Chào em! Chương trình **OpenGuard Kids** giúp em và Bố/Mẹ cùng thốn
 - Địa chỉ đầy đủ của trang web.
 
 ## Em có quyền gì?
-- Luôn thấy biểu tượng **OGK** ở góc màn hình – nó hiện để em biết chương trình đang chạy.
+- Luôn thấy biểu tượng **OGK** ở khay hệ thống (góc phải thanh tác vụ) và lối tắt **“Hôm nay em đã dùng gì”** trên màn hình – chương trình không ẩn.
+- Nếu Bố/Mẹ tạo cho em một **tài khoản**, em đăng nhập ở trang quản lý bằng điện thoại hay máy khác để tự xem giờ dùng máy, luật và gửi yêu cầu. Tài khoản của em **chỉ xem được**, không sửa được luật.
 - Xem **đúng những gì Bố/Mẹ xem** ở mục "Hôm nay em đã dùng gì?".
 - Xem **ai đã đổi luật** và khi nào ở mục "Ai đã đổi luật?".
 - Bấm **"Xin thêm giờ"** hoặc **"Em nghĩ trang này bị chặn nhầm"** – Bố/Mẹ sẽ trả lời em.

@@ -23,9 +23,18 @@ def m002_events_report_index(conn) -> None:
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_events_child_ts_type ON events (child_id, ts, type)"))
 
 
+def m003_child_accounts_and_soft_delete(conn) -> None:
+    """Tài khoản đăng nhập cho trẻ (child_accounts, child_sessions) và cột children.deleted_at (xóa hồ sơ)."""
+    Base.metadata.create_all(conn)                                 # chỉ tạo bảng còn thiếu
+    cols = {c["name"] for c in inspect(conn).get_columns("children")}
+    if "deleted_at" not in cols:
+        conn.execute(text("ALTER TABLE children ADD COLUMN deleted_at BIGINT"))
+
+
 MIGRATIONS = [
     (1, "baseline", m001_baseline),
     (2, "events_report_index", m002_events_report_index),
+    (3, "child_accounts_and_soft_delete", m003_child_accounts_and_soft_delete),
 ]
 
 

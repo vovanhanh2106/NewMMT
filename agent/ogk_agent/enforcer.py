@@ -26,6 +26,7 @@ class Enforcer:
         self.device_id, self.child_id = device_id, child_id
         self.hashes = hashcache or HashCache()
         self.policy: dict | None = None
+        self.released = False          # True khi máy đã được gỡ khỏi quản lý: không cưỡng chế gì nữa
         self.last_sync_ts: float | None = None
         self.exhausted: frozenset[str] = frozenset()
         self.state, self.reason, self.remaining = "init", "", None
@@ -135,6 +136,9 @@ class Enforcer:
 
     # ---------- vòng lặp ----------
     def tick(self) -> dict:
+        if self.released:
+            self.state, self.reason = "released", ""
+            return {"state": "released"}
         now = self.tg.now()
         for skew in self.tg.pop_tamper():
             self.emit("quota_warning", "clock_changed", abs(skew))

@@ -56,9 +56,35 @@ const OGK = {
       OGK.el("div", { class: "acts" }, OGK.el("button", { class: "btn line", onclick: () => { close(); res(false); } }, "Hủy"),
         OGK.el("button", { class: "btn" + (danger ? " bad" : ""), onclick: () => { close(); res(true); } }, okLabel))]));
   },
+  /** Hỏi lại mật khẩu phụ huynh cho thao tác nguy hiểm. Trả về chuỗi mật khẩu hoặc null nếu hủy. */
+  askPassword(title, text, okLabel = "Xác nhận") {
+    return new Promise(res => OGK.modal(close => {
+      const pw = OGK.el("input", { type: "password", autocomplete: "current-password", "aria-label": "Mật khẩu phụ huynh", placeholder: "Mật khẩu của bạn" });
+      const go = () => { close(); res(pw.value || null); };
+      pw.addEventListener("keydown", e => e.key === "Enter" && go());
+      return [OGK.el("h3", {}, title), OGK.el("p", {}, text), pw,
+        OGK.el("div", { class: "acts" }, OGK.el("button", { class: "btn line", onclick: () => { close(); res(null); } }, "Hủy"), OGK.el("button", { class: "btn bad", onclick: go }, okLabel))];
+    }));
+  },
+  async copy(text) {
+    try { await navigator.clipboard.writeText(text); OGK.toast("Đã sao chép"); }
+    catch (e) { const t = OGK.el("textarea", { style: "position:fixed;opacity:0" }, text); document.body.append(t); t.select(); try { document.execCommand("copy"); OGK.toast("Đã sao chép"); } catch (_) { OGK.toast("Hãy chép thủ công"); } t.remove(); }
+  },
+  /** Xóa hồ sơ trẻ (xác nhận 2 bước: hộp thoại cảnh báo + nhập lại mật khẩu). Trả về true nếu đã xóa. */
+  async deleteChild(c) {
+    if (!(await OGK.confirm("Xóa hồ sơ của " + c.name + "?", "Xóa vĩnh viễn hồ sơ, luật, báo cáo và tài khoản đăng nhập của con. Các máy đã ghép sẽ được gỡ khỏi quản lý và trả về trạng thái bình thường. Không thể khôi phục.", "Tiếp tục", true))) return false;
+    const pw = await OGK.askPassword("Nhập lại mật khẩu để xác nhận", "Đây là thao tác không hoàn tác.", "Xóa hồ sơ"); if (!pw) return false;
+    try { const r = await OGK.api("DELETE", "/api/children/" + c.id, { password: pw }); OGK.toast("Đã xóa hồ sơ. " + r.devices_released + " máy sẽ tự gỡ."); return true; }
+    catch (e) { OGK.toast(e.message); return false; }
+  },
   async init() {
     if (location.pathname.startsWith("/login")) return;
-    const me = await OGK.api("GET", "/api/me"); OGK.csrf = me.csrf; OGK.me = me;
+    const me = await OGK.api("GET", "/api/me"); OGK.csrf = me.csrf; OGK.me = me; OGK.role = me.role;
+    const onKid = location.pathname.startsWith("/kid");
+    // nhận diện tài khoản: trẻ chỉ được ở trang /kid, phụ huynh không vào /kid
+    if (me.role === "child" && !onKid) { location.replace("/kid"); return new Promise(() => {}); }
+    if (me.role !== "child" && onKid) { location.replace("/"); return new Promise(() => {}); }
+    const chip = document.getElementById("role"); if (chip) { chip.textContent = { parent: "Phụ huynh", admin: "Quản trị viên", child: "Tài khoản của em" }[me.role] || ""; chip.className = "rolechip role-" + me.role; chip.hidden = false; }
     document.getElementById("who").textContent = me.display_name;
     const lo = document.getElementById("logout"); lo.classList.remove("hidden");
     lo.addEventListener("click", async () => { await OGK.api("POST", "/api/auth/logout"); location.href = "/login"; });

@@ -2,10 +2,11 @@
 
 | Sản phẩm | Đường dẫn | Tình trạng | Ai làm |
 |---|---|---|---|
-| Mã agent | `/agent` | ✅ có (cần chạy `KIEM_THU_WINDOWS.md`) | — |
-| Máy chủ + migration + seed | `/server` | ✅ | — |
+| Mã agent + bộ cài `.exe` (nguồn + workflow dựng) | `/agent`, `.github/workflows` | ✅ có (cần chạy `KIEM_THU_WINDOWS.md` mục A–C) | — |
+| Tệp `OGKSetup-win64.zip` | Actions → release `installer-latest` | ⬜ chạy workflow, chụp màn hình job xanh | nhóm |
+| Máy chủ + migration (3 phiên bản) + seed (có tài khoản trẻ demo) | `/server` | ✅ | — |
 | Dashboard | `/dashboard` | ✅ | — |
-| Test (≥15 đơn vị, ≥5 tích hợp) | `/tests` | ✅ 83 test | — |
+| Test (≥15 đơn vị, ≥5 tích hợp) | `/tests` | ✅ 108 test + kiểm thử giao diện | — |
 | Ảnh chụp kết quả test | `docs/evidence/` | ⬜ chạy `scripts/run_tests.sh` (hoặc `.bat`) rồi chụp màn hình | nhóm |
 | Báo cáo 20–30 trang | `docs/BaoCao.docx` | ⬜ theo `BaoCao_DeCuong.md` | nhóm |
 | Báo cáo kỹ thuật mạng PDF | `docs/BaoCaoKyThuatMang.pdf` | ⬜ điền [ĐIỀN] từ số đo rồi xuất PDF | người dùng Windows |

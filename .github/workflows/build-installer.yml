@@ -1,0 +1,80 @@
+# Dựng OGKSetup.exe trên Windows (runner windows-latest) mỗi khi mã agent đổi, kiểm tra tự động, rồi đăng lên bản phát hành "installer-latest".
+# Máy chủ (Codespaces) lấy bản này bằng:  bash scripts/fetch_installer.sh
+# LƯU Ý: workflow này chưa từng chạy khi được viết; lần chạy đầu có thể cần chỉnh nhỏ – xem tab Actions để đọc nhật ký.
+name: build-installer
+on:
+  workflow_dispatch: {}
+  push:
+    paths: ["agent/**", "common/**", ".github/workflows/build-installer.yml"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Cài thư viện
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r agent/requirements.txt pyinstaller ./common
+      - name: Dựng OGKSetup.exe + selftest
+        run: python agent/installer/build_exe.py
+      - uses: actions/upload-artifact@v4
+        with: { name: OGKSetup-win64, path: installer/dist/OGKSetup-win64.zip }
+      - name: Đăng bản phát hành installer-latest
+        if: github.event_name != 'pull_request'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        shell: pwsh
+        run: |
+          gh release delete installer-latest --yes --cleanup-tag 2>$null
+          gh release create installer-latest installer/dist/OGKSetup-win64.zip --prerelease --title "OGKSetup (bản dựng tự động)" --notes "Bản dựng từ commit ${{ github.sha }}. Dùng bash scripts/fetch_installer.sh để máy chủ tải về."
+          exit 0
+
+  smoke-install:     # cài thật trên Windows: dịch vụ + ghép đôi + gỡ. Có thể thất bại lần đầu; không chặn bản dựng.
+    needs: build
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: OGKSetup-win64, path: dl }
+      - name: Giải nén + selftest
+        shell: pwsh
+        run: |
+          Expand-Archive dl/OGKSetup-win64.zip -DestinationPath exe
+          $p = Start-Process exe/OGKSetup/OGKSetup.exe -ArgumentList "selftest" -Wait -PassThru
+          Get-Content "$env:TEMP/ogk-selftest.json"
+          if ($p.ExitCode -ne 0) { throw "selftest thất bại" }
+      - name: Chạy máy chủ + lấy mã ghép
+        shell: pwsh
+        run: |
+          pip install -r requirements.txt
+          $env:OGK_DEV = "1"
+          $out = python server/seed.py | Out-String; Write-Host $out
+          $code = ($out -split "`n" | Where-Object { $_ -match "MÃ GHÉP" }) -replace ".*: ", ""
+          Set-Content code.txt $code.Trim()
+          Start-Process python -ArgumentList "-m","uvicorn","ogk_server.main:app","--app-dir","server","--port","8000" -RedirectStandardError server.err
+          Start-Sleep 6
+      - name: Cài (không đổi DNS) và kiểm tra dịch vụ
+        shell: pwsh
+        run: |
+          $code = (Get-Content code.txt).Trim()
+          $p = Start-Process exe/OGKSetup/OGKSetup.exe -ArgumentList "install","--server","http://127.0.0.1:8000","--code",$code,"--skip-network" -Wait -PassThru
+          Get-Content "$env:TEMP/ogk-install.log"
+          if ($p.ExitCode -ne 0) { throw "cài đặt thất bại ($($p.ExitCode))" }
+          Start-Sleep 20
+          sc.exe query OpenGuardKids
+          if ((Get-Service OpenGuardKids).Status -ne "Running") { Get-Content C:/ProgramData/OpenGuardKids/agent.log -ErrorAction SilentlyContinue; throw "dịch vụ không chạy" }
+          $acl = icacls C:/ProgramData/OpenGuardKids/secrets.bin 2>&1; Write-Host $acl
+          if ($acl -match "Users") { throw "nhóm Users có quyền trên secrets.bin" }
+      - name: Gỡ cài đặt
+        if: always()
+        shell: pwsh
+        run: |
+          Start-Process exe/OGKSetup/OGKSetup.exe -ArgumentList "uninstall","--force" -Wait
+          Get-Content "$env:TEMP/ogk-install.log"
+          sc.exe query OpenGuardKids

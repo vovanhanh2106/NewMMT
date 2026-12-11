@@ -200,6 +200,24 @@ class LiveSystem(unittest.TestCase):
         self._command("pause", 15)
         self.assertIsNotNone(wait_for(lambda: dns_query("facebook.com", self.dns_port)[0] == 0, 6, 0.2), "tạm nghỉ phải dừng cả lọc DNS")
 
+    def test_11_removing_device_makes_agent_release_itself(self):
+        """Phụ huynh gỡ máy trên dashboard => máy được báo ngay qua WebSocket, tự nhả (state=released), dừng tiến trình; khởi động lại thì thoát luôn."""
+        dev_id = self._devices()[0]["id"]
+        r = self.parent.delete(f"/api/devices/{dev_id}", headers=self.h); self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["agent_notified"], "máy đang trực tuyến phải được báo ngay")
+        self.assertIsNotNone(wait_for(lambda: self._agent_state() == "released", 6), "agent không chuyển sang released\n" + self.log("agent"))
+        agent = self.procs[-1]
+        self.assertIsNotNone(wait_for(lambda: agent.poll() is not None, 20, 0.3), "agent không tự dừng sau khi nhả\n" + self.log("agent"))
+        self.assertTrue(json.load(open(os.path.join(self.home, "config.json")))["released"])
+        self.assertEqual(dns_probe_closed(self.dns_port), True)                                          # DNS proxy đã tắt
+        again = subprocess.run([sys.executable, "-m", "ogk_agent", "run"], env={**ENV, "OGK_HOME": self.home}, cwd=self.tmp, capture_output=True, timeout=20)
+        self.assertEqual(again.returncode, 0)                                                            # đã released: không cưỡng chế lại
+
+
+def dns_probe_closed(port: int) -> bool:
+    try: dns_query("example.com", port); return False
+    except OSError: return True
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

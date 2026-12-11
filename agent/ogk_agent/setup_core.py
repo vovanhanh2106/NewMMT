@@ -1,0 +1,223 @@
+"""Lõi cài đặt/gỡ cài đặt cho máy của trẻ – dùng chung cho cửa sổ OGKSetup.exe, dòng lệnh không giao diện và máy chủ gỡ từ xa.
+
+Mọi lệnh hệ thống đi qua `Runner` để có thể kiểm thử trên Linux (FakeRunner ghi lại lệnh thay vì chạy). Chỉ chạy thật trên Windows.
+
+Bố cục sau khi cài (thư mục dữ liệu %ProgramData%\\OpenGuardKids):
+    app\\          bản sao chương trình (OGKSetup.exe + thư viện). SYSTEM/Admin ghi, Users chỉ đọc+chạy => trẻ không sửa được mã
+    public\\       local_token, tray.json (Tray đọc được)
+    config.json, secrets.bin, agent.db, agent.log   chỉ SYSTEM/Administrators (trẻ không đọc được khoá HMAC/token)
+"""
+from __future__ import annotations
+import getpass, hashlib, json, logging, os, shutil, socket, subprocess, sys, time
+from pathlib import Path
+from typing import Callable
+
+from . import config as C
+
+log = logging.getLogger("ogk.setup")
+SERVICE = "OpenGuardKids"
+RUN_KEY = r"HKLM\Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_VALUE = "OpenGuardKidsTray"
+EXE_NAME = "OGKSetup.exe"
+SID_SYSTEM, SID_ADMINS, SID_USERS = "*S-1-5-18", "*S-1-5-32-544", "*S-1-5-32-545"
+SHORTCUT_NAME = "Hôm nay em đã dùng gì.lnk"
+CODE_ALPHABET = set("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+
+
+class SetupError(Exception):
+    """Lỗi có thông điệp tiếng Việt hiển thị thẳng cho phụ huynh."""
+
+
+class Runner:
+    def run(self, args: list[str], check: bool = True) -> subprocess.CompletedProcess:
+        r = subprocess.run(args, capture_output=True, text=True, errors="replace", timeout=120,
+                           creationflags=0x08000000 if os.name == "nt" else 0)          # CREATE_NO_WINDOW
+        if check and r.returncode != 0:
+            raise SetupError(f"Lệnh thất bại ({r.returncode}): {' '.join(args[:3])}… {r.stderr.strip() or r.stdout.strip()}")
+        return r
+
+
+def is_admin() -> bool:
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def app_dir() -> Path: return C.home() / "app"
+
+
+def installed_exe() -> Path: return app_dir() / EXE_NAME
+
+
+def is_installed() -> bool:
+    cfg = C.load_config()
+    return bool(cfg.get("device_id")) and not cfg.get("released")
+
+
+def read_server_json(folder: Path | None = None) -> dict:
+    """ogk-server.json nằm cạnh OGKSetup.exe (do máy chủ nhét vào zip khi phụ huynh tải về)."""
+    folder = folder or Path(sys.executable if C.frozen() else __file__).parent
+    f = folder / "ogk-server.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
+def normalize_code(code: str) -> str:
+    c = code.strip().upper().replace("-", "").replace(" ", "")
+    if len(c) != 8 or not set(c) <= CODE_ALPHABET:
+        raise SetupError("Mã ghép gồm 8 ký tự (chữ và số), lấy ở trang quản lý → Thiết bị → Thêm thiết bị.")
+    return c
+
+
+def fingerprint() -> str:
+    return hashlib.sha256(f"{socket.gethostname()}|{os.environ.get('PROCESSOR_IDENTIFIER', '')}|{os.environ.get('COMPUTERNAME', '')}".encode()).hexdigest()[:32]
+
+
+def enroll_device(server: str, pin: str, code: str) -> dict:
+    """Ghép đôi với máy chủ bằng mã của phụ huynh và lưu cấu hình + bí mật. Việc ghép đôi = ghi nhận phụ huynh đồng ý."""
+    from .sync import ApiClient, ApiError
+    try:
+        res = ApiClient(server, pin, {}).enroll(normalize_code(code), fingerprint(), socket.gethostname())
+    except ApiError as e:
+        raise SetupError("Mã ghép không đúng, đã hết hạn (10 phút) hoặc đã được dùng. Hãy tạo mã mới trên trang quản lý." if e.status in (400, 404, 410, 422) else f"Máy chủ từ chối: {e}")
+    except Exception as e:
+        raise SetupError(f"Không kết nối được tới máy chủ {server}: {e}")
+    cfg = C.load_config(); cfg.update(server_url=server, pin_sha256=pin, device_id=res["device_id"], child_id=res["child_id"], released=False)
+    C.save_config(cfg)
+    C.save_secrets({"access_token": res["access_token"], "refresh_token": res["refresh_token"], "policy_key": res["policy_key"]})
+    return res
+
+
+def wait_dns_ready(port: int = 53, timeout: float = 25.0) -> bool:
+    """Chỉ đổi DNS của máy khi DNS proxy đã trả lời (tránh làm trẻ mất mạng)."""
+    from . import dnspacket as P
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.settimeout(2); s.sendto(P.build_query(4242, "example.com", P.A), ("127.0.0.1", port))
+                data, _ = s.recvfrom(4096)
+                if (data[3] & 0x0F) in (0, 3): return True
+        except OSError:
+            pass
+        time.sleep(1)
+    return False
+
+
+def _acl(r: Runner, data: Path) -> None:
+    # SID để đúng trên Windows mọi ngôn ngữ. 'Users:RX' không kèm (OI)(CI) chỉ áp dụng cho chính thư mục gốc, KHÔNG lan xuống tệp (secrets.bin…).
+    r.run(["icacls", str(data), "/inheritance:r", "/grant:r", f"{SID_SYSTEM}:(OI)(CI)F", f"{SID_ADMINS}:(OI)(CI)F", f"{SID_USERS}:RX"])
+    r.run(["icacls", str(data / "public"), "/inheritance:r", "/grant:r", f"{SID_SYSTEM}:(OI)(CI)F", f"{SID_ADMINS}:(OI)(CI)F", f"{SID_USERS}:(OI)(CI)RX"])
+
+
+def _shortcuts(r: Runner, exe: Path) -> None:
+    """Biểu tượng cho trẻ bấm mở trang 'Hôm nay em đã dùng gì' (màn hình Desktop + Start Menu). Ghim lên thanh tác vụ: chuột phải → Pin to taskbar."""
+    for folder in (r"C:\Users\Public\Desktop", r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\OpenGuard Kids"):
+        ps = (f"New-Item -ItemType Directory -Force -Path '{folder}' | Out-Null; "
+              f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{folder}\\{SHORTCUT_NAME}'); "
+              f"$s.TargetPath='{exe}'; $s.Arguments='open'; $s.IconLocation='{exe},0'; $s.Description='Xem OpenGuard Kids ghi nhận gì về em'; $s.Save()")
+        r.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], check=False)
+
+
+def install(server: str, pin: str, code: str, *, dns_mode: str = "doh", skip_network: bool = False, runner: Runner | None = None,
+            progress: Callable[[str], None] = lambda m: None, src_dir: Path | None = None, enroll: Callable = None) -> None:
+    """Cài đặt đầy đủ. Ném SetupError (thông điệp tiếng Việt) nếu có bước thất bại."""
+    r = runner or Runner(); enroll = enroll or enroll_device
+    if os.name == "nt" and not is_admin():
+        raise SetupError("Cần quyền quản trị: bấm chuột phải OGKSetup.exe → Run as administrator.")
+    if not server.startswith(("http://", "https://")):
+        raise SetupError("Thiếu địa chỉ máy chủ (tệp ogk-server.json cạnh OGKSetup.exe). Hãy tải lại bộ cài từ trang quản lý.")
+    code = normalize_code(code)
+    data = C.home(); (data / "public").mkdir(parents=True, exist_ok=True)
+
+    progress("1/8 Thiết lập quyền thư mục dữ liệu…"); _acl(r, data)
+    progress("2/8 Dừng bản cũ (nếu có)…")
+    r.run(["sc.exe", "stop", SERVICE], check=False); r.run(["taskkill", "/F", "/FI", f"PID ne {os.getpid()}", "/IM", EXE_NAME], check=False)
+    time.sleep(1) if os.name == "nt" else None
+    progress("3/8 Ghép đôi với máy chủ bằng mã của phụ huynh…")
+    enroll(server, pin, code)
+
+    progress("4/8 Chép chương trình vào thư mục được bảo vệ…")
+    src = src_dir or Path(sys.executable).parent
+    if not (src / EXE_NAME).exists():
+        raise SetupError(f"Không thấy {EXE_NAME} trong {src}. Hãy chạy từ thư mục đã giải nén (không chạy trực tiếp trong file zip).")
+    shutil.copytree(src, app_dir(), dirs_exist_ok=True, ignore=shutil.ignore_patterns("ogk-server.json"))
+    r.run(["icacls", str(app_dir()), "/grant", f"{SID_USERS}:(OI)(CI)RX"], check=False)       # Tray (người dùng) chạy được, KHÔNG sửa được
+    exe = installed_exe()
+    cfg = C.load_config(); cfg["upstream_mode"] = dns_mode; cfg["enforce_network"] = not skip_network; C.save_config(cfg)
+
+    progress("5/8 Tạo dịch vụ Windows (hiện trong services.msc, không ẩn)…")
+    r.run(["sc.exe", "delete", SERVICE], check=False)
+    r.run(["sc.exe", "create", SERVICE, "binPath=", f'"{exe}" service-run', "start=", "auto", "DisplayName=", "OpenGuard Kids Agent"])
+    r.run(["sc.exe", "description", SERVICE, "Công cụ đồng hành giúp phụ huynh và trẻ thống nhất thời gian dùng máy. Biểu tượng khay hệ thống luôn hiển thị."], check=False)
+    r.run(["sc.exe", "failure", SERVICE, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/30000"], check=False)   # tự dựng lại khi bị tắt
+    progress("6/8 Đăng ký biểu tượng khay + lối tắt cho con…")
+    r.run(["reg.exe", "add", RUN_KEY, "/v", RUN_VALUE, "/t", "REG_SZ", "/d", f'"{exe}" tray', "/f"])
+    _shortcuts(r, exe)
+    progress("7/8 Khởi động dịch vụ…")
+    r.run(["sc.exe", "start", SERVICE])
+
+    if skip_network:
+        progress("8/8 Bỏ qua đổi DNS/tường lửa (chế độ thử). Máy vẫn dùng DNS cũ nên chưa lọc web.")
+        return
+    progress("8/8 Chờ bộ lọc DNS sẵn sàng rồi mới chuyển DNS của máy…")
+    if not wait_dns_ready(C.load_config().get("dns_port", 53)):
+        raise SetupError("Bộ lọc DNS chưa trả lời sau 25 giây nên CHƯA đổi DNS của máy (để không mất mạng). Xem agent.log trong C:\\ProgramData\\OpenGuardKids.")
+    from . import netenforce as N
+    cfg = C.load_config()
+    N.set_browser_doh_policies(); N.set_dns_to_loopback(); N.install_dns_firewall(cfg["upstream"], cfg["upstream_mode"])
+
+
+def release_system(runner: Runner | None = None) -> None:
+    """Trả máy về bình thường: DNS, tường lửa, chính sách trình duyệt, tự khởi động, lối tắt. Dùng khi gỡ cài đặt và khi bị gỡ từ xa."""
+    if os.name != "nt" and runner is None:
+        return                                                     # Linux/Codespaces (chế độ thử): không có gì để trả lại
+    r = runner or Runner()
+    try:
+        from . import netenforce as N
+        N.restore_dns(); N.remove_dns_firewall(); N.restore_browser_doh_policies()
+    except Exception as e:
+        log.warning("khôi phục mạng: %s", e)
+    r.run(["reg.exe", "delete", RUN_KEY, "/v", RUN_VALUE, "/f"], check=False)
+    r.run(["sc.exe", "config", SERVICE, "start=", "disabled"], check=False)
+    for f in (rf"C:\Users\Public\Desktop\{SHORTCUT_NAME}", rf"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\OpenGuard Kids\{SHORTCUT_NAME}"):
+        try: os.remove(f)
+        except OSError: pass
+
+
+def uninstall(email: str, password: str, *, force: bool = False, remove_data: bool = False, runner: Runner | None = None,
+              progress: Callable[[str], None] = lambda m: None) -> None:
+    """Gỡ cài đặt hợp pháp: phụ huynh nhập email + mật khẩu (xác thực với máy chủ, có ghi sự kiện). -force chỉ khi máy chủ không còn."""
+    r = runner or Runner()
+    if os.name == "nt" and not is_admin():
+        raise SetupError("Cần quyền quản trị để gỡ cài đặt.")
+    if not force:
+        from .sync import ApiClient, ApiError
+        cfg, sec = C.load_config(), C.load_secrets()
+        progress("Xác thực phụ huynh với máy chủ…")
+        try: ApiClient(cfg["server_url"], cfg["pin_sha256"], sec).uninstall_auth(email, password)
+        except ApiError as e: raise SetupError("Email hoặc mật khẩu phụ huynh không đúng." if e.status in (401, 403) else f"Máy chủ từ chối: {e}")
+        except Exception as e: raise SetupError(f"Không kết nối được máy chủ ({e}). Nếu máy chủ không còn, chọn 'Gỡ khi máy chủ không còn'.")
+    else:
+        with open(C.home() / "agent.log", "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%F %T')} gỡ cài đặt cưỡng bức bởi {getpass.getuser()}\n")
+    progress("Trả DNS, tường lửa và chính sách trình duyệt về như cũ…")
+    release_system(r)
+    progress("Gỡ dịch vụ…")
+    r.run(["sc.exe", "stop", SERVICE], check=False); r.run(["sc.exe", "delete", SERVICE], check=False)
+    r.run(["taskkill", "/F", "/FI", f"PID ne {os.getpid()}", "/IM", EXE_NAME], check=False)
+    cfg = C.load_config(); cfg.update(released=True, enforce_network=False, device_id=0); C.save_config(cfg)
+    if remove_data:
+        shutil.rmtree(C.home(), ignore_errors=True)
+
+
+def open_child_page(page: str = "") -> bool:
+    """Mở trang của trẻ trong trình duyệt (dùng cho lối tắt trên Desktop/Start Menu và biểu tượng khay)."""
+    import webbrowser
+    try:
+        tok = (C.public_dir() / "local_token").read_text().strip()
+    except OSError:
+        return False
+    webbrowser.open(f"http://127.0.0.1:{C.tray_port()}/{page}?t={tok}")
+    return True

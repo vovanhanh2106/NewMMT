@@ -1,6 +1,6 @@
 # Đánh giá mức độ hoàn thiện so với đề bài "Quản lý máy tính trẻ em"
 
-*Đối chiếu đề (file `QuanLyMayTinhTreEm.docx`) với mã nguồn bản gốc `NewMMT-main` và bản 1.1 này. Phương pháp: đọc toàn bộ mã, chạy bộ test (bản gốc 61 test đạt), viết thêm test và một kịch bản end-to-end thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP) trên Linux.*
+*Cập nhật bản 1.2 (tài khoản trẻ, xóa hồ sơ/thiết bị, bộ cài `.exe`, link cho điện thoại). Đối chiếu đề (file `QuanLyMayTinhTreEm.docx`) với mã nguồn bản gốc `NewMMT-main` và bản 1.1 này. Phương pháp: đọc toàn bộ mã, chạy bộ test (bản gốc 61 test đạt), viết thêm test và một kịch bản end-to-end thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP) trên Linux.*
 
 ## 1. Kết luận ngắn
 
@@ -27,9 +27,12 @@
 | F5 TOTP 2FA (điểm cộng) | ✅ (1.1: có giao diện bật; **sửa**: không thể đặt lại khóa nếu thiếu mã hiện tại) | `TestTotpFlow` |
 | F5 TLS 1.2+ & ghim chứng chỉ, AES-GCM, DPAPI | ✅ + 1.1: ghim **tùy chọn** (dùng được với chứng chỉ CA thật như Codespaces) | e2e: đúng pin → ghép được; sai pin → từ chối |
 | F5 Bí mật cục bộ không đọc được bởi trẻ | ⚠️→✅ **đã sửa** | Bản gốc: nhóm Users đọc được `secrets.bin` (DPAPI phạm vi máy ⇒ giải mã được khoá HMAC). 1.1: ACL chỉ SYSTEM/Admin; Tray chỉ đọc `public\` |
+| F5 **3 vai trò: phụ huynh, trẻ (chỉ xem), quản trị** | ⚠️→✅ **đã bổ sung (v1.2)** | Bản 1.1 chỉ có phụ huynh/admin; 1.2 thêm tài khoản trẻ `child-view`, `/kid`, `/api/kid/*`, kiểm tra IDOR/leo thang đặc quyền |
+| F4 Quản lý hồ sơ/thiết bị đầy đủ (thêm/xóa hồ sơ, thêm/gỡ thiết bị) | ⚠️→✅ **đã bổ sung (v1.2)** | Xóa hồ sơ (nhập lại mật khẩu), gỡ máy từ xa kèm cơ chế **máy tự nhả** (HTTP 410 + WebSocket `released`) |
+| Cài đặt "trong 15 phút trên máy sạch" | ⚠️→✅ **đơn giản hóa (v1.2)** | Zip do máy chủ trả về + `OGKSetup.exe` có ô nhập mã ghép; không cần Python trên máy trẻ. *Bản dựng `.exe` do GitHub Actions thực hiện – chưa chạy thử trên Windows* |
 | NT1–NT6 Minh bạch, ghép đôi có đồng ý, không ẩn, tắt/gỡ hợp pháp, quyền riêng tư, đường dây 111 | ✅ | `PRIVACY.md`, `PRIVACY_TRE_EM.md`, Tray luôn hiển thị |
 | Migration + seed | ⚠️→✅ **đã bổ sung** | Bản gốc chỉ `create_all`. 1.1: `migrations.py`, `migrate.py`, `seed.py` chạy lặp lại được |
-| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **83 test** (bản gốc 61) |
+| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **108 test** (bản gốc 61) + kiểm thử giao diện jsdom |
 | Mô hình đe dọa ≥ 8 dòng, có kẻ tấn công là trẻ + stalkerware | ✅ | `THREATMODEL.md` (13 dòng) |
 | Báo cáo kỹ thuật mạng (M1–M6) | ⚠️ khung + phân tích có sẵn, **số liệu [ĐIỀN] do nhóm đo** | `BaoCaoKyThuatMang.md`, `tools/`, `KIEM_THU_WINDOWS.md` |
 | `BaoCao.docx` 20–30 trang, video ≤ 10 phút, ảnh chụp test, bảng đóng góp | ❌ **chưa có – việc của nhóm** | Khung gợi ý: `docs/BaoCao_DeCuong.md` |
@@ -51,9 +54,25 @@
 | 11 | README sai thứ tự mục, ghi "server chưa chạy" (thực tế test đạt), lẫn lệnh PowerShell/bash; không có hướng dẫn Codespaces | Trung bình | Viết lại toàn bộ |
 | 12 | Script `.ps1` lưu UTF-8 không BOM: Windows PowerShell 5.1 đọc sai tiếng Việt, có thể vỡ chuỗi | Trung bình | Lưu UTF-8 BOM + `.gitattributes` |
 
+## 3b. Lựa chọn thiết kế cho đợt nâng cấp 1.2 (đối chiếu với đề)
+
+| Yêu cầu của nhóm | Cách làm | Vì sao phù hợp với đề |
+|---|---|---|
+| Một link dashboard mở bằng điện thoại | `run_server.sh` in link (Codespaces `https://<tên>-8000.app.github.dev`), thử tự đặt cổng Public; dashboard có khung "Mở trên điện thoại" + nút sao chép; giao diện vốn đã responsive | Đề yêu cầu dashboard dùng được trên điện thoại; HTTPS do Codespaces đảm bảo (F5: TLS, cookie Secure) |
+| Tài khoản cho trẻ, nhận diện vai trò khi đăng nhập | Cùng trang đăng nhập: có `@` = phụ huynh, không có = tên đăng nhập của trẻ; `/api/me` trả `role`; giao diện tự chuyển `/kid` ↔ `/` | Đề yêu cầu 3 vai trò (parent, child-view, admin) và NT5 "trẻ xem được đúng dữ liệu phụ huynh xem" |
+| Tài khoản trẻ để test | `seed.py` tạo `be.an / BeAn2026Demo` | Đề yêu cầu README có tài khoản demo |
+| Xóa/thêm hồ sơ, thêm/gỡ thiết bị | Nút trên trang chủ và trang Thiết bị; xóa cần nhập lại mật khẩu; xóa hồ sơ xóa mọi dữ liệu (NT5, Nghị định 13) | Đề: quyền xóa dữ liệu; gỡ cài đặt phải hợp pháp, không để máy kẹt luật |
+| Server trả zip, giải nén, bấm `.exe`, nhập mã | `GET /api/installer/download` nhét `ogk-server.json` (địa chỉ + ghim) cạnh `OGKSetup.exe`; cửa sổ nhập mã + tích đồng ý | Ghép đôi bằng mã một lần vẫn là bước ghi nhận sự đồng ý (NT2); không ẩn mình (NT1) |
+| Biểu tượng cho trẻ bấm xem | Giữ **biểu tượng khay hệ thống** (luôn hiện – NT1) + thêm **lối tắt Desktop/Start Menu** "Hôm nay em đã dùng gì"; hướng dẫn ghim lên thanh tác vụ | Windows không cho chương trình tự ghim lên thanh tác vụ; khay hệ thống là nơi chuẩn cho chương trình nền và là yêu cầu NT1 của đề |
+| Cài/chạy tự động | Dịch vụ Windows tự khởi động + tự dựng lại khi bị tắt; bộ cài chờ DNS proxy sẵn sàng mới đổi DNS | Đề: bền vững, không làm trẻ mất mạng |
+
+Quyết định cố ý **không** làm: chế độ ẩn/không biểu tượng; ký số giả; tự cập nhật agent (phải cài lại bằng bộ cài mới); `--uac-admin` trong `.exe` (sẽ làm Tray của tài khoản thường bị hỏi UAC mỗi lần đăng nhập).
+
 ## 4. Những giới hạn còn lại (hãy nêu trung thực trong báo cáo)
 
 - Truy cập thẳng bằng địa chỉ IP, VPN/Tor, trẻ có quyền Administrator, khởi động từ USB: **không chặn được** (đã nêu trong M3/THREATMODEL).
 - Windows Firewall dùng khoảng địa chỉ dạng CIDR cho luật chặn: cú pháp chưa kiểm chứng trên Windows thật (xem `KIEM_THU_WINDOWS.md`, mục W5).
 - Chế độ `udp` chừa máy chủ upstream; chỉ nên dùng để thử.
+- `OGKSetup.exe` (PyInstaller + pywin32 + tkinter) **chưa từng được dựng/chạy trên Windows** khi viết; rủi ro cụ thể: dịch vụ chạy từ file đóng gói (`servicemanager` trong exe), cú pháp `sc.exe create`, SmartScreen/diệt virus cảnh báo vì chưa ký số. Workflow `build-installer` + `KIEM_THU_WINDOWS.md` mục A–B là cách kiểm chứng.
+- Mật khẩu trẻ chỉ cần ≥ 8 ký tự (khác phụ huynh ≥ 10) và không có 2FA – bù bằng quyền chỉ-xem, khóa 15 phút sau 5 lần sai.
 - Hiệu năng (M4) phải đo trên Windows; số trong e2e chỉ là phép thử trên Linux.

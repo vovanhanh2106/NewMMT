@@ -38,6 +38,8 @@ class AgentRuntime:
         self.stop = threading.Event()
         self.sync_now = threading.Event()
         self.acked: list[int] = []
+        self.released = bool(self.cfg.get("released"))
+        self.enforcer.released = self.released
         self._tray_fail = 0
         self._tray_since = time.monotonic()
         self._load_cached_policy()
@@ -100,12 +102,39 @@ class AgentRuntime:
             return {"type": "ack", "id": m["id"]}
         if m.get("type") == "policy_changed":
             self.sync_now.set()
+        if m.get("type") == "released":                 # phụ huynh đã gỡ máy này trên dashboard
+            self.release("parent_removed")
 
     def _sync_loop(self):
         while not self.stop.is_set():
             try: self.sync_once()
+            except ApiError as ex:
+                if ex.status == 410:                      # máy chủ báo thiết bị đã bị thu hồi / hồ sơ đã xóa
+                    self.release("device_revoked"); return
+                log.info("đồng bộ lỗi: %s", ex)
             except Exception as ex: log.info("đồng bộ lỗi (ngoại tuyến?): %s", ex)
             self.sync_now.wait(self.cfg["heartbeat_sec"]); self.sync_now.clear()
+
+    # ---------- gỡ khỏi quản lý ----------
+    def release(self, reason: str):
+        """Phụ huynh đã gỡ máy (hoặc xóa hồ sơ): NHẢ mọi cưỡng chế một cách có kiểm soát – không để máy của trẻ bị kẹt luật vĩnh viễn.
+        Hiện thông báo cho trẻ, trả DNS/tường lửa/chính sách trình duyệt, tắt tự khởi động rồi dừng."""
+        if self.released and self.stop.is_set(): return
+        first = not self.released
+        self.released = True; self.enforcer.released = True; self.enforcer.policy = None
+        cfg = C.load_config(); cfg.update(released=True, enforce_network=False); C.save_config(cfg)
+        if first:
+            log.warning("Máy đã được gỡ khỏi quản lý (%s) – nhả toàn bộ cưỡng chế", reason)
+            self.platform.notify("OpenGuard Kids đã được gỡ", "Bố/mẹ đã gỡ chương trình này khỏi máy. Máy của em trở về bình thường.", "info")
+        threading.Thread(target=self._release_cleanup, daemon=True, name="ogk-release").start()
+
+    def _release_cleanup(self):
+        time.sleep(6)                                    # để Tray kịp hiện thông báo
+        try:
+            from . import setup_core
+            setup_core.release_system()                  # trả DNS TRƯỚC khi dừng DNS proxy => không mất mạng
+        except Exception: log.exception("release_system")
+        self.stop.set()
 
     # ---------- phục vụ trang cho trẻ ----------
     def local_requests(self):
@@ -157,6 +186,11 @@ class AgentRuntime:
 
     # ---------- chạy ----------
     def run(self):
+        if self.released:                                # đã được gỡ từ trước: chỉ dọn lại cho chắc rồi thoát
+            from . import setup_core
+            try: setup_core.release_system()
+            except Exception: log.exception("release_system")
+            return
         with open(C.public_dir() / "local_token", "w") as f: f.write(self.local.token)     # Tray đọc được; secrets.bin thì không
         self.local.start(); self.dns.start()
         threading.Thread(target=self._sync_loop, daemon=True, name="ogk-sync").start()

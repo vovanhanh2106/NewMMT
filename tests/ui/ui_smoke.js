@@ -33,6 +33,21 @@ async function openPage(path, cookie, waitMs = 1500) {
   p.dom.window.location.hash = "#devices"; await new Promise(r => setTimeout(r, 1200));
   const t = p.dom.window.document.body.textContent.replace(/\s+/g, " ");
   console.log(" devices page:", ["Thêm thiết bị", "Tải bộ cài", "Tạo mã", "Xóa hồ sơ của con", "Xóa toàn bộ dữ liệu"].map(k => k + "=" + t.includes(k)).join(", "));
+  // --- bộ đếm mã ghép: tạo mã -> có đếm ngược -> (giả lập quá 10 phút) -> báo hết hạn + mời tạo mã mới
+  const doc = p.dom.window.document, btn = () => [...doc.querySelectorAll("button")].find(b => b.textContent.trim() === "Tạo mã" || b.textContent.trim() === "Tạo mã mới");
+  btn().click(); await new Promise(r => setTimeout(r, 1500));
+  let tt = doc.body.textContent.replace(/\s+/g, " ");
+  const m = tt.match(/Còn hiệu lực: (\d\d:\d\d)/); console.log(" countdown shown:", m ? m[1] : "NO", "| code:", (doc.querySelector(".code") || {}).textContent);
+  const real = p.dom.window.Date.now; p.dom.window.Date.now = () => real() + 11 * 60 * 1000; await new Promise(r => setTimeout(r, 1600));
+  tt = doc.body.textContent.replace(/\s+/g, " ");
+  console.log(" expired msg:", tt.includes("đã hết hạn mà chưa được dùng"), "| new-code button:", !!btn() && btn().textContent.trim(), "| asks new code:", tt.includes("Tạo mã mới"));
+  p.dom.window.Date.now = real;
+  // --- mã mới -> máy của con ghép xong -> hộp mã tự báo thành công
+  btn().click(); await new Promise(r => setTimeout(r, 1300));
+  const code2 = (doc.querySelector(".code") || {}).textContent;
+  const en = await fetch(base + "/api/enroll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: code2, fingerprint: "u".repeat(32), hostname: "PC-UI-TEST" }) });
+  await new Promise(r => setTimeout(r, 5000));
+  console.log(" enroll status:", en.status, "| paired msg:", doc.body.textContent.includes("Đã ghép đôi: PC-UI-TEST"));
   const nav = [...p.dom.window.document.querySelectorAll("nav a, nav button, [role=tab]")].map(e => e.textContent.trim()); console.log(" nav:", nav.join(" | "));
   const hasProf = nav.find(x => x.includes("Hồ sơ")); console.log(" profile nav:", hasProf);
   for (const el of [...p.dom.window.document.querySelectorAll("nav a, nav button, [role=tab]")]) if (el.textContent.includes("Hồ sơ")) el.click();

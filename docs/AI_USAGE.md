@@ -19,7 +19,7 @@ Nhóm cần bổ sung: những chỗ đã đọc hiểu và sửa, lỗi AI gây
 | Phần | Công cụ | Việc AI làm | Kiểm chứng |
 |---|---|---|---|
 | Rà soát đối chiếu đề bài, `docs/nop-bai/DANH_GIA_DO_AN.md` | Claude | Đọc đề + mã, lập ma trận đáp ứng, liệt kê lỗi | Chạy lại toàn bộ test |
-| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: nay là 110 test (xem bản 1.2), gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
+| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: nay là 112 test (xem bản 1.2), gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
 | README, hướng dẫn cài đặt, Codespaces/VS Code | Claude | Soạn tài liệu | Nhóm làm theo từng bước trên máy thật |
 
 ## Bản 1.2 (tài khoản trẻ, xóa hồ sơ/thiết bị, bộ cài `.exe`, link điện thoại)
@@ -39,3 +39,10 @@ Nhóm cần bổ sung: những chỗ đã đọc hiểu và sửa, lỗi AI gây
 |---|---|---|---|
 | `docs/huong-dan/01_PHU_HUYNH.md`, `02_LAY_LINK.md`, `docs/README.md`, README | Claude | Soạn tài liệu; đối chiếu tên nút/mục với giao diện trong mã | Nhóm làm theo từng bước trên máy thật và sửa chỗ lệch |
 | `server/reset_password.py`, `scripts/run_server.bat lan` | Claude | Sinh mã; `TestResetPassword` | Test chạy trên Linux; **`run_server.bat lan` chưa chạy trên Windows** |
+
+## Bản 1.2.5 (sửa lỗi sau khi thử cài trên Windows thật)
+
+| Phần | Công cụ | Việc AI làm | Kiểm chứng |
+|---|---|---|---|
+| Script cài/gỡ ASCII, tự sao chép Python cài theo người dùng, `CAI_DAT.bat`, `fetch_installer.bat` | Claude | Viết lại theo lỗi nhóm gặp (ảnh chụp cmd) | Chỉ kiểm tra cú pháp/ASCII và test sinh zip; **`install_windows.ps1` bản mới và `fetch_installer.bat` chưa chạy trên Windows – nhóm thử lại** |
+| Bộ đếm mã ghép trên dashboard + `expires_at` | Claude | Sinh mã JS/Python + test | `tests/ui/ui_smoke.js` (đếm ngược, hết hạn, tự phát hiện ghép xong) và `TestPairingCodeExpiry` |

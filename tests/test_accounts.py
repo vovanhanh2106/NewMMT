@@ -159,6 +159,30 @@ class TestInstallerDownload(Base):
         self.assertEqual(c.get("/api/installer/download").status_code, 422)               # chống chèn lệnh vào CAI_DAT.bat
 
 
+class TestPairingCodeExpiry(Base):
+    def test_pairing_code_response_has_deadline_and_expired_code_is_refused(self):
+        a, ha = self.parent(); cid = self.child(a, ha)
+        r = a.post(f"/api/children/{cid}/pairing-code", headers=ha).json()
+        self.assertEqual(r["expires_in"], 600); self.assertAlmostEqual(r["expires_at"], time.time() + 600, delta=5)
+        import sqlite3                                                                       # ép mã hết hạn rồi thử ghép
+        con = sqlite3.connect(os.path.join(self.d, "t.db")); con.execute("UPDATE pairing_codes SET expires_at = ?", (int(time.time()) - 1,)); con.commit(); con.close()
+        self.assertGreaterEqual(TestClient(self.app).post("/api/enroll", json={"code": r["code"], "fingerprint": "f" * 32, "hostname": "PC"}).status_code, 400)
+
+
+class TestScriptsAreConsoleSafe(unittest.TestCase):
+    def test_console_scripts_are_pure_ascii(self):
+        """Console Windows (cmd, font raster) hiển thị tiếng Việt có dấu bị vỡ: các script chạy trong console phải thuần ASCII."""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for rel in ("agent/install_windows.ps1", "agent/uninstall_windows.ps1", "scripts/run_server.bat", "scripts/setup.bat", "scripts/run_tests.bat", "scripts/fetch_installer.bat", "scripts/run_server_lan.bat"):
+            text = open(os.path.join(root, rel), encoding="utf-8-sig").read()
+            bad = sorted({c for c in text if ord(c) > 127})
+            self.assertEqual(bad, [], f"{rel} có ký tự không phải ASCII: {bad[:5]}")
+        from pathlib import Path
+        from ogk_server.installer_pack import build_zip
+        data, _ = build_zip(Path(self.__class__.__module__), Path(root), "http://x:8000", "")
+        self.assertTrue(all(ord(c) < 128 for c in zipfile.ZipFile(io.BytesIO(data)).read("OpenGuardKids-Setup/CAI_DAT.bat").decode()))
+
+
 class TestResetPassword(Base):
     def test_parent_reset_clears_lockout_sessions_and_2fa(self):
         import reset_password as R

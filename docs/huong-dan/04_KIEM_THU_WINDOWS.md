@@ -18,6 +18,18 @@ Chuẩn bị: Windows 10/11 x64; máy chủ đang chạy (xem `docs/huong-dan/03
 | E8 | Gỡ cài đặt trong cửa sổ: mật khẩu phụ huynh **sai** rồi **đúng** | Sai: từ chối, chưa gỡ gì. Đúng: dịch vụ mất, DNS/tường lửa/Chrome policy về cũ, biểu tượng tắt; dashboard có sự kiện gỡ | [ĐIỀN] |
 | E9 | Cài lại bằng mã mới sau khi gỡ | Thành công (dịch vụ tạo lại, thiết bị mới trên dashboard) | [ĐIỀN] |
 
+## A2. Bản script (`CAI_DAT.bat`) và mã ghép
+
+| # | Việc làm | Kỳ vọng | Kết quả |
+|---|---|---|---|
+| S1 | Máy dùng Python cài **“chỉ cho tôi”**. Tải bộ cài khi máy chủ chưa có `.exe`, bấm đúp `CAI_DAT.bat`, nhập mã | Dòng vàng "Python dang cai theo nguoi dung… SAO CHEP"; cài xong báo **“CAI DAT XONG”**; dịch vụ chạy; `C:\ProgramData\OpenGuardKids\python` tồn tại | [ĐIỀN] |
+| S2 | Cùng bộ cài nhưng nhập **mã sai** | Báo **“LOI: …”** màu đỏ + “CAI DAT CHUA THANH CONG” (không đóng cửa sổ im lặng) | [ĐIỀN] |
+| S3 | Máy **không có Python** | “LOI: Khong chay duoc lenh python…” kèm gợi ý dùng bản .exe | [ĐIỀN] |
+| S4 | Chữ trong cửa sổ cmd | Toàn bộ không dấu, **không bị ký tự `?`** | [ĐIỀN] |
+| M1 | Dashboard → Thiết bị → **Tạo mã** | Hiện mã + đếm ngược 10:00 (vàng < 3 phút, đỏ < 1 phút) | [ĐIỀN] |
+| M2 | Để quá 10 phút không dùng | Báo **“Mã … đã hết hạn mà chưa được dùng”** + nút **Tạo mã mới** | [ĐIỀN] |
+| M3 | Ghép máy bằng mã đang đếm ngược | Hộp mã tự đổi thành **“✅ Đã ghép đôi: <tên máy>”** trong ≤ ~5 giây | [ĐIỀN] |
+
 ## B. Gỡ từ xa & xóa hồ sơ (tự nhả)
 
 | # | Việc làm | Kỳ vọng | Kết quả |

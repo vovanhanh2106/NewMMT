@@ -103,6 +103,8 @@ Terminal in ra khung `LINK DASHBOARD: http://192.168.x.x:8000` – **đó là li
 
 *Giữ cửa sổ lệnh mở* trong lúc dùng; đóng cửa sổ là máy chủ tắt.
 
+**Bộ cài cho máy của con:** khung in ra có dòng **“Bo cai cho may tre”**. Nếu ghi *ban script – CAI_DAT.bat*, máy chủ chưa có bản `.exe`; mở cửa sổ lệnh **mới** và chạy `scripts\fetch_installer.bat` (tự tải về `installer\dist\`; nếu kho riêng tư sẽ hướng dẫn tải tay từ GitHub Actions). Sau đó **tải lại bộ cài** từ trang Thiết bị: sẽ thấy `OGKSetup.exe` thay vì `CAI_DAT.bat`.
+
 **B6. Lần sau:** chỉ cần mở thư mục dự án bằng VS Code và chạy lại `scripts\run_server.bat` (hoặc `... lan`).
 
 **Lưu ý quan trọng của cách B**

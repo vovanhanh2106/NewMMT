@@ -7,7 +7,6 @@
 #   bash scripts/agent_dev.sh status                             (trạng thái agent qua API cục bộ)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[ -d .venv ] || bash scripts/setup.sh      # tự cài môi trường nếu chưa có
 . .venv/bin/activate
 export OGK_HOME="${OGK_HOME:-$HOME/ogk-test}" PYTHONPATH="$PWD/common:$PWD/agent"
 cmd="${1:-}"; shift || true

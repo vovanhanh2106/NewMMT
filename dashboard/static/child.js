@@ -202,8 +202,39 @@
   }
 
   // ================= THIẾT BỊ =================
+  /** Hộp "Tạo mã ghép": hiện mã + đếm ngược; hết hạn mà chưa dùng thì báo và mời tạo mã mới; tự phát hiện khi máy đã ghép xong. */
+  function pairingBox() {
+    const box = E("div", { style: "margin-top:8px" }), known = S.kid.devices.length;
+    let tick = null, poll = null;
+    const stop = () => { clearInterval(tick); clearInterval(poll); tick = poll = null; };
+    const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
+    const create = E("button", { class: "btn sm", onclick: start }, "Tạo mã");
+    function idle(msg) { stop(); box.replaceChildren(...(msg ? [E("p", { class: "msg", role: "status", style: "margin:0 0 8px" }, msg)] : []), create); create.textContent = msg ? "Tạo mã mới" : "Tạo mã"; }
+    async function start() {
+      let r; try { r = await OGK.api("POST", base + "/pairing-code"); } catch (e) { OGK.toast(e.message); return; }
+      stop(); const deadline = Date.now() + r.expires_in * 1000;
+      const codeEl = E("p", { class: "code", style: "margin:6px 0" }, r.code), left = E("b", {}), bar = E("i", {});
+      const meter = E("div", { class: "meter", "aria-hidden": "true" }, bar);
+      box.replaceChildren(codeEl, E("p", { style: "margin:0" }, "Còn hiệu lực: ", left, " (mã dùng một lần)"), meter);
+      const draw = () => {
+        if (!document.body.contains(box)) { stop(); return; }                          // đã chuyển sang trang khác
+        const rem = deadline - Date.now();
+        if (rem <= 0) { idle("⏱ Mã " + r.code + " đã hết hạn mà chưa được dùng. Hãy bấm “Tạo mã mới” để lấy mã khác."); return; }
+        left.textContent = mmss(rem); bar.style.width = (rem * 100 / (r.expires_in * 1000)) + "%";
+        meter.className = "meter" + (rem < 60000 ? " bad" : rem < 180000 ? " warn" : "");
+      };
+      draw(); tick = setInterval(draw, 1000);
+      poll = setInterval(async () => {                                                  // máy của con đã ghép xong chưa?
+        if (!document.body.contains(box)) { stop(); return; }
+        try { const c = (await OGK.api("GET", "/api/children")).find(x => x.id === S.kid.id);
+          if (c && c.devices.length > known) { stop(); box.replaceChildren(E("p", { class: "msg ok", role: "status", style: "margin:0" }, "✅ Đã ghép đôi: " + c.devices[c.devices.length - 1].hostname + ". Mã đã được dùng.")); setTimeout(() => show("devices"), 2500); } } catch (e) {}
+      }, 4000);
+    }
+    box.append(create); return box;
+  }
+
   async function devices() {
-    await loadKid(); const code = E("p", { class: "code", "aria-live": "polite" });
+    await loadKid();
     const info = await OGK.api("GET", "/api/installer/info");
     const list = S.kid.devices.length ? S.kid.devices.map(d => card(E("div", { class: "dev-head" }, E("h3", { style: "margin:0" }, E("span", { class: "dot " + OGK.live(d.last_seen), "aria-hidden": "true" }), d.hostname),
       E("small", {}, "Thấy lần cuối " + OGK.ago(d.last_seen) + " · trạng thái: " + (d.state || "?"))),
@@ -215,8 +246,8 @@
       card(E("h3", {}, "Thêm thiết bị (máy Windows của con)"),
         E("ol", { style: "padding-left:18px;margin:0" },
           step(1, "Tải bộ cài về máy của con: ", E("a", { class: "btn sm", href: "/api/installer/download", download: "OpenGuardKids-Setup.zip" }, "⬇ Tải bộ cài (.zip)"), " ",
-            E("small", {}, info.exe_ready ? "Bản .exe, không cần cài Python." : "Chưa có bản .exe trên máy chủ – đang dùng bản dùng script (cần Python 3.11+ “for all users”). Xem hướng dẫn dựng .exe.")),
-          step(2, "Tạo mã ghép: ", E("button", { class: "btn sm", onclick: async () => { code.textContent = (await OGK.api("POST", base + "/pairing-code")).code; } }, "Tạo mã (hiệu lực 10 phút)"), code),
+            E("small", {}, info.exe_ready ? "Bản .exe (OGKSetup.exe), không cần cài Python." : "Máy chủ chưa có bản .exe nên bộ cài này là bản script (CAI_DAT.bat, cần Python 3.11+; Python cài “chỉ cho tôi” cũng được). Muốn bản .exe: chạy scripts\\fetch_installer.bat (Windows) hoặc bash scripts/fetch_installer.sh.")),
+          step(2, "Tạo mã ghép (dùng một lần, hiệu lực 10 phút):", pairingBox()),
           step(3, "Trên máy của con: giải nén zip → bấm đúp ", E("code", {}, info.exe_ready ? "OGKSetup.exe" : "CAI_DAT.bat"), " → nhập mã ở bước 2 → tích đồng ý → Cài đặt. Khoảng 1 phút sau biểu tượng OGK hiện ở khay hệ thống.")),
         E("small", {}, "Máy của con sẽ nối về: ", E("code", {}, info.server_url), info.pin ? " (có ghim chứng chỉ)" : "")),
       ...list,

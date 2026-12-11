@@ -61,11 +61,11 @@ Codespaces là Linux nên **không dựng được `.exe`**. GitHub Actions dự
 2. Trong Codespaces: `bash scripts/fetch_installer.sh` → tải `installer/dist/OGKSetup-win64.zip`. Không cần khởi động lại máy chủ.
 3. Vào dashboard → **Thiết bị**: dòng ghi chú đổi thành *"Bản .exe, không cần cài Python"*.
 
-Chưa có `.exe`? Dashboard vẫn cho tải **bản dùng script** (`CAI_DAT.bat`, cần Python 3.11+ cài "for all users" trên máy trẻ) – xem mục C2.
+Chưa có `.exe`? Dashboard vẫn cho tải **bản dùng script** (`CAI_DAT.bat`, cần Python 3.11+ trên máy trẻ; Python cài theo người dùng cũng được) – xem mục C2.
 
 ### A5. Chạy kiểm thử
 ```bash
-bash scripts/run_tests.sh      # 110 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
+bash scripts/run_tests.sh      # 112 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
 bash scripts/ui_smoke.sh       # kiểm tra giao diện bằng jsdom (không cần trình duyệt)
 ```
 
@@ -100,7 +100,9 @@ Cần Python 3.11+ (python.org, tick **Add to PATH**), Git, VS Code.
 Lưu ý Windows: bản `.exe` chưa **ký số** nên SmartScreen có thể hiện "Windows protected your PC" → *More info* → *Run anyway*; một số phần mềm diệt virus có thể cảnh báo nhầm với chương trình đóng gói PyInstaller (chuyển bản dựng vào danh sách tin cậy khi chạy lab). Muốn **ghim biểu tượng lên thanh tác vụ**: chuột phải lối tắt "Hôm nay em đã dùng gì" → *Pin to taskbar* (Windows không cho chương trình tự ghim).
 
 ### C2. Bằng script (khi chưa có `.exe`)
-Cần Python 3.11+ cài **"Install for all users"** (Python cài theo người dùng làm dịch vụ không chạy – script báo lỗi rõ ràng). Giải nén zip → bấm đúp **`CAI_DAT.bat`** → nhập mã ghép. (Tương đương: PowerShell *Run as Administrator* chạy `.\agent\install_windows.ps1 -Server <địa chỉ> [-Pin <ghim>] -Code <mã> [-SkipNetwork]`.)
+Cần **Python 3.11+** trong PATH (python.org, tick *Add python.exe to PATH*). Python cài **“chỉ cho tôi”** (thư mục `C:\Users\<tên>\AppData\Local\Programs\Python\…`, mặc định của python.org) **dùng được**: script tự **sao chép Python sang `C:\ProgramData\OpenGuardKids\python`** (thư mục được bảo vệ) để dịch vụ SYSTEM và tài khoản của trẻ chạy được. Python từ **Microsoft Store** không dùng được (script báo lỗi rõ ràng).
+
+Giải nén zip → bấm đúp **`CAI_DAT.bat`** → nhập mã ghép. Cửa sổ lệnh hiển thị **tiếng Việt không dấu** (console Windows không hiển thị ổn định chữ có dấu) và kết thúc bằng **“CAI DAT XONG”** hoặc **“LOI: …”**. Tương đương: PowerShell *Run as Administrator* chạy `.\agent\install_windows.ps1 -Server <địa chỉ> [-Pin <ghim>] -Code <mã> [-SkipNetwork]`.
 
 ### C3. Gỡ cài đặt
 - **Từ dashboard (khuyến nghị)**: **Thiết bị → Gỡ máy này** (hoặc nút *Gỡ* ở trang chủ). Máy đang bật và có mạng sẽ **tự nhả trong vài giây**: hiện thông báo cho con, trả DNS/tường lửa/chính sách trình duyệt, tắt tự khởi động, biểu tượng khay biến mất. Máy đang tắt/ngoại tuyến sẽ nhả ngay khi kết nối lại.
@@ -137,9 +139,11 @@ Cần Python 3.11+ cài **"Install for all users"** (Python cài theo người d
 | Bộ cài báo *"Không kết nối được tới máy chủ"* | Codespace đang dừng / link đổi (Codespace mới có địa chỉ mới – **tải lại bộ cài** vì địa chỉ nằm trong zip) / máy trẻ không ra Internet |
 | Bộ cài: *"Bộ lọc DNS chưa trả lời… CHƯA đổi DNS"* | Cố ý để không mất mạng của trẻ. Xem `C:\ProgramData\OpenGuardKids\agent.log`; có thể cài lại ở *Chế độ thử* |
 | Bộ cài chạy từ trong file zip báo thiếu `OGKSetup.exe`/thư viện | Phải **giải nén** trước rồi mới chạy |
+| Chỉ thấy `CAI_DAT.bat`, không thấy `OGKSetup.exe` | Máy chủ chưa có `installer/dist/OGKSetup-win64.zip` nên trao bản script. Chạy `scripts\\fetch_installer.bat` (Windows) / `bash scripts/fetch_installer.sh` rồi tải lại bộ cài |
+| `CAI_DAT.bat`: “LOI: Khong chay duoc lenh python” | Chưa có Python trong PATH → cài từ python.org (tick *Add to PATH*), mở lại cửa sổ lệnh |
 | `fetch_installer.sh` báo "release not found" | Workflow build chưa chạy xong/chưa xanh – xem tab Actions (A4) |
 | Trình duyệt máy trẻ chặn tải `.zip`/`.exe` | Tải bằng trình duyệt khác hoặc chép bằng USB từ máy phụ huynh |
-| Chữ tiếng Việt trong PowerShell bị vỡ | Tệp `.ps1` phải lưu **UTF-8 with BOM** (VS Code: góc dưới phải → *Save with Encoding*) |
+| Chữ tiếng Việt trong cmd/PowerShell bị vỡ (“thu m?c ngu?i dùng”) | Do font/bảng mã của console. Các script console (`.bat`, `.ps1`) **chỉ dùng ASCII không dấu** (có test `TestScriptsAreConsoleSafe` giữ điều này). Cửa sổ `OGKSetup.exe` vẫn tiếng Việt đầy đủ |
 | Agent Linux: `dns` hết thời gian chờ | Agent chưa chạy hoặc không ra Internet: `python -m ogk_agent config set upstream '["<DNS của mạng>"]'` |
 | Xem trang của trẻ trong Codespaces: lỗi 403 | Chống DNS-rebinding. Đặt `OGK_LOCAL_HOSTS=<tên-codespace>-47600.app.github.dev` trước khi chạy agent (chỉ để thử) |
 

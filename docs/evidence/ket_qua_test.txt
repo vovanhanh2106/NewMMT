@@ -1,11 +1,11 @@
-Chạy lúc: 2026-12-11 09:49:44  |  Python 3.12.16  |  Linux 6.8.0-1070-azure
+Chạy lúc: 2026-12-11 20:46:11  |  Python 3.12.11  |  Linux 6.8.0-1070-azure
 ============================= test session starts ==============================
-platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /workspaces/NewMMT/.venv/bin/python
+platform linux -- Python 3.12.11, pytest-9.2.0, pluggy-1.7.0 -- /workspaces/NewMMT/.venv/bin/python
 cachedir: .pytest_cache
 rootdir: /workspaces/NewMMT
 configfile: pytest.ini
 plugins: anyio-4.16.0
-collecting ... collected 110 items
+collecting ... collected 112 items
 
 tests/test_accounts.py::TestKidAccount::test_account_validation_lockout_reset_and_delete PASSED
 tests/test_accounts.py::TestKidAccount::test_kid_can_request_more_time_and_parent_sees_it PASSED
@@ -18,6 +18,8 @@ tests/test_accounts.py::TestInstallerDownload::test_exe_mode_appends_config_next
 tests/test_accounts.py::TestInstallerDownload::test_pin_and_public_url_come_from_settings_and_are_validated PASSED
 tests/test_accounts.py::TestInstallerDownload::test_requires_parent_login PASSED
 tests/test_accounts.py::TestInstallerDownload::test_source_mode_zip_has_config_and_bat PASSED
+tests/test_accounts.py::TestPairingCodeExpiry::test_pairing_code_response_has_deadline_and_expired_code_is_refused PASSED
+tests/test_accounts.py::TestScriptsAreConsoleSafe::test_console_scripts_are_pure_ascii PASSED
 tests/test_accounts.py::TestResetPassword::test_kid_reset PASSED
 tests/test_accounts.py::TestResetPassword::test_parent_reset_clears_lockout_sessions_and_2fa PASSED
 tests/test_accounts.py::TestPages::test_pages_and_static_assets_are_served PASSED
@@ -33,7 +35,7 @@ tests/test_e2e_live.py::LiveSystem::test_08_events_reach_server_and_schema_is_mi
 tests/test_e2e_live.py::LiveSystem::test_09_wrong_pin_is_refused PASSED
 tests/test_e2e_live.py::LiveSystem::test_10_parent_pause_suspends_dns_filter PASSED
 tests/test_e2e_live.py::LiveSystem::test_11_removing_device_makes_agent_release_itself PASSED
-[ĐO] {"policy_apply_sec": 0.11, "lock_command_sec": 0.64}
+[ĐO] {"policy_apply_sec": 0.12, "lock_command_sec": 0.44}
 
 tests/test_hardening.py::TestPolicyValidation::test_bad_numeric_fields_rejected PASSED
 tests/test_hardening.py::TestParentPause::test_pause_command_also_suspends_dns_filter PASSED
@@ -120,4 +122,4 @@ tests/test_unit.py::TestStatusAndKidPages::test_kidpages_escape_untrusted_text P
 tests/test_unit.py::TestStatusAndKidPages::test_kidpages_ring_unlimited_and_warn PASSED
 tests/test_unit.py::TestStatusAndKidPages::test_status_reports_group_usage PASSED
 
-============================= 110 passed in 33.67s =============================
+============================= 112 passed in 36.21s =============================

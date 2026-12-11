@@ -3,7 +3,7 @@
 Hai chế độ:
   exe     có sẵn `installer/dist/OGKSetup-win64.zip` (do GitHub Actions hoặc agent\\installer\\build_exe.bat dựng trên Windows)
           -> chép nguyên zip đó rồi thêm `ogk-server.json` cạnh OGKSetup.exe (không nén lại nên nhanh).
-  source  chưa có bản .exe -> gói mã nguồn agent + common + CAI_DAT.bat (cần Python 3.11+ "for all users" trên máy trẻ).
+  source  chưa có bản .exe -> gói mã nguồn agent + common + CAI_DAT.bat (cần Python 3.11+ trên máy trẻ; Python cài theo người dùng cũng được, script tự sao chép).
 
 ogk-server.json chỉ chứa địa chỉ máy chủ và mã ghim chứng chỉ (nếu có) – KHÔNG chứa bí mật. Mã ghép 8 ký tự do phụ huynh nhập vào cửa sổ cài đặt."""
 from __future__ import annotations
@@ -63,12 +63,21 @@ def build_zip(installer_dir: Path, repo_root: Path, server_url: str, pin: str, v
         return buf.getvalue(), "exe"
 
     top = "OpenGuardKids-Setup/"
+    # CHI DUNG ASCII trong .bat: console cmd (font raster) hien thi tieng Viet co dau bi vo.
     bat = (
-        "@echo off\r\nchcp 65001 >nul\r\ncd /d \"%~dp0\"\r\n"
-        "net session >nul 2>&1 || (echo Dang xin quyen quan tri... & powershell -NoProfile -Command \"Start-Process -FilePath '%~f0' -Verb RunAs\" & exit /b)\r\n"
-        "echo === OpenGuard Kids - cai dat ===\r\nset /p CODE=Nhap MA GHEP 8 ky tu lay tu trang quan ly: \r\n"
+        "@echo off\r\ncd /d \"%~dp0\"\r\n"
+        "net session >nul 2>&1\r\nif errorlevel 1 goto elevate\r\ngoto run\r\n"
+        ":elevate\r\necho Dang xin quyen quan tri...\r\n"
+        "powershell -NoProfile -Command \"Start-Process -FilePath '%~f0' -Verb RunAs\"\r\nexit /b\r\n"
+        ":run\r\necho === OpenGuard Kids - cai dat ===\r\n"
+        "set /p CODE=Nhap MA GHEP 8 ky tu lay tu trang quan ly: \r\n"
         f"powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0agent\\install_windows.ps1\" -Server {server_url} "
-        + (f"-Pin {pin} " if pin else "") + "-Code %CODE%\r\npause\r\n")
+        + (f"-Pin {pin} " if pin else "") + "-Code %CODE%\r\n"
+        "if errorlevel 1 goto fail\r\n"
+        "echo.\r\necho === CAI DAT XONG. Doi khoang 1 phut de thay bieu tuong OGK o goc phai thanh tac vu. ===\r\ngoto end\r\n"
+        ":fail\r\necho.\r\necho === CAI DAT CHUA THANH CONG. Doc dong LOI mau do o tren. ===\r\n"
+        "echo Neu loi lien quan Python: dung ban OGKSetup.exe (khong can Python) - xem trang Thiet bi tren trang quan ly.\r\n"
+        ":end\r\npause\r\n")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for sub in ("agent", "common"):
@@ -77,5 +86,6 @@ def build_zip(installer_dir: Path, repo_root: Path, server_url: str, pin: str, v
         z.writestr(top + "ogk-server.json", cfg)
         z.writestr(top + "CAI_DAT.bat", bat)
         z.writestr(top + "HUONG_DAN.txt", HUONG_DAN.format(launcher="CAI_DAT.bat") +
-                   "\nBan nay can Python 3.11+ cai cho TAT CA nguoi dung (python.org > Install for all users).\n")
+                   "\nBan nay can Python 3.11+ (python.org, tick 'Add python.exe to PATH'). Python cai 'chi cho toi' cung duoc: script tu sao chep sang thu muc duoc bao ve.\n"
+                   "Khong co Python? Dung ban OGKSetup.exe (khong can Python): xem trang Thiet bi tren trang quan ly.\n")
     return buf.getvalue(), "source"

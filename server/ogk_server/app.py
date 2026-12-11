@@ -339,9 +339,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/children/{child_id}/pairing-code")
     async def pairing(child_id: int, request: Request, p=Depends(current_parent), db=Depends(get_db)):
         c = own_child(db, p, child_id); code = S.pairing_code()
-        db.add(PairingCode(child_id=c.id, code_hash=S.sha256_hex(code), expires_at=now() + 600))
+        exp = now() + 600
+        db.add(PairingCode(child_id=c.id, code_hash=S.sha256_hex(code), expires_at=exp))
         audit(db, c.id, f"parent:{p.email}", ip_of(request), "pairing_code_created"); db.commit()
-        return {"code": code, "expires_in": 600}
+        return {"code": code, "expires_in": 600, "expires_at": exp}
 
     @app.delete("/api/devices/{device_id}")
     async def revoke_device(device_id: int, request: Request, p=Depends(current_parent), db=Depends(get_db)):

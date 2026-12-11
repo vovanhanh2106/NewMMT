@@ -24,6 +24,7 @@ echo ===========================================================
 echo  LINK DASHBOARD: %LINK%
 if /i "%~1"=="lan" echo  (Dien thoai phai cung Wi-Fi. Neu Windows hoi tuong lua: chon Allow / Cho phep tren mang Private)
 echo  Tai khoan demo: xem phan dau cua terminal (phu huynh va tre)
+if exist installer\dist\OGKSetup-win64.zip (echo  Bo cai cho may tre: ban .exe - OGKSetup.exe) else (echo  Bo cai cho may tre: ban script - CAI_DAT.bat. Muon ban .exe: scripts\fetch_installer.bat)
 echo ===========================================================
 start "" http://127.0.0.1:8000/login
 uvicorn ogk_server.main:app --app-dir server --host %HOSTBIND% --port 8000

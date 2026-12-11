@@ -60,31 +60,48 @@ Hệ thống tự đặt sẵn một bộ luật **phù hợp với độ tuổi
 
 1. Bấm vào hồ sơ của con → **Thiết bị**.
 2. Ở khung **Thêm thiết bị**, bước 1: bấm **⬇ Tải bộ cài (.zip)**. Một tệp `OpenGuardKids-Setup.zip` được tải về.
-3. Bước 2: bấm **Tạo mã** → hiện một **mã gồm 8 ký tự** (ví dụ `K7M3XQ9P`). Mã chỉ dùng **một lần** và hết hạn sau **10 phút**.
+   Ngay cạnh nút có dòng chữ cho biết bạn đang nhận **loại bộ cài nào** (xem bảng ở Bước 5).
+3. Bước 2: bấm **Tạo mã**. Hiện một **mã gồm 8 ký tự** (ví dụ `K7M3XQ9P`) cùng **đồng hồ đếm ngược 10 phút**:
+   - Mã chỉ dùng **một lần**. Thanh đếm đổi sang màu vàng khi còn dưới 3 phút và màu đỏ khi còn dưới 1 phút.
+   - Hết 10 phút mà chưa dùng, trang báo **“Mã … đã hết hạn mà chưa được dùng”** và hiện nút **Tạo mã mới**. Bấm để lấy mã khác.
+   - Khi máy của con ghép xong, trang tự hiện **“✅ Đã ghép đôi: <tên máy>”**.
 
 *Nên mở trang quản lý ngay trên máy của con để tải trực tiếp.* Nếu tải ở điện thoại, hãy chuyển tệp sang máy của con bằng USB, Zalo, Google Drive…
 
 ## Bước 5. Cài đặt trên máy của con
 
-Làm **trên máy Windows của con**:
+Làm **trên máy Windows của con**. Trước hết, **giải nén**: chuột phải tệp `OpenGuardKids-Setup.zip` → **Extract All…** → **Extract** (*không chạy từ bên trong tệp zip*).
 
-1. Tìm tệp `OpenGuardKids-Setup.zip` → **chuột phải** → **Extract All…** (Giải nén tất cả) → **Extract**.
-   *Quan trọng: phải giải nén ra, không bấm chạy từ bên trong tệp zip.*
-2. Mở thư mục vừa giải nén (tên `OGKSetup`), **bấm đúp** vào **`OGKSetup`** (biểu tượng khiên xanh).
-3. Nếu Windows hiện **“Windows protected your PC”** (màu xanh): bấm **More info** → **Run anyway**. (Chương trình chưa có chữ ký số nên Windows cảnh báo, đây là bình thường với bản thử nghiệm.)
-4. Windows hỏi **“Do you want to allow this app to make changes?”**: bấm **Yes** và nhập mật khẩu quản trị nếu được hỏi.
-5. Trong cửa sổ **“Cài OpenGuard Kids lên máy này”**:
-   - Gõ **mã 8 ký tự** ở bước 4.
-   - Tích ô **“Tôi là phụ huynh/người giám hộ, đã báo cho con biết và đồng ý”**.
-   - Bấm **Cài đặt**.
-6. Đợi thanh tiến trình chạy khoảng **1–2 phút**. Khi hiện **“Cài đặt xong”**, bấm **OK**.
+Mở thư mục vừa giải nén. Tên tệp cài đặt phụ thuộc vào loại bộ cài mà máy chủ đã trao cho bạn:
 
-**Chỉ muốn thử trước?** Tích thêm ô **“Chế độ thử”**: chương trình cài nhưng **chưa chặn web** (chưa đổi cài đặt mạng). Khi hài lòng, cài lại không tích ô này.
+| Sau khi giải nén bạn thấy | Đây là bản | Tệp cần bấm đúp | Máy của con cần Python không? |
+|---|---|---|---|
+| Thư mục **`OGKSetup`** chứa **`OGKSetup.exe`** (biểu tượng khiên xanh) | **Bản .exe** (khuyến nghị) | `OGKSetup.exe` | **Không** |
+| Thư mục **`OpenGuardKids-Setup`** chứa **`CAI_DAT.bat`**, thư mục `agent`, `common` | **Bản script** (dùng khi máy chủ chưa có bản .exe) | `CAI_DAT.bat` | **Có**: Python 3.11 trở lên |
 
-**Kiểm tra đã cài thành công:**
+> Muốn nhận **bản .exe**: người quản trị máy chủ chạy `scripts\fetch_installer.bat` (Windows) hoặc `bash scripts/fetch_installer.sh` (Codespaces), rồi bạn **tải lại bộ cài** từ trang quản lý.
+
+### Cách A. Bản .exe (`OGKSetup.exe`)
+1. **Bấm đúp** `OGKSetup.exe`.
+2. Nếu Windows hiện **“Windows protected your PC”** (màu xanh): bấm **More info** → **Run anyway**. (Chương trình chưa có chữ ký số nên Windows cảnh báo, đây là bình thường với bản thử nghiệm.)
+3. Windows hỏi **“Do you want to allow this app to make changes?”**: bấm **Yes** (nhập mật khẩu quản trị nếu được hỏi).
+4. Trong cửa sổ **“Cài OpenGuard Kids lên máy này”**: gõ **mã 8 ký tự** → tích ô **“Tôi là phụ huynh/người giám hộ, đã báo cho con biết và đồng ý”** → bấm **Cài đặt**.
+5. Đợi thanh tiến trình khoảng **1–2 phút**. Khi hiện **“Cài đặt xong”**, bấm **OK**.
+
+### Cách B. Bản script (`CAI_DAT.bat`)
+1. **Bấm đúp** `CAI_DAT.bat`. Windows hỏi quyền quản trị → **Yes**. (Cũng có thể hiện cảnh báo xanh “Windows protected your PC” → **More info** → **Run anyway**.)
+2. Cửa sổ đen hiện dòng **“Nhap MA GHEP 8 ky tu…”**: gõ mã rồi Enter. *Cửa sổ này hiển thị tiếng Việt không dấu, đó là bình thường.*
+3. Đợi **2–4 phút** (script cài Python riêng cho chương trình). Có thể thấy dòng vàng “Python dang cai theo nguoi dung… SAO CHEP Python” – bình thường với Python cài từ python.org.
+4. Kết thúc, cửa sổ hiện:
+   - **“CAI DAT XONG”** (chữ xanh): thành công. Bấm phím bất kỳ để đóng.
+   - **“LOI: …”** (chữ đỏ) và **“CAI DAT CHUA THANH CONG”**: đọc dòng LOI để biết nguyên nhân (thường là chưa cài Python, hoặc mã ghép sai/hết hạn). Sửa rồi chạy lại; hoặc dùng **bản .exe** để khỏi phụ thuộc Python.
+
+**Chỉ muốn thử trước?** Bản .exe: tích ô **“Chế độ thử”**. Bản script: chạy `install_windows.ps1` với `-SkipNetwork` (xem tài liệu kỹ thuật). Chương trình cài nhưng **chưa chặn web** (chưa đổi cài đặt mạng). Khi hài lòng, cài lại không dùng chế độ này.
+
+**Kiểm tra đã cài thành công (cả hai cách):**
 - Khoảng 1 phút sau, ở góc phải thanh tác vụ (gần đồng hồ) có **biểu tượng OGK**. Nếu không thấy, bấm mũi tên ^ để mở thêm biểu tượng ẩn.
-- Trên màn hình có lối tắt **“Hôm nay em đã dùng gì”**.
-- Trên trang quản lý, mục **Thiết bị** hiện tên máy của con với chấm **xanh** (đang trực tuyến).
+- Trên màn hình có lối tắt **“Hôm nay em đã dùng gì”** (bản .exe).
+- Trang quản lý, mục **Thiết bị**, hiện tên máy của con với chấm **xanh** (đang trực tuyến).
 
 ## Bước 6. Thiết lập luật cho con
 
@@ -161,7 +178,9 @@ Dữ liệu sử dụng tự xóa sau **90 ngày**.
 |---|---|
 | **Link không mở được / đòi đăng nhập GitHub** | Máy chủ đang tắt hoặc chưa mở công khai. Nhờ người quản trị kỹ thuật bật lại và gửi link mới. |
 | **Quên mật khẩu** | Nhờ người quản trị kỹ thuật chạy lệnh đặt lại mật khẩu (có trong tài liệu kỹ thuật). |
-| **Mã ghép báo sai / hết hạn** | Mã chỉ sống 10 phút và dùng một lần. Vào **Thiết bị** → **Tạo mã** để lấy mã mới. |
+| **Mã ghép báo sai / hết hạn** | Mã chỉ sống 10 phút và dùng một lần (trang quản lý có đồng hồ đếm ngược và báo khi hết hạn). Bấm **Tạo mã mới** ở mục **Thiết bị**. |
+| **`CAI_DAT.bat` báo “LOI: Khong chay duoc lenh python”** | Máy chưa có Python. Cài Python 3.11+ từ python.org (tick **Add python.exe to PATH**), mở lại cửa sổ rồi chạy lại. Hoặc dùng **bản .exe** (không cần Python). |
+| **Không thấy `OGKSetup.exe`, chỉ thấy `CAI_DAT.bat`** | Máy chủ đang trao bản script vì chưa có bản .exe. Dùng `CAI_DAT.bat` (Cách B), hoặc nhờ người quản trị chạy `fetch_installer` rồi tải lại bộ cài (Bước 5). |
 | **Bộ cài báo “Không kết nối được tới máy chủ”** | Link máy chủ đã đổi (ví dụ máy chủ được bật lại). **Tải lại bộ cài** từ trang quản lý, vì địa chỉ nằm sẵn trong tệp. |
 | **Cài xong nhưng không thấy biểu tượng OGK** | Đợi 1–2 phút; bấm mũi tên ^ ở góc phải thanh tác vụ; hoặc đăng xuất rồi đăng nhập lại Windows. |
 | **Tên máy hiện chấm xám trên trang quản lý** | Máy đang tắt hoặc mất mạng. Máy vẫn tuân theo luật đã lưu và sẽ cập nhật khi có mạng. |

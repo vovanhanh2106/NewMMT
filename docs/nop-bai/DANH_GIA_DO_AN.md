@@ -32,7 +32,7 @@
 | Cài đặt "trong 15 phút trên máy sạch" | ⚠️→✅ **đơn giản hóa (v1.2)** | Zip do máy chủ trả về + `OGKSetup.exe` có ô nhập mã ghép; không cần Python trên máy trẻ. *Bản dựng `.exe` do GitHub Actions thực hiện – chưa chạy thử trên Windows* |
 | NT1–NT6 Minh bạch, ghép đôi có đồng ý, không ẩn, tắt/gỡ hợp pháp, quyền riêng tư, đường dây 111 | ✅ | `PRIVACY.md`, `PRIVACY_TRE_EM.md`, Tray luôn hiển thị |
 | Migration + seed | ⚠️→✅ **đã bổ sung** | Bản gốc chỉ `create_all`. 1.1: `migrations.py`, `migrate.py`, `seed.py` chạy lặp lại được |
-| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **110 test** (bản gốc 61) + kiểm thử giao diện jsdom |
+| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **112 test** (bản gốc 61) + kiểm thử giao diện jsdom |
 | Mô hình đe dọa ≥ 8 dòng, có kẻ tấn công là trẻ + stalkerware | ✅ | `THREATMODEL.md` (13 dòng) |
 | Báo cáo kỹ thuật mạng (M1–M6) | ⚠️ khung + phân tích có sẵn, **số liệu [ĐIỀN] do nhóm đo** | `BaoCaoKyThuatMang.md`, `tools/`, `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
 | `BaoCao.docx` 20–30 trang, video ≤ 10 phút, ảnh chụp test, bảng đóng góp | ❌ **chưa có – việc của nhóm** | Khung gợi ý: `docs/nop-bai/BAO_CAO_DE_CUONG.md` |
@@ -63,6 +63,15 @@
 | Quên mật khẩu | **Thiếu ở bản trước** → thêm `server/reset_password.py` (phụ huynh/trẻ, tắt 2FA, xóa phiên, ghi kiểm toán) + test; THREATMODEL T19 |
 | Bố cục tài liệu | Tệp đề bài yêu cầu giữ nguyên ở `docs/`; còn lại chia `docs/huong-dan/` (đọc theo thứ tự 01–04) và `docs/nop-bai/`; thêm `docs/README.md` làm mục lục |
 | README | Viết lại theo mục 8 của đề: cài đặt trong 15 phút, tài khoản demo, bảng kiểm tra nhanh, chạy test, cấu hình, bảng sản phẩm nộp, giới hạn |
+
+## 3a-bis. Lỗi phát hiện khi thử trên Windows thật (v1.2.5)
+
+| # | Phát hiện | Xử lý |
+|---|---|---|
+| 1 | Server chạy trên Windows chưa có `.exe` nên trao bản `CAI_DAT.bat`, trong khi tài liệu chỉ nói `OGKSetup.exe` (tên tệp lệch) | Tài liệu và README mô tả **cả hai dạng bộ cài** kèm bảng nhận biết; thêm `scripts\fetch_installer.bat`; `run_server.*` in rõ đang trao bản nào; ghi chú trên trang Thiết bị |
+| 2 | **Chữ tiếng Việt vỡ** trong cmd (“thu m?c ngu?i dùng”) do font/bảng mã console | Mọi script console (`.bat`, `.ps1`) chuyển sang **ASCII không dấu**; test `TestScriptsAreConsoleSafe` chặn tái phát. GUI `.exe` vẫn tiếng Việt |
+| 3 | Script bản **Python cài theo người dùng** (mặc định python.org) bị từ chối | Script tự **sao chép Python** sang `ProgramData\OpenGuardKids\python` (có ACL); Python Microsoft Store báo lỗi rõ; mọi lỗi in “LOI:” + hướng dẫn, `CAI_DAT.bat` báo “XONG / CHUA THANH CONG” thay vì đóng im lặng |
+| 4 | Dashboard **không có bộ đếm** hiệu lực của mã ghép | Đếm ngược 10 phút (đổi màu), báo hết hạn + nút “Tạo mã mới”, tự phát hiện máy đã ghép; server trả thêm `expires_at` |
 
 ## 3b. Lựa chọn thiết kế cho đợt nâng cấp 1.2 (đối chiếu với đề)
 

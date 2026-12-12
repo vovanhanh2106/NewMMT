@@ -30,6 +30,19 @@ Chuẩn bị: Windows 10/11 x64; máy chủ đang chạy (xem `docs/huong-dan/03
 | M2 | Để quá 10 phút không dùng | Báo **“Mã … đã hết hạn mà chưa được dùng”** + nút **Tạo mã mới** | [ĐIỀN] |
 | M3 | Ghép máy bằng mã đang đếm ngược | Hộp mã tự đổi thành **“✅ Đã ghép đôi: <tên máy>”** trong ≤ ~5 giây | [ĐIỀN] |
 
+## A3. An toàn: miễn trừ quản trị, chế độ thử, lối thoát khẩn cấp (v1.2.6)
+
+> Làm trên **máy ảo/máy thử** có **một tài khoản quản trị và một tài khoản thường**. Đặt khung giờ hôm nay thành **không được dùng** (dashboard → Ứng dụng & Khung giờ → bỏ chọn hết) để máy luôn ở trạng thái “hết giờ”.
+
+| # | Việc làm | Kỳ vọng | Kết quả |
+|---|---|---|---|
+| X1 | Cài **không** ở chế độ thử; đăng nhập **tài khoản quản trị** | **Không bị khóa**; biểu tượng OGK báo “Tài khoản quản trị – không bị khóa”; dashboard trạng thái `exempt` | [ĐIỀN] |
+| X2 | Chuyển sang đăng nhập **tài khoản thường** | Bị khóa trong vài giây (đúng thiết kế) | [ĐIỀN] giây |
+| X3 | Cài lại ở **Chế độ thử**, tài khoản thường | **Không khóa**, không đóng Notepad dù có luật chặn; trạng thái `observe` | [ĐIỀN] |
+| X4 | Tài khoản thường đang bị khóa: vào **Safe Mode** làm theo `05_GO_KHAN_CAP.md` | Gỡ được, khởi động lại bình thường, Internet vẫn dùng được | [ĐIỀN] |
+| X5 | Tạo tệp `C:\ProgramData\OpenGuardKids\STOP` bằng cmd quản trị (dịch vụ đang chạy) | Trong ~1 giây dịch vụ nhả: thông báo, DNS/tường lửa về cũ, dịch vụ Disabled | [ĐIỀN] |
+| X6 | Tài khoản thường thử tạo tệp `C:\ProgramData\OpenGuardKids\STOP` | **Bị từ chối** (thư mục gốc chỉ SYSTEM/Administrators ghi) | [ĐIỀN] |
+
 ## B. Gỡ từ xa & xóa hồ sơ (tự nhả)
 
 | # | Việc làm | Kỳ vọng | Kết quả |

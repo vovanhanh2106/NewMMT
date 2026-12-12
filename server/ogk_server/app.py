@@ -97,7 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         task.cancel()
 
-    app = FastAPI(title="OpenGuard Kids Server", version="1.2.0", lifespan=lifespan, docs_url="/api/docs" if cfg.dev else None, redoc_url=None, openapi_url="/api/openapi.json" if cfg.dev else None)
+    app = FastAPI(title="OpenGuard Kids Server", version="1.2.6", lifespan=lifespan, docs_url="/api/docs" if cfg.dev else None, redoc_url=None, openapi_url="/api/openapi.json" if cfg.dev else None)
     app.state.SF, app.state.cipher, app.state.manager, app.state.cfg = SF, cipher, manager, cfg
     templates = Jinja2Templates(directory=os.path.join(cfg.dashboard_dir, "templates"))
     app.mount("/static", StaticFiles(directory=os.path.join(cfg.dashboard_dir, "static")), name="static")

@@ -10,7 +10,7 @@ param(
   [Parameter(Mandatory)][string]$Code,
   [string]$Pin = "",
   [ValidateSet("doh", "udp")][string]$DnsMode = "doh",   # doh: chan MOI cong 53 ra ngoai (khuyen nghi) | udp: chua may chu upstream
-  [switch]$SkipNetwork                                    # chi cai dich vu + Tray, KHONG doi DNS/tuong lua (de thu nhe)
+  [switch]$SkipNetwork                                    # CHE DO THU: chi cai dich vu + Tray; KHONG doi DNS/tuong lua, KHONG khoa may, KHONG dong ung dung
 )
 $ErrorActionPreference = "Stop"
 function Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
@@ -71,6 +71,7 @@ try {
     Run $py $enroll
     if ($DnsMode -eq "doh") { Run $py @("-m", "ogk_agent", "config", "set", "upstream_mode", "doh") }
     if (-not $SkipNetwork) { Run $py @("-m", "ogk_agent", "config", "set", "enforce_network", "true") }
+    if ($SkipNetwork) { Run $py @("-m", "ogk_agent", "config", "set", "observe_only", "true") }      # che do thu: khong khoa may, khong dong ung dung
   } finally { Pop-Location }
 
   Step "Cai dich vu Windows (hien trong services.msc, KHONG an)"
@@ -82,7 +83,7 @@ try {
   Start-Service OpenGuardKids
 
   if ($SkipNetwork) {
-    Write-Host "`nDa cai dich vu + Tray (bo qua DNS/tuong lua do -SkipNetwork). May van dung DNS cu nen chua loc web." -ForegroundColor Yellow
+    Write-Host "`nDa cai dich vu + Tray o CHE DO THU (-SkipNetwork): chua loc web, chua khoa may, chua dong ung dung." -ForegroundColor Yellow
   } else {
     Step "Cho DNS proxy san sang roi moi chuyen DNS cua may ve 127.0.0.1 (tranh mat mang)"
     $ok = $false

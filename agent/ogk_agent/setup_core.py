@@ -130,6 +130,8 @@ def install(server: str, pin: str, code: str, *, dns_mode: str = "doh", skip_net
         raise SetupError("Thiếu địa chỉ máy chủ (tệp ogk-server.json cạnh OGKSetup.exe). Hãy tải lại bộ cài từ trang quản lý.")
     code = normalize_code(code)
     data = C.home(); (data / "public").mkdir(parents=True, exist_ok=True)
+    try: (data / "STOP").unlink()                      # tệp STOP của lần gỡ khẩn cấp trước (nếu có) sẽ làm agent mới nhả ngay
+    except OSError: pass
 
     progress("1/8 Thiết lập quyền thư mục dữ liệu…"); _acl(r, data)
     progress("2/8 Dừng bản cũ (nếu có)…")
@@ -145,7 +147,9 @@ def install(server: str, pin: str, code: str, *, dns_mode: str = "doh", skip_net
     shutil.copytree(src, app_dir(), dirs_exist_ok=True, ignore=shutil.ignore_patterns("ogk-server.json"))
     r.run(["icacls", str(app_dir()), "/grant", f"{SID_USERS}:(OI)(CI)RX"], check=False)       # Tray (người dùng) chạy được, KHÔNG sửa được
     exe = installed_exe()
-    cfg = C.load_config(); cfg["upstream_mode"] = dns_mode; cfg["enforce_network"] = not skip_network; C.save_config(cfg)
+    cfg = C.load_config(); cfg["upstream_mode"] = dns_mode; cfg["enforce_network"] = not skip_network
+    cfg["observe_only"] = skip_network                 # "Chế độ thử" = không đổi DNS/tường lửa VÀ không khóa máy/đóng ứng dụng
+    C.save_config(cfg)
 
     progress("5/8 Tạo dịch vụ Windows (hiện trong services.msc, không ẩn)…")
     r.run(["sc.exe", "delete", SERVICE], check=False)
@@ -159,7 +163,7 @@ def install(server: str, pin: str, code: str, *, dns_mode: str = "doh", skip_net
     r.run(["sc.exe", "start", SERVICE])
 
     if skip_network:
-        progress("8/8 Bỏ qua đổi DNS/tường lửa (chế độ thử). Máy vẫn dùng DNS cũ nên chưa lọc web.")
+        progress("8/8 Chế độ thử: KHÔNG đổi DNS/tường lửa và KHÔNG khóa máy/đóng ứng dụng.")
         return
     progress("8/8 Chờ bộ lọc DNS sẵn sàng rồi mới chuyển DNS của máy…")
     if not wait_dns_ready(C.load_config().get("dns_port", 53)):

@@ -27,8 +27,30 @@ class TrayBridge:
 
 
 class ServicePlatform:
-    def __init__(self, bridge: TrayBridge):
+    def __init__(self, bridge: TrayBridge, enforce_admins: bool = False):
         self.bridge = bridge
+        self.enforce_admins = enforce_admins      # True (chỉ để thử): áp dụng luật cả với tài khoản quản trị
+        self._ex_at, self._ex = -1e9, False
+
+    def session_exempt(self) -> bool:
+        """True nếu tài khoản đang đăng nhập ở màn hình chính là thành viên nhóm Administrators (không phụ thuộc ngôn ngữ Windows:
+        NetUserGetInfo trả priv=USER_PRIV_ADMIN). Kết quả được nhớ 10 giây. Tài khoản miền/không tra được => coi là tài khoản thường."""
+        if self.enforce_admins:
+            return False
+        t = time.monotonic()
+        if t - self._ex_at < 10:
+            return self._ex
+        self._ex_at = t; self._ex = False
+        try:
+            import win32net, win32netcon, win32ts
+            sid = win32ts.WTSGetActiveConsoleSessionId()
+            if sid != 0xFFFFFFFF:
+                user = win32ts.WTSQuerySessionInformation(win32ts.WTS_CURRENT_SERVER_HANDLE, sid, win32ts.WTSUserName)
+                if user:
+                    self._ex = win32net.NetUserGetInfo(None, user, 1)["priv"] == win32netcon.USER_PRIV_ADMIN
+        except Exception:
+            self._ex = False
+        return self._ex
 
     def list_processes(self):
         import psutil

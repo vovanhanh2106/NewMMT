@@ -26,7 +26,7 @@ class AgentRuntime:
         self.store = Store(str(C.home() / "agent.db"))
         self.tg = TimeGuard(self.store)
         self.bridge = TrayBridge()
-        self.platform = ServicePlatform(self.bridge)
+        self.platform = ServicePlatform(self.bridge, enforce_admins=bool(self.cfg.get("enforce_admins")))
         self.enforcer = Enforcer(self.store, self.tg, self.platform, self.cfg["device_id"], self.cfg["child_id"], HashCache())
         self.client = ApiClient(self.cfg["server_url"], self.cfg["pin_sha256"], self.sec, on_secrets=C.save_secrets) if self.cfg["server_url"] else None
         host = (self.cfg["server_url"].split("//")[-1].split(":")[0]) if self.cfg["server_url"] else ""
@@ -40,6 +40,8 @@ class AgentRuntime:
         self.acked: list[int] = []
         self.released = bool(self.cfg.get("released"))
         self.enforcer.released = self.released
+        self.enforcer.observe_only = bool(self.cfg.get("observe_only"))
+        self._releasing = False
         self._tray_fail = 0
         self._tray_since = time.monotonic()
         self._load_cached_policy()
@@ -119,7 +121,8 @@ class AgentRuntime:
     def release(self, reason: str):
         """Phụ huynh đã gỡ máy (hoặc xóa hồ sơ): NHẢ mọi cưỡng chế một cách có kiểm soát – không để máy của trẻ bị kẹt luật vĩnh viễn.
         Hiện thông báo cho trẻ, trả DNS/tường lửa/chính sách trình duyệt, tắt tự khởi động rồi dừng."""
-        if self.released and self.stop.is_set(): return
+        if self._releasing: return                       # chỉ chạy một lần (vòng lặp kiểm tra tệp STOP gọi mỗi giây)
+        self._releasing = True
         first = not self.released
         self.released = True; self.enforcer.released = True; self.enforcer.policy = None
         cfg = C.load_config(); cfg.update(released=True, enforce_network=False); C.save_config(cfg)
@@ -135,6 +138,14 @@ class AgentRuntime:
             setup_core.release_system()                  # trả DNS TRƯỚC khi dừng DNS proxy => không mất mạng
         except Exception: log.exception("release_system")
         self.stop.set()
+
+    def _check_stop_file(self) -> bool:
+        """LỐI THOÁT KHẨN CẤP: nếu có tệp %ProgramData%\\OpenGuardKids\\STOP thì agent tự nhả và dừng. Thư mục gốc chỉ SYSTEM/Administrators
+        ghi được nên trẻ (tài khoản thường) không tạo được tệp này. Dùng khi bị khóa không vào được máy (xem docs/huong-dan/05_GO_KHAN_CAP.md)."""
+        if not self.released and (C.home() / "STOP").exists():
+            log.warning("Thấy tệp STOP – nhả toàn bộ cưỡng chế")
+            self.release("stop_file"); return True
+        return False
 
     # ---------- phục vụ trang cho trẻ ----------
     def local_requests(self):
@@ -203,6 +214,7 @@ class AgentRuntime:
         while not self.stop.is_set():
             t0 = time.monotonic()
             try:
+                self._check_stop_file()
                 self.enforcer.tick()
                 n += 1
                 if n % 5 == 0: self._tray_watchdog()

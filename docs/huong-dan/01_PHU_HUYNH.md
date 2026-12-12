@@ -27,6 +27,8 @@ Người dựng hệ thống (bạn, hoặc người hỗ trợ kỹ thuật) s�
 
 Máy tính của con cần: **Windows 10 hoặc 11**, có Internet, và tài khoản Windows của con là **tài khoản thường** (không phải quản trị viên). Bạn cần biết mật khẩu **quản trị** của máy để cài.
 
+> **Quan trọng – đừng cài thử trên tài khoản quản trị của chính bạn rồi mong thấy máy bị khóa.** Để bố mẹ không tự khóa mình, chương trình **không khóa, không đóng ứng dụng** khi người đang dùng máy là tài khoản **quản trị**. Luật chỉ áp dụng cho **tài khoản thường** (tài khoản của con). Muốn thử khóa, hãy đăng nhập bằng một tài khoản thường.
+
 ---
 
 ## Bước 1. Mở trang quản lý
@@ -96,7 +98,7 @@ Mở thư mục vừa giải nén. Tên tệp cài đặt phụ thuộc vào lo�
    - **“CAI DAT XONG”** (chữ xanh): thành công. Bấm phím bất kỳ để đóng.
    - **“LOI: …”** (chữ đỏ) và **“CAI DAT CHUA THANH CONG”**: đọc dòng LOI để biết nguyên nhân (thường là chưa cài Python, hoặc mã ghép sai/hết hạn). Sửa rồi chạy lại; hoặc dùng **bản .exe** để khỏi phụ thuộc Python.
 
-**Chỉ muốn thử trước?** Bản .exe: tích ô **“Chế độ thử”**. Bản script: chạy `install_windows.ps1` với `-SkipNetwork` (xem tài liệu kỹ thuật). Chương trình cài nhưng **chưa chặn web** (chưa đổi cài đặt mạng). Khi hài lòng, cài lại không dùng chế độ này.
+**Chỉ muốn thử trước?** Bản .exe: tích ô **“Chế độ thử”**. Bản script: chạy `install_windows.ps1` với `-SkipNetwork` (xem tài liệu kỹ thuật). Ở chế độ thử chương trình chỉ **quan sát**: **không khóa máy, không đóng ứng dụng, không chặn web, không đổi cài đặt mạng**. Khi hài lòng, cài lại **không** dùng chế độ này.
 
 **Kiểm tra đã cài thành công (cả hai cách):**
 - Khoảng 1 phút sau, ở góc phải thanh tác vụ (gần đồng hồ) có **biểu tượng OGK**. Nếu không thấy, bấm mũi tên ^ để mở thêm biểu tượng ẩn.
@@ -185,6 +187,7 @@ Dữ liệu sử dụng tự xóa sau **90 ngày**.
 | **Cài xong nhưng không thấy biểu tượng OGK** | Đợi 1–2 phút; bấm mũi tên ^ ở góc phải thanh tác vụ; hoặc đăng xuất rồi đăng nhập lại Windows. |
 | **Tên máy hiện chấm xám trên trang quản lý** | Máy đang tắt hoặc mất mạng. Máy vẫn tuân theo luật đã lưu và sẽ cập nhật khi có mạng. |
 | **Con bị chặn nhầm trang học** | Xem mục *Dùng hằng ngày* (Luật tên miền riêng) hoặc duyệt yêu cầu của con. |
+| **Máy bị khóa / quay về màn hình đăng nhập liên tục, không vào được** | Xem **[Gỡ khẩn cấp](05_GO_KHAN_CAP.md)** (vào Safe Mode, tắt dịch vụ). Thường xảy ra khi cài trên tài khoản quản trị bằng bản cũ (trước v1.2.6) ngoài khung giờ cho phép. |
 | **Mất mạng trên máy con sau khi cài** | Gỡ máy trên trang quản lý, hoặc gỡ cài đặt ngay tại máy (mục trên). Cần hỗ trợ: gửi cho người quản trị tệp `C:\ProgramData\OpenGuardKids\agent.log`. |
 
 **Cần nói chuyện với ai đó về việc con dùng mạng?** Tổng đài quốc gia bảo vệ trẻ em: **111** (miễn phí, 24/7).

@@ -17,7 +17,9 @@ def home() -> Path:
 DEFAULTS = {"server_url": "", "pin_sha256": "", "device_id": 0, "child_id": 0, "upstream": ["1.1.1.1", "8.8.8.8"],
             "upstream_mode": "udp", "doh_url": "https://1.1.1.1/dns-query",
             "dns_port": 53, "local_port": 47600, "heartbeat_sec": 60, "pythonw": "",
-            "enforce_network": False, "released": False}   # True do install_windows.ps1 đặt: bật watchdog giữ DNS = 127.0.0.1
+            "enforce_network": False, "released": False,
+            "observe_only": False,    # chế độ thử: không khóa máy, không đóng ứng dụng (do bộ cài đặt khi chọn "Chế độ thử")
+            "enforce_admins": False}  # True (chỉ để thử): áp dụng luật cả với tài khoản quản trị – mặc định miễn trừ để không tự khóa mình   # True do install_windows.ps1 đặt: bật watchdog giữ DNS = 127.0.0.1
 
 
 def public_dir() -> Path:

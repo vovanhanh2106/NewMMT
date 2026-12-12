@@ -19,7 +19,7 @@ Nhóm cần bổ sung: những chỗ đã đọc hiểu và sửa, lỗi AI gây
 | Phần | Công cụ | Việc AI làm | Kiểm chứng |
 |---|---|---|---|
 | Rà soát đối chiếu đề bài, `docs/nop-bai/DANH_GIA_DO_AN.md` | Claude | Đọc đề + mã, lập ma trận đáp ứng, liệt kê lỗi | Chạy lại toàn bộ test |
-| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: nay là 112 test (xem bản 1.2), gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
+| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: nay là 126 test (xem bản 1.2), gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
 | README, hướng dẫn cài đặt, Codespaces/VS Code | Claude | Soạn tài liệu | Nhóm làm theo từng bước trên máy thật |
 
 ## Bản 1.2 (tài khoản trẻ, xóa hồ sơ/thiết bị, bộ cài `.exe`, link điện thoại)
@@ -46,3 +46,9 @@ Nhóm cần bổ sung: những chỗ đã đọc hiểu và sửa, lỗi AI gây
 |---|---|---|---|
 | Script cài/gỡ ASCII, tự sao chép Python cài theo người dùng, `CAI_DAT.bat`, `fetch_installer.bat` | Claude | Viết lại theo lỗi nhóm gặp (ảnh chụp cmd) | Chỉ kiểm tra cú pháp/ASCII và test sinh zip; **`install_windows.ps1` bản mới và `fetch_installer.bat` chưa chạy trên Windows – nhóm thử lại** |
 | Bộ đếm mã ghép trên dashboard + `expires_at` | Claude | Sinh mã JS/Python + test | `tests/ui/ui_smoke.js` (đếm ngược, hết hạn, tự phát hiện ghép xong) và `TestPairingCodeExpiry` |
+
+## Bản 1.2.6 (sự cố tự khóa trên tài khoản quản trị)
+
+| Phần | Công cụ | Việc AI làm | Kiểm chứng |
+|---|---|---|---|
+| Miễn trừ quản trị, chế độ thử chỉ quan sát, tệp STOP, `05_GO_KHAN_CAP.md` | Claude | Tìm nguyên nhân gốc trong mã (lỗi thiết kế do chính AI/nhóm viết ở bản trước), sửa, viết `test_safety.py` | Logic kiểm bằng test trên Linux (module pywin32 giả); **việc nhận diện quản trị thật bằng `NetUserGetInfo` chưa chạy trên Windows – cần thử theo mục A3 của `04_KIEM_THU_WINDOWS.md`** |

@@ -14,11 +14,12 @@ Tài liệu chia theo **người đọc**. Các tệp ở gốc `docs/` là tệ
 | [`huong-dan/02_LAY_LINK.md`](huong-dan/02_LAY_LINK.md) | Bật máy chủ và **lấy đường link** từ Codespaces mới / VS Code vừa clone; link không mở được thì làm gì |
 | [`huong-dan/03_CAI_DAT_KY_THUAT.md`](huong-dan/03_CAI_DAT_KY_THUAT.md) | Cài đặt chi tiết, bộ cài `.exe`, dựng `.exe` bằng GitHub Actions, phối hợp hai người, bảng sự cố |
 | [`huong-dan/04_KIEM_THU_WINDOWS.md`](huong-dan/04_KIEM_THU_WINDOWS.md) | Danh sách kiểm thử thủ công trên Windows (điền kết quả) |
+| [`huong-dan/05_GO_KHAN_CAP.md`](huong-dan/05_GO_KHAN_CAP.md) | **Gỡ khẩn cấp** khi máy bị khóa/quay về màn hình đăng nhập liên tục (Safe Mode, tệp STOP) |
 
 ## Kỹ thuật và bảo mật (đề bài yêu cầu đúng đường dẫn)
 | Tài liệu | Nội dung |
 |---|---|
-| [`THREATMODEL.md`](THREATMODEL.md) | Mô hình đe dọa STRIDE (19 dòng) và checklist ASVS |
+| [`THREATMODEL.md`](THREATMODEL.md) | Mô hình đe dọa STRIDE (20 dòng) và checklist ASVS |
 | [`PRIVACY.md`](PRIVACY.md) | Bảng dữ liệu – mục đích – thời hạn lưu – người xem |
 | [`BaoCaoKyThuatMang.md`](BaoCaoKyThuatMang.md) | Phụ lục kỹ thuật mạng M1–M6 (xuất PDF thành `BaoCaoKyThuatMang.pdf` khi nộp) |
 | [`AI_USAGE.md`](AI_USAGE.md) | Khai báo dùng công cụ AI |

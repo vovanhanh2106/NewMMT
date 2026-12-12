@@ -32,7 +32,7 @@
 | Cài đặt "trong 15 phút trên máy sạch" | ⚠️→✅ **đơn giản hóa (v1.2)** | Zip do máy chủ trả về + `OGKSetup.exe` có ô nhập mã ghép; không cần Python trên máy trẻ. *Bản dựng `.exe` do GitHub Actions thực hiện – chưa chạy thử trên Windows* |
 | NT1–NT6 Minh bạch, ghép đôi có đồng ý, không ẩn, tắt/gỡ hợp pháp, quyền riêng tư, đường dây 111 | ✅ | `PRIVACY.md`, `PRIVACY_TRE_EM.md`, Tray luôn hiển thị |
 | Migration + seed | ⚠️→✅ **đã bổ sung** | Bản gốc chỉ `create_all`. 1.1: `migrations.py`, `migrate.py`, `seed.py` chạy lặp lại được |
-| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **112 test** (bản gốc 61) + kiểm thử giao diện jsdom |
+| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **126 test** (bản gốc 61) + kiểm thử giao diện jsdom |
 | Mô hình đe dọa ≥ 8 dòng, có kẻ tấn công là trẻ + stalkerware | ✅ | `THREATMODEL.md` (13 dòng) |
 | Báo cáo kỹ thuật mạng (M1–M6) | ⚠️ khung + phân tích có sẵn, **số liệu [ĐIỀN] do nhóm đo** | `BaoCaoKyThuatMang.md`, `tools/`, `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
 | `BaoCao.docx` 20–30 trang, video ≤ 10 phút, ảnh chụp test, bảng đóng góp | ❌ **chưa có – việc của nhóm** | Khung gợi ý: `docs/nop-bai/BAO_CAO_DE_CUONG.md` |
@@ -72,6 +72,13 @@
 | 2 | **Chữ tiếng Việt vỡ** trong cmd (“thu m?c ngu?i dùng”) do font/bảng mã console | Mọi script console (`.bat`, `.ps1`) chuyển sang **ASCII không dấu**; test `TestScriptsAreConsoleSafe` chặn tái phát. GUI `.exe` vẫn tiếng Việt |
 | 3 | Script bản **Python cài theo người dùng** (mặc định python.org) bị từ chối | Script tự **sao chép Python** sang `ProgramData\OpenGuardKids\python` (có ACL); Python Microsoft Store báo lỗi rõ; mọi lỗi in “LOI:” + hướng dẫn, `CAI_DAT.bat` báo “XONG / CHUA THANH CONG” thay vì đóng im lặng |
 | 4 | Dashboard **không có bộ đếm** hiệu lực của mã ghép | Đếm ngược 10 phút (đổi màu), báo hết hạn + nút “Tạo mã mới”, tự phát hiện máy đã ghép; server trả thêm `expires_at` |
+
+## 3a-ter. Sự cố nghiêm trọng khi thử trên Windows thật (v1.2.6)
+
+| Phát hiện | Nguyên nhân gốc | Xử lý |
+|---|---|---|
+| Sau khi cài `OGKSetup.exe` trên **cùng máy với máy chủ** (tài khoản quản trị), máy “khởi động lại liên tục không vào được” | Lỗi **thiết kế của chúng tôi**: khi hết hạn mức/ngoài khung giờ (mặc định 06:00–21:00) agent gọi `WTSDisconnectSession` rồi **lặp lại mỗi 3 giây** trên mọi tài khoản, kể cả quản trị; không có lối thoát. (Mã không có lệnh khởi động lại máy; hiện tượng là phiên đăng nhập bị ngắt liên tục) | (1) **Miễn trừ tài khoản quản trị** mặc định; (2) **Chế độ thử** thật sự chỉ quan sát (không khóa/đóng ứng dụng); (3) tệp **`STOP`** để nhả khẩn cấp; (4) `docs/huong-dan/05_GO_KHAN_CAP.md` (Safe Mode); (5) hộp thoại cuối cài đặt cảnh báo dùng tài khoản thường; (6) 15 test mới `test_safety.py` |
+| Bài học | Tính năng cưỡng chế phải có **lối thoát cho người vận hành** và không được áp dụng lên chính tài khoản quản trị | Ghi thành THREATMODEL T20 và mục “Giới hạn” của README |
 
 ## 3b. Lựa chọn thiết kế cho đợt nâng cấp 1.2 (đối chiếu với đề)
 

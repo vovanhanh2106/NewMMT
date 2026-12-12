@@ -16,7 +16,7 @@ def _utf8_console() -> None:
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "installer" / "dist"
 HIDDEN = ["win32timezone", "servicemanager", "win32serviceutil", "win32service", "win32event", "win32ts", "win32process", "win32profile", "win32con",
-          "win32api", "win32security", "pystray._win32", "PIL._tkinter_finder", "websockets.sync.client", "ogk_agent.installer_gui", "ogk_agent.service"]
+          "win32api", "win32net", "win32netcon", "win32security", "pystray._win32", "PIL._tkinter_finder", "websockets.sync.client", "ogk_agent.installer_gui", "ogk_agent.service"]
 
 
 def main() -> int:

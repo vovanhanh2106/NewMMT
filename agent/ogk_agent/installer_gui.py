@@ -44,7 +44,7 @@ class App(tk.Tk):
         self.code = tk.StringVar(); e = ttk.Entry(self.body, textvariable=self.code, font=("Consolas", 20), width=12, justify="center"); e.pack(pady=(0, 10)); e.focus_set()
         self.code.trace_add("write", lambda *_: self.code.set("".join(ch for ch in self.code.get().upper() if ch.isalnum())[:8]))
         self.agree = tk.BooleanVar(); ttk.Checkbutton(self.body, text="Tôi là phụ huynh/người giám hộ, đã báo cho con biết và đồng ý cài đặt.", variable=self.agree, command=self.refresh_btn).pack(anchor="w", pady=4)
-        self.light = tk.BooleanVar(); ttk.Checkbutton(self.body, text="Chế độ thử: không đổi DNS/tường lửa (chưa lọc web)", variable=self.light).pack(anchor="w", pady=4)
+        self.light = tk.BooleanVar(); ttk.Checkbutton(self.body, text="Chế độ thử: chỉ quan sát – KHÔNG khóa máy, KHÔNG chặn web/ứng dụng", variable=self.light).pack(anchor="w", pady=4)
         self.btn = ttk.Button(self.body, text="Cài đặt", command=self.do_install, state="disabled"); self.btn.pack(pady=12, ipadx=24, ipady=6)
         self.code.trace_add("write", lambda *_: self.refresh_btn())
         self.bar = ttk.Progressbar(self.body, mode="indeterminate"); self.status = self.label("", fg="#1b5e20")
@@ -77,7 +77,7 @@ class App(tk.Tk):
 
     def done_ok(self):
         self.bar.stop(); self.bar.pack_forget()
-        messagebox.showinfo("Cài đặt xong", "Đã cài đặt và ghép đôi thành công.\n\nSau khoảng 1 phút, biểu tượng OGK sẽ hiện ở khay hệ thống (góc phải thanh tác vụ). Con bấm vào đó, hoặc vào lối tắt 'Hôm nay em đã dùng gì' trên màn hình, để xem chương trình ghi nhận gì.")
+        messagebox.showinfo("Cài đặt xong", "Đã cài đặt và ghép đôi thành công.\n\nSau khoảng 1 phút, biểu tượng OGK sẽ hiện ở khay hệ thống (góc phải thanh tác vụ). Con bấm vào đó, hoặc vào lối tắt 'Hôm nay em đã dùng gì' trên màn hình, để xem chương trình ghi nhận gì.\n\nLƯU Ý AN TOÀN: tài khoản Windows có quyền QUẢN TRỊ được miễn khóa máy/đóng ứng dụng (để bố mẹ không tự khóa mình). Hãy cho con dùng một TÀI KHOẢN THƯỜNG.\nBị khóa không vào được máy? Xem docs/huong-dan/05_GO_KHAN_CAP.md (Safe Mode).")
         self.show_manage()
 
     # ---------------- quản lý ----------------

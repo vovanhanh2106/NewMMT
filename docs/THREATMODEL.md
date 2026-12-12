@@ -2,7 +2,7 @@
 
 Ranh giới tin cậy: (1) máy của trẻ [agent SYSTEM | tray user | **tài khoản trẻ = không tin cậy**], (2) mạng, (3) máy chủ, (4) trình duyệt phụ huynh.
 
-## Bảng STRIDE (19 mối đe dọa)
+## Bảng STRIDE (20 mối đe dọa)
 
 | # | Loại | Mối đe dọa | Tác nhân | Biện pháp trong mã | Rủi ro còn lại |
 |---|---|---|---|---|---|
@@ -25,6 +25,7 @@ Ranh giới tin cậy: (1) máy của trẻ [agent SYSTEM | tray user | **tài k
 | T17 | D | **Gỡ thiết bị/xóa hồ sơ làm máy trẻ bị kẹt luật vĩnh viễn** (agent mất liên lạc nhưng vẫn cưỡng chế) | Lỗi vận hành | Máy chủ trả **HTTP 410 `device_revoked`** (tín hiệu riêng, khác token hết hạn 401) và đẩy tin `released` qua WebSocket ⇒ agent **tự nhả**: hiện thông báo, khôi phục DNS/tường lửa/chính sách trình duyệt, tắt tự khởi động, dừng; khởi động lại thì thoát ngay (`released=true`). Test e2e `test_11` | Máy ngoại tuyến lâu chỉ nhả khi kết nối lại (hoặc hết `offline_max_days` theo chính sách) |
 | T18 | S | **Trẻ giả tín hiệu `released`** để tắt quản lý (dựng máy chủ giả, DNS giả) | Trẻ | Tín hiệu chỉ hợp lệ qua kênh TLS tới máy chủ đã ghim/CA xác thực (T1); trẻ không sửa được hosts/DNS (tài khoản thường) và không đọc được khoá/token | Như T1 khi trẻ có quyền Administrator |
 | T19 | E/R | **Lạm dụng công cụ đặt lại mật khẩu** (`server/reset_password.py`) để chiếm tài khoản phụ huynh hoặc tắt 2FA | Người có quyền dòng lệnh trên máy chủ / kẻ đã chiếm máy chủ | Chỉ chạy được **trên máy chủ** (không có API/web tương ứng); hỏi mật khẩu mới tương tác, kiểm tra độ mạnh như lúc đăng ký; **xóa mọi phiên cũ**, gỡ khóa; ghi nhật ký kiểm toán `password_reset` (actor `admin:cli`); test `TestResetPassword` | Quản trị viên máy chủ vốn là bên được tin cậy; nếu máy chủ bị chiếm thì mọi dữ liệu đã lộ |
+| T20 | D/E | **Phụ huynh tự khóa mình / trẻ dùng quyền quản trị**: agent khóa liên tục tài khoản quản trị (sự cố thực tế khi cài trên tài khoản quản trị buổi tối); ngược lại, trẻ có tài khoản quản trị thì không bị khóa | Lỗi vận hành / Trẻ | **Miễn trừ tài khoản quản trị** (`ServicePlatform.session_exempt`, dựa `NetUserGetInfo.priv`, không phụ thuộc ngôn ngữ Windows; `enforce_admins` để tắt miễn trừ khi thử); **Chế độ thử** chỉ quan sát (`observe_only`); **tệp `STOP`** (chỉ SYSTEM/Administrators tạo được) làm agent tự nhả; tài liệu gỡ khẩn cấp qua Safe Mode; test `test_safety.py` | **Trẻ có quyền quản trị thì không bị kiểm soát** – giả định phạm vi của đề (trẻ dùng tài khoản thường). Tài khoản miền không tra được coi là tài khoản thường |
 
 ## Checklist ASVS (rút gọn, tự đánh giá – điền cột "Đã kiểm chứng" khi nghiệm thu)
 

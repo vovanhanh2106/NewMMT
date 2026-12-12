@@ -27,6 +27,7 @@ class Enforcer:
         self.hashes = hashcache or HashCache()
         self.policy: dict | None = None
         self.released = False          # True khi máy đã được gỡ khỏi quản lý: không cưỡng chế gì nữa
+        self.observe_only = False      # Chế độ thử: tính toán và hiển thị trạng thái nhưng KHÔNG khóa máy, KHÔNG đóng ứng dụng
         self.last_sync_ts: float | None = None
         self.exhausted: frozenset[str] = frozenset()
         self.state, self.reason, self.remaining = "init", "", None
@@ -139,6 +140,12 @@ class Enforcer:
         if self.released:
             self.state, self.reason = "released", ""
             return {"state": "released"}
+        # Tài khoản QUẢN TRỊ đang dùng máy => miễn trừ: không đếm giờ, không khóa, không đóng ứng dụng. Nếu không, người cài đặt (phụ huynh,
+        # thường là quản trị viên) sẽ tự khóa mình ngoài khung giờ và không vào lại được máy. Trẻ phải dùng tài khoản thường (THREATMODEL T20).
+        if getattr(self.plat, "session_exempt", lambda: False)():
+            self.state, self.reason, self.remaining = "exempt", "", None
+            self.grace_until = None; self._locked_episode = None
+            return {"state": "exempt", "killed": []}
         now = self.tg.now()
         for skew in self.tg.pop_tamper():
             self.emit("quota_warning", "clock_changed", abs(skew))
@@ -152,7 +159,7 @@ class Enforcer:
             return {"state": self.state, "killed": killed}
         day = self._day(now)
 
-        if self._fail_mode_check(now):
+        if self._fail_mode_check(now) and not self.observe_only:
             if not self.degraded:
                 self.degraded = True
                 self.notify("Mất liên lạc với máy chủ lâu ngày", "Luật tạm thời " + ("được nới lỏng." if pol.get("fail_mode") == "fail_open" else "khóa máy cho đến khi kết nối lại."), "info")
@@ -173,7 +180,7 @@ class Enforcer:
             for p in procs:
                 sha = self.hashes.get(p.exe)
                 dec: AppDecision = decide_app(p, sha, pol, self.exhausted)
-                if dec.action == "block":
+                if dec.action == "block" and not self.observe_only:
                     if self.plat.kill(p.pid):
                         killed.append(p.name)
                         if now - self._notice_at.get(p.name, 0) > 30:
@@ -206,7 +213,10 @@ class Enforcer:
                           self.force_lock, self.override_until, self.paused_until)
         prev = self.state
         self.remaining, self.reason = v.remaining_sec, v.reason
-        if v.state == "expired":
+        if v.state == "expired" and self.observe_only:
+            self.grace_until = None
+            self.state = "observe"                       # đáng lẽ khóa, nhưng đang ở chế độ thử nên chỉ hiển thị
+        elif v.state == "expired":
             if self.grace_until is None and prev in ("ok", "warn") and v.reason in ("quota", "schedule") and pol.get("grace_sec", 60) > 0:
                 self.grace_until = now + pol["grace_sec"]
                 self.notify("Sắp khóa máy", f"{v.text} Máy sẽ khóa sau {pol['grace_sec']} giây, em hãy lưu bài nhé. Cần giúp đỡ: gọi 111.", "grace")
@@ -239,6 +249,6 @@ class Enforcer:
         return {"state": self.state, "reason": self.reason, "remaining_sec": self.remaining,
                 "used_sec": self.store.usage_get(day, "_total"), "paused": self.paused_until > now,
                 "policy_version": (self.policy or {}).get("version"), "set_by": (self.policy or {}).get("set_by"),
-                "degraded": self.degraded, "pending_events": self.store.pending_events(),
+                "degraded": self.degraded, "observe_only": self.observe_only, "pending_events": self.store.pending_events(),
                 "groups": {g: {"used_sec": int(self.store.usage_get(day, g)), "limit_min": cfg.get("limit_min")}
                            for g, cfg in (self.policy or {}).get("groups", {}).items()}}

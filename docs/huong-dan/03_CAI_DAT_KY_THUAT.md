@@ -65,7 +65,7 @@ Chưa có `.exe`? Dashboard vẫn cho tải **bản dùng script** (`CAI_DAT.bat
 
 ### A5. Chạy kiểm thử
 ```bash
-bash scripts/run_tests.sh      # 112 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
+bash scripts/run_tests.sh      # 126 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
 bash scripts/ui_smoke.sh       # kiểm tra giao diện bằng jsdom (không cần trình duyệt)
 ```
 
@@ -94,7 +94,8 @@ Cần Python 3.11+ (python.org, tick **Add to PATH**), Git, VS Code.
    - Bước 2 *Tạo mã (hiệu lực 10 phút)* → ghi lại mã 8 ký tự.
 2. **Trên máy của trẻ**: chuột phải file zip → *Extract All* (đừng chạy trong zip) → mở thư mục `OGKSetup` → **bấm đúp `OGKSetup.exe`** → bấm *Yes* khi Windows hỏi quyền quản trị.
 3. Trong cửa sổ: nhập **mã ghép** → tích *"Tôi là phụ huynh… đồng ý"* → **Cài đặt**. Thanh tiến trình chạy 8 bước (quyền thư mục, ghép đôi, chép chương trình, dịch vụ, biểu tượng, bộ lọc DNS…). Xong có hộp thoại thông báo.
-   - *Chế độ thử*: tích ô "Chế độ thử" để cài nhưng **chưa đổi DNS/tường lửa** (kiểm tra trước khi bật lọc web).
+   - *Chế độ thử*: tích ô "Chế độ thử" để cài ở dạng **chỉ quan sát**: **không khóa máy, không đóng ứng dụng, không đổi DNS/tường lửa** (kiểm tra trước khi bật cưỡng chế). Cấu hình `observe_only=true`.
+   - **Tài khoản quản trị được miễn** khóa/đóng ứng dụng (cấu hình `enforce_admins=false`). Cho con dùng tài khoản thường. Bị kẹt: xem `docs/huong-dan/05_GO_KHAN_CAP.md`.
 4. ~1 phút sau: biểu tượng **OGK** hiện ở khay hệ thống; lối tắt **"Hôm nay em đã dùng gì"** trên màn hình và Start Menu. Dashboard thấy thiết bị "trực tuyến".
 
 Lưu ý Windows: bản `.exe` chưa **ký số** nên SmartScreen có thể hiện "Windows protected your PC" → *More info* → *Run anyway*; một số phần mềm diệt virus có thể cảnh báo nhầm với chương trình đóng gói PyInstaller (chuyển bản dựng vào danh sách tin cậy khi chạy lab). Muốn **ghim biểu tượng lên thanh tác vụ**: chuột phải lối tắt "Hôm nay em đã dùng gì" → *Pin to taskbar* (Windows không cho chương trình tự ghim).

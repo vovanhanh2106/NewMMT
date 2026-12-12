@@ -37,7 +37,7 @@ def selftest(out: Path | None = None) -> int:
     check("core", lambda: mods("ogk_common.policy", "ogk_agent.runtime", "ogk_agent.setup_core", "ogk_agent.installer_gui", "ogk_agent.tray"))
     check("libs", lambda: mods("psutil", "websockets", "PIL", "pystray", "tkinter"))
     if os.name == "nt":
-        check("pywin32", lambda: mods("win32api", "win32con", "win32process", "win32profile", "win32ts", "win32service", "win32serviceutil", "servicemanager", "win32event"))
+        check("pywin32", lambda: mods("win32api", "win32con", "win32net", "win32netcon", "win32process", "win32profile", "win32ts", "win32service", "win32serviceutil", "servicemanager", "win32event"))
     def classification():
         from ogk_common.classify import load_classification
         n = len(load_classification()); assert n >= 200, f"chỉ có {n} mục (thiếu dữ liệu đóng gói?)"

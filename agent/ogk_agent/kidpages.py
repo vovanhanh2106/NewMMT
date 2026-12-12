@@ -78,7 +78,8 @@ def fmt_min(sec) -> str:
 
 
 STATES = {"ok": ("Đang ổn", "ok"), "warn": ("Sắp hết giờ", "warn"), "grace": ("Hãy lưu bài nhé", "warn"), "locked": ("Máy đang khóa", "bad"),
-          "paused": ("Bố/Mẹ tạm nghỉ luật", "ok"), "degraded_open": ("Chưa nối được máy chủ", "warn"), "no_policy": ("Đang chờ luật từ Bố/Mẹ", "warn")}
+          "paused": ("Bố/Mẹ tạm nghỉ luật", "ok"), "degraded_open": ("Chưa nối được máy chủ", "warn"), "no_policy": ("Đang chờ luật từ Bố/Mẹ", "warn"),
+          "exempt": ("Tài khoản quản trị – không bị khóa", "ok"), "observe": ("Chế độ thử – máy chưa bị khóa", "warn"), "released": ("Đã được gỡ khỏi quản lý", "ok")}
 
 
 def ring(status: dict) -> str:

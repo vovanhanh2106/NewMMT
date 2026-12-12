@@ -11,3 +11,5 @@
 8. Màn hình trẻ: "Ứng dụng này ghi nhận gì về em", "Hôm nay em đã dùng gì", "Ai đã đổi luật". Nút "Xóa toàn bộ dữ liệu của con tôi".
 9. Ngắt mạng/tắt server → agent vẫn đếm giờ; bật lại → đồng bộ không trùng sự kiện.
 10. **Gỡ máy từ xa**: dashboard → *Gỡ máy này* → máy trẻ hiện thông báo, DNS/tường lửa trở lại bình thường, biểu tượng khay biến mất trong vài giây. *Xóa hồ sơ* (nhập lại mật khẩu) → tài khoản của con không đăng nhập được nữa.
+
+> **Lưu ý khi quay video:** các cảnh khóa máy/hạn mức/chặn ứng dụng phải quay trên **tài khoản Windows thường**. Tài khoản quản trị được miễn (tránh tự khóa mình). Chuẩn bị sẵn Safe Mode (`docs/huong-dan/05_GO_KHAN_CAP.md`) khi quay trên máy thật.

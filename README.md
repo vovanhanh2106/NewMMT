@@ -2,7 +2,7 @@
 
 Phần mềm **minh bạch, có sự đồng ý của phụ huynh**, giúp bố mẹ đặt giờ dùng máy, lọc web theo độ tuổi, kiểm soát ứng dụng và xem báo cáo cho máy Windows của con. Không ẩn mình, không ghi bàn phím/màn hình/nội dung: trẻ luôn thấy biểu tượng ở khay hệ thống và xem được phần mềm ghi nhận gì.
 
-> **Trạng thái (bản 1.2):** 112 test tự động đạt trên Linux, gồm kịch bản end-to-end thật (HTTPS ghim chứng chỉ ⇄ agent ⇄ WebSocket ⇄ DNS qua UDP ⇄ gỡ máy từ xa) và kiểm thử giao diện bằng jsdom. Phần chỉ chạy trên Windows (dịch vụ, Tray, khóa máy, tường lửa, đổi DNS, bộ cài `.exe`) **chưa được chạy thử đầy đủ trên Windows thật** – xem [Giới hạn đã biết](#9-giới-hạn-đã-biết) và [`docs/huong-dan/04_KIEM_THU_WINDOWS.md`](docs/huong-dan/04_KIEM_THU_WINDOWS.md).
+> **Trạng thái (bản 1.2):** 126 test tự động đạt trên Linux, gồm kịch bản end-to-end thật (HTTPS ghim chứng chỉ ⇄ agent ⇄ WebSocket ⇄ DNS qua UDP ⇄ gỡ máy từ xa) và kiểm thử giao diện bằng jsdom. Phần chỉ chạy trên Windows (dịch vụ, Tray, khóa máy, tường lửa, đổi DNS, bộ cài `.exe`) **chưa được chạy thử đầy đủ trên Windows thật** – xem [Giới hạn đã biết](#9-giới-hạn-đã-biết) và [`docs/huong-dan/04_KIEM_THU_WINDOWS.md`](docs/huong-dan/04_KIEM_THU_WINDOWS.md).
 
 **Mục lục:** [1. Cài đặt trong 15 phút](#1-cài-đặt-trong-15-phút) · [2. Tài khoản demo](#2-tài-khoản-demo) · [3. Kiểm tra nhanh](#3-kiểm-tra-nhanh-các-yêu-cầu-chính) · [4. Chạy kiểm thử](#4-chạy-kiểm-thử) · [5. Kiến trúc](#5-kiến-trúc) · [6. Cấu trúc thư mục](#6-cấu-trúc-thư-mục) · [7. Cấu hình & lệnh](#7-cấu-hình-và-lệnh-hay-dùng) · [8. Sản phẩm nộp](#8-sản-phẩm-nộp-đối-chiếu-đề-bài) · [9. Giới hạn](#9-giới-hạn-đã-biết) · [10. Pháp lý](#10-pháp-lý-và-đạo-đức) · [Tài liệu](docs/README.md)
 
@@ -15,6 +15,7 @@ Hệ thống gồm **hai phần**: **máy chủ + dashboard** (chạy ở đâu 
 ### Bước 1. Lấy mã nguồn
 ```bash
 git clone <địa chỉ kho> NewMMT && cd NewMMT      # hoặc giải nén NewMMT-main.zip
+scripts\fetch_installer.bat  #Lấy bản .exe
 ```
 
 ### Bước 2. Chạy máy chủ và lấy đường link dashboard
@@ -42,7 +43,7 @@ Mở đường link (trên máy tính hoặc điện thoại), đăng nhập b�
    Nhập mã ghép → (bản .exe: tích đồng ý) → **Cài đặt** (~2 phút).
 3. ~1 phút sau biểu tượng **OGK** hiện ở khay hệ thống; dashboard thấy máy "trực tuyến" và hộp mã tự báo **“Đã ghép đôi”**.
 
-Máy chủ có bản `.exe` hay chưa: `scripts\run_server.bat` / `run_server.sh` in dòng **“Bộ cài cho máy trẻ”**. Muốn có `.exe`: `scripts\fetch_installer.bat` (Windows) hoặc `bash scripts/fetch_installer.sh` (Codespaces) – bản `.exe` do GitHub Actions dựng – rồi **tải lại bộ cài**. Lần đầu nên dùng **Chế độ thử** (chưa đổi DNS/tường lửa). Từng bước chi tiết: [`docs/huong-dan/01_PHU_HUYNH.md`](docs/huong-dan/01_PHU_HUYNH.md). Cài bằng PowerShell, gỡ cài đặt, sự cố: [`docs/huong-dan/03_CAI_DAT_KY_THUAT.md`](docs/huong-dan/03_CAI_DAT_KY_THUAT.md).
+Máy chủ có bản `.exe` hay chưa: `scripts\run_server.bat` / `run_server.sh` in dòng **“Bộ cài cho máy trẻ”**. Muốn có `.exe`: `scripts\fetch_installer.bat` (Windows) hoặc `bash scripts/fetch_installer.sh` (Codespaces) – bản `.exe` do GitHub Actions dựng – rồi **tải lại bộ cài**. Lần đầu nên dùng **Chế độ thử** (chỉ quan sát: không khóa máy, không chặn, không đổi DNS/tường lửa). Từng bước chi tiết: [`docs/huong-dan/01_PHU_HUYNH.md`](docs/huong-dan/01_PHU_HUYNH.md). Cài bằng PowerShell, gỡ cài đặt, sự cố: [`docs/huong-dan/03_CAI_DAT_KY_THUAT.md`](docs/huong-dan/03_CAI_DAT_KY_THUAT.md).
 
 > Chỉ muốn xem hệ thống phản ứng mà **chưa có máy Windows**? Trong Codespaces: `bash scripts/agent_dev.sh enroll <MÃ>` rồi `bash scripts/agent_dev.sh run` (agent thử, không có Tray/khóa màn hình thật).
 
@@ -63,7 +64,9 @@ Cùng một trang đăng nhập; hệ thống tự nhận vai trò. **Đổi m�
 
 ## 3. Kiểm tra nhanh các yêu cầu chính
 
-Sau khi cài xong agent, đối chiếu đề bài (kịch bản quay video đầy đủ: [`demo/KICH_BAN_DEMO.md`](demo/KICH_BAN_DEMO.md)):
+Sau khi cài xong agent (**không** ở *Chế độ thử*), đối chiếu đề bài (kịch bản quay video đầy đủ: [`demo/KICH_BAN_DEMO.md`](demo/KICH_BAN_DEMO.md)).
+
+> **Làm các thử nghiệm khóa/chặn bằng TÀI KHOẢN WINDOWS THƯỜNG.** Tài khoản quản trị được miễn (để không tự khóa mình) và *Chế độ thử* chỉ quan sát. Bị khóa không vào được máy: [`docs/huong-dan/05_GO_KHAN_CAP.md`](docs/huong-dan/05_GO_KHAN_CAP.md).
 
 | Yêu cầu của đề | Cách thử (~1 phút mỗi mục) | Kết quả mong đợi |
 |---|---|---|
@@ -87,7 +90,7 @@ Danh sách đo trên Windows điền kết quả: [`docs/huong-dan/04_KIEM_THU_W
 ```bash
 bash scripts/run_tests.sh          # Linux/Codespaces — hoặc scripts\run_tests.bat (Windows)
 ```
-Chạy toàn bộ **112 test** (đề yêu cầu ≥ 15 đơn vị + ≥ 5 tích hợp) và lưu kết quả vào `docs/evidence/ket_qua_test.txt` (chụp màn hình nộp kèm). Nhóm test: đơn vị (`test_unit.py`, `test_hardening.py`), tích hợp agent (`test_integration_agent.py`), API máy chủ (`test_server_*.py`, `test_accounts.py`), cài đặt (`test_setup_core.py`) và **hệ thống thật** `test_e2e_live.py` (tự dựng máy chủ HTTPS + agent, in số đo trễ). Giao diện: `bash scripts/ui_smoke.sh` (jsdom, không cần trình duyệt). Dữ liệu kiểm thử tên miền: 50 miền chặn + 20 miền học tập **công khai, an toàn** (`test_acceptance_block_50_allow_20`).
+Chạy toàn bộ **126 test** (đề yêu cầu ≥ 15 đơn vị + ≥ 5 tích hợp) và lưu kết quả vào `docs/evidence/ket_qua_test.txt` (chụp màn hình nộp kèm). Nhóm test: đơn vị (`test_unit.py`, `test_hardening.py`), tích hợp agent (`test_integration_agent.py`), API máy chủ (`test_server_*.py`, `test_accounts.py`), cài đặt (`test_setup_core.py`) và **hệ thống thật** `test_e2e_live.py` (tự dựng máy chủ HTTPS + agent, in số đo trễ). Giao diện: `bash scripts/ui_smoke.sh` (jsdom, không cần trình duyệt). Dữ liệu kiểm thử tên miền: 50 miền chặn + 20 miền học tập **công khai, an toàn** (`test_acceptance_block_50_allow_20`).
 
 Máy chủ dùng FastAPI (xây trên thư viện Starlette); bộ kiểm thử dùng `TestClient` của Starlette để gọi API không cần mở cổng mạng. Cảnh báo `StarletteDeprecationWarning` khi chạy test đến từ thư viện này, không phải từ mã của nhóm, nên đã được ẩn trong `pytest.ini`.
 
@@ -122,7 +125,7 @@ Máy chủ dùng FastAPI (xây trên thư viện Starlette); bộ kiểm thử d
 | `common/` | Gói `ogk_common` dùng chung: lập lịch/hạn mức, chính sách + chữ ký, phân loại tên miền (`data/classification.csv`, 216 mục, 6 nhóm), sự kiện |
 | `server/` | FastAPI: `app.py`, `db.py`, `migrations.py` (3 phiên bản), `security.py`, `reports.py`, `installer_pack.py`; `seed.py`, `migrate.py`, `reset_password.py`, `gen_cert.py` |
 | `dashboard/` | Giao diện phụ huynh + trang của trẻ `/kid` (HTML/JS thuần, CSP chặt) |
-| `tests/` | 112 test (xem mục 4); `tests/ui/` kiểm thử giao diện |
+| `tests/` | 126 test (xem mục 4); `tests/ui/` kiểm thử giao diện |
 | `tools/` | Đo độ trễ DNS, đo CPU/RAM agent, nhập danh sách chặn |
 | `scripts/` | `setup`, `run_server` (in link), `run_server_lan`, `fetch_installer` (`.sh` và `.bat`), `run_tests`, `ui_smoke`, `agent_dev` cho Linux (`.sh`) và Windows (`.bat`) |
 | `installer/dist/` | Nơi đặt `OGKSetup-win64.zip` (không nằm trong git) |
@@ -167,11 +170,11 @@ python tools/measure_dns_latency.py --proxy 127.0.0.1 --proxy-port 5353    # s�
 | Mã agent | `/agent` | ✅ (cần chạy `docs/huong-dan/04_KIEM_THU_WINDOWS.md`) |
 | Mã máy chủ, migration, seed + tài khoản demo | `/server`, mục 2 README | ✅ |
 | Dashboard | `/dashboard` | ✅ |
-| Kiểm thử tự động + ảnh chụp kết quả | `/tests`, `docs/evidence/` | ✅ 112 test; ⬜ nhóm chụp ảnh (`scripts/run_tests.*`) |
+| Kiểm thử tự động + ảnh chụp kết quả | `/tests`, `docs/evidence/` | ✅ 126 test; ⬜ nhóm chụp ảnh (`scripts/run_tests.*`) |
 | Báo cáo chính 20–30 trang | `docs/BaoCao.docx` | ⬜ nhóm viết – khung gợi ý: [`docs/nop-bai/BAO_CAO_DE_CUONG.md`](docs/nop-bai/BAO_CAO_DE_CUONG.md) |
 | Phụ lục kỹ thuật mạng M1–M6 | `docs/BaoCaoKyThuatMang.pdf` | ⬜ điền số đo vào [`docs/BaoCaoKyThuatMang.md`](docs/BaoCaoKyThuatMang.md) rồi xuất PDF |
 | Dữ liệu – mục đích – thời hạn – người xem (+ bản cho trẻ) | [`docs/PRIVACY.md`](docs/PRIVACY.md), [`docs/PRIVACY_TRE_EM.md`](docs/PRIVACY_TRE_EM.md) | ✅ |
-| Mô hình đe dọa STRIDE (≥ 8) + ASVS | [`docs/THREATMODEL.md`](docs/THREATMODEL.md) | ✅ 19 mối đe dọa |
+| Mô hình đe dọa STRIDE (≥ 8) + ASVS | [`docs/THREATMODEL.md`](docs/THREATMODEL.md) | ✅ 20 mối đe dọa |
 | Khai báo dùng AI | [`docs/AI_USAGE.md`](docs/AI_USAGE.md) | ✅ nhóm rà lại cho đúng thực tế |
 | Video demo | `demo/video.mp4` | ⬜ nhóm quay theo [`demo/KICH_BAN_DEMO.md`](demo/KICH_BAN_DEMO.md) |
 | README cài đặt được trong 15 phút | `README.md` (tệp này) | ✅ |
@@ -184,7 +187,7 @@ python tools/measure_dns_latency.py --proxy 127.0.0.1 --proxy-port 5353    # s�
 
 Nêu trung thực theo đề (LO3: phân tích đường vòng và giới hạn). Chi tiết: [`docs/THREATMODEL.md`](docs/THREATMODEL.md), [`docs/BaoCaoKyThuatMang.md`](docs/BaoCaoKyThuatMang.md).
 
-- Không chặn được: truy cập thẳng bằng địa chỉ IP, VPN/Tor, trẻ có quyền Administrator, khởi động từ USB.
+- Không chặn được: truy cập thẳng bằng địa chỉ IP, VPN/Tor, trẻ có quyền Administrator, khởi động từ USB. **Tài khoản quản trị được miễn khóa/chặn ứng dụng** (có chủ đích, tránh tự khóa); trẻ phải dùng tài khoản thường.
 - Chế độ DNS `udp` (dùng khi thử) chừa máy chủ upstream nên đặt DNS 8.8.8.8 vẫn lọt; chế độ `doh` (mặc định khi cài đủ) chặn mọi cổng 53/853.
 - `OGKSetup.exe`: dựng và cài thử tự động trên Windows bằng GitHub Actions nhưng **chưa được người chạy thử trọn vẹn** (UAC, SmartScreen, khóa máy thật, luật tường lửa). Bản chưa ký số nên Windows/diệt virus có thể cảnh báo.
 - Mật khẩu trẻ ≥ 8 ký tự (phụ huynh ≥ 10), không có 2FA cho trẻ; chưa có nút "quên mật khẩu" trên web (dùng `reset_password.py`).

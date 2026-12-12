@@ -47,8 +47,9 @@ class TestInstall(Base):
         self.assertEqual(create[create.index("start=") + 1], "auto"); self.assertTrue(r.find("sc.exe", "failure", "restart/5000"))
         self.assertTrue(r.find("sc.exe", "start")); self.assertTrue(r.find("reg.exe", "OpenGuardKidsTray", "tray"))
         self.assertTrue(r.find("powershell", "WScript.Shell", "Hôm nay em đã dùng gì"))             # lối tắt cho con
-        self.assertTrue(any("Bỏ qua đổi DNS" in s for s in steps))
+        self.assertTrue(any("Chế độ thử" in s for s in steps))
         cfg = C.load_config(); self.assertEqual((cfg["upstream_mode"], cfg["enforce_network"], cfg["released"]), ("doh", False, False))
+        self.assertTrue(cfg["observe_only"])                                           # chế độ thử = chỉ quan sát, không khóa máy
 
     def test_network_enforced_only_after_dns_proxy_answers(self):
         from ogk_agent import netenforce as N
@@ -58,6 +59,12 @@ class TestInstall(Base):
              mock.patch.object(N, "install_dns_firewall", lambda up, mode: calls.append(("fw", mode))):
             SC.install("http://x", "", "ABCDEFGH", runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll)
         self.assertEqual(calls, ["browser", "dns", ("fw", "doh")]); self.assertTrue(C.load_config()["enforce_network"])
+        self.assertFalse(C.load_config()["observe_only"])                              # cài đầy đủ: cưỡng chế thật
+
+    def test_install_removes_stale_stop_file(self):
+        (Path(self.home)).mkdir(parents=True, exist_ok=True); (Path(self.home) / "STOP").write_text("x")
+        SC.install("http://x", "", "ABCDEFGH", skip_network=True, runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll)
+        self.assertFalse((Path(self.home) / "STOP").exists())                          # nếu không, agent mới sẽ nhả ngay
 
     def test_dns_not_touched_when_proxy_not_ready(self):
         from ogk_agent import netenforce as N

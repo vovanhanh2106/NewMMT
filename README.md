@@ -15,7 +15,7 @@ Hệ thống gồm **hai phần**: **máy chủ + dashboard** (chạy ở đâu 
 ### Bước 1. Lấy mã nguồn
 ```bash
 git clone <địa chỉ kho> NewMMT && cd NewMMT      # hoặc giải nén NewMMT-main.zip
-scripts\fetch_installer.bat  #Lấy bản .exe
+scripts\fetch_installer.bat  #Lấy file OGKSetup.exe (OGKSetup-win64.zip)
 ```
 
 ### Bước 2. Chạy máy chủ và lấy đường link dashboard
@@ -23,7 +23,7 @@ scripts\fetch_installer.bat  #Lấy bản .exe
 | Cách | Khi nào dùng | Lệnh |
 |---|---|---|
 | **A. GitHub Codespaces** (không cần cài gì, ~8 phút) | Có tài khoản GitHub; muốn link dùng được từ điện thoại/Internet | Tạo Codespace từ kho (nút **Code → Codespaces → Create**), mở Terminal rồi: `bash scripts/run_server.sh` |
-| **B. Windows + VS Code** (~12 phút) | Máy Windows có Python 3.11+ (tick *Add to PATH*) và Git | `scripts\setup.bat` rồi `scripts\run_server.bat` (thêm `lan` để điện thoại cùng Wi‑Fi mở được) |
+| **B. Windows + VS Code** (~12 phút) | Máy Windows có Python 3.11+ (tick *Add to PATH*) và Git | `scripts\setup.bat` rồi `scripts\run_server.bat` (thêm `lan` ở cuối để điện thoại cùng Wi‑Fi mở được: `scripts\run_server.bat lan`) |
 | Linux / macOS | | `bash scripts/setup.sh` rồi `OGK_LOCAL=1 bash scripts/run_server.sh` |
 
 Terminal in ra **khung `LINK DASHBOARD`** với đường link (Codespaces: `https://<tên>-8000.app.github.dev`; Windows: `http://127.0.0.1:8000`) và tạo sẵn tài khoản demo (mục 2). **Giữ terminal mở.** Chi tiết, cách lấy lại link, mở cổng công khai, xử lý lỗi: [`docs/huong-dan/02_LAY_LINK.md`](docs/huong-dan/02_LAY_LINK.md).

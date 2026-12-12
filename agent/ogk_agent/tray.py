@@ -46,7 +46,7 @@ class Tray:
         while True:
             try:
                 out = self._call("POST", "/api/tray/ping", {"idle": idle_seconds(), "locked": workstation_locked()})
-                if "lock" in out.get("commands", []):
+                if any(c == "lock" or (isinstance(c, dict) and (c.get("cmd") == "lock" or c.get("type") == "lock" or c.get("kind") == "lock")) for c in out.get("commands", [])):
                     ctypes.windll.user32.LockWorkStation()
                 with self.lock: self.notices += out.get("notices", [])
                 self.status = self._call("GET", "/api/status")
@@ -101,4 +101,13 @@ class Tray:
 
 
 def main():
+    import ctypes
+    _h_mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\OpenGuardKidsTray_SingleInstance")
+    if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+        return
+
     Tray().run()
+
+
+if __name__ == "__main__":
+    main()

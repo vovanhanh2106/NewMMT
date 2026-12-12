@@ -1,4 +1,4 @@
-# OpenGuard Kids – cài đặt agent (chạy bằng PowerShell "Run as Administrator").
+﻿# OpenGuard Kids – cài đặt agent (chạy bằng PowerShell "Run as Administrator").
 # Điều kiện: Windows 10/11 x64, Python 3.11+, tài khoản của trẻ KHÔNG thuộc nhóm Administrators.
 param([Parameter(Mandatory)][string]$Server, [Parameter(Mandatory)][string]$Pin, [Parameter(Mandatory)][string]$Code)
 $ErrorActionPreference = "Stop"
@@ -9,6 +9,7 @@ New-Item -ItemType Directory -Force $data | Out-Null
 icacls $data /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" "Users:(OI)(CI)RX" | Out-Null
 python -m venv "$data\venv"
 & "$data\venv\Scripts\pip.exe" install -r "$PSScriptRoot\requirements.txt"
+& "$data\venv\Scripts\pip.exe" install --no-deps "$PSScriptRoot"
 $py = "$data\venv\Scripts\python.exe"
 & $py -m ogk_agent enroll --server $Server --pin $Pin --code $Code
 & $py -m ogk_agent service install
@@ -19,3 +20,4 @@ Set-ItemProperty -Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run" -Na
 & $py -c "from ogk_agent import netenforce as N, config as C; N.set_browser_doh_policies(); N.set_dns_to_loopback(); N.install_dns_firewall(C.load_config()['upstream'])"
 Start-Service OpenGuardKids
 Write-Host "Đã cài đặt. Hãy báo cho con biết: biểu tượng OGK ở khay hệ thống cho em xem chương trình ghi nhận gì."
+

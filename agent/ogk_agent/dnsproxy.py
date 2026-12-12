@@ -1,6 +1,6 @@
 """DNS proxy cục bộ 127.0.0.1:53 (UDP). Đường đi gói tin: stub resolver -> proxy -> DnsFilter -> upstream/NXDOMAIN (M1)."""
 from __future__ import annotations
-import logging, random, socket, threading
+import logging, os, random, socket, threading
 from concurrent.futures import ThreadPoolExecutor
 from . import dnspacket as P
 from .dnsfilter import DnsFilter
@@ -22,9 +22,6 @@ class DnsProxy:
         except ValueError:
             return None
         policy = self.get_policy()
-        if q.qtype not in (P.A, P.AAAA) and policy is not None:
-            # loại bản ghi khác (MX, TXT, HTTPS…) vẫn phải qua bộ lọc theo tên
-            pass
         dec = self.flt.decide(q.name, policy or {}, self.get_exhausted()) if policy else None
         if dec is None:
             return self._forward(data, q)
@@ -53,15 +50,23 @@ class DnsProxy:
 
     def serve_forever(self):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        if os.name == "nt":
+            try:
+                # Tắt WinError 10054 (ConnectionResetError) trên UDP socket Windows
+                self.sock.ioctl(0x9800000C, False)
+            except Exception:
+                pass
         self.sock.bind((self.host, self.port))
         self.sock.settimeout(0.5)
         while not self._stop.is_set():
             try:
                 data, addr = self.sock.recvfrom(4096)
-            except socket.timeout:
+            except (socket.timeout, ConnectionResetError):
                 continue
             except OSError:
-                break
+                if self._stop.is_set():
+                    break
+                continue
             self.pool.submit(self._work, data, addr)
 
     def _work(self, data, addr):

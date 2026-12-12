@@ -31,3 +31,7 @@ def main(argv):
         servicemanager.Initialize(); servicemanager.PrepareToHostSingle(OGKService); servicemanager.StartServiceCtrlDispatcher()
     else:
         win32serviceutil.HandleCommandLine(OGKService, argv=["ogk"] + argv[1:])
+
+if __name__ == "__main__":
+    main(sys.argv)
+

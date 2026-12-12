@@ -1,4 +1,4 @@
-"""AgentRuntime: lắp ráp mọi thành phần và chạy các luồng (tick 1 s, đồng bộ 60 s, WebSocket, DNS proxy, API cục bộ)."""
+﻿"""AgentRuntime: láº¯p rÃ¡p má»i thÃ nh pháº§n vÃ  cháº¡y cÃ¡c luá»“ng (tick 1 s, Ä‘á»“ng bá»™ 60 s, WebSocket, DNS proxy, API cá»¥c bá»™)."""
 from __future__ import annotations
 import logging, os, threading, time
 from . import config as C
@@ -10,7 +10,7 @@ from .local_api import LocalApi
 from .store import Store
 from .sync import ApiClient, ApiError, ws_loop
 from .timeguard import TimeGuard
-from .upstream import UdpUpstream
+from .upstream import UdpUpstream, DohUpstream
 from .winplatform import ServicePlatform, TrayBridge, has_interactive_user, spawn_tray
 from ogk_common.classify import load_classification
 from ogk_common.policy import verify_envelope
@@ -31,7 +31,7 @@ class AgentRuntime:
         self.client = ApiClient(self.cfg["server_url"], self.cfg["pin_sha256"], self.sec, on_secrets=C.save_secrets) if self.cfg["server_url"] else None
         host = (self.cfg["server_url"].split("//")[-1].split(":")[0]) if self.cfg["server_url"] else ""
         self.dnsfilter = DnsFilter(load_classification(), extra_allow=(host,) if host and not host.replace(".", "").isdigit() else ())
-        self.dns = DnsProxy(self.dnsfilter, UdpUpstream(self.cfg["upstream"]), lambda: self.enforcer.policy,
+        self.dns = DnsProxy(self.dnsfilter, DohUpstream(), lambda: self.enforcer.policy,
                             lambda: self.enforcer.exhausted, self.enforcer.on_dns_decision, port=self.cfg["dns_port"])
         self.local = LocalApi(self, self.cfg["local_port"])
         self.stop = threading.Event()

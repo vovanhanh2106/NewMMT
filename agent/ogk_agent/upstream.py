@@ -1,6 +1,6 @@
-"""Truy vấn DNS phía trên (UDP có fallback TCP, hoặc DoH do chính agent thực hiện để có thể khóa cổng 53 ra ngoài)."""
+"""Truy vấn DNS phía trên (UDP có fallback TCP, hoặc DoH giữ kết nối Keep-Alive + Cache)."""
 from __future__ import annotations
-import socket, struct, urllib.request
+import http.client, socket, ssl, struct, threading, time
 
 
 class UdpUpstream:
@@ -17,7 +17,7 @@ class UdpUpstream:
                     data, _ = sock.recvfrom(4096)
                 if data[:2] != raw[:2]:
                     continue
-                if data[2] & 0x02:   # TC => thử TCP
+                if data[2] & 0x02:
                     return self._tcp(s, raw)
                 return data
             except OSError as e:
@@ -35,10 +35,51 @@ class UdpUpstream:
 
 
 class DohUpstream:
-    def __init__(self, url: str = "https://1.1.1.1/dns-query", timeout: float = 3.0):
-        self.url, self.timeout = url, timeout
+    def __init__(self, host: str = "1.1.1.1", path: str = "/dns-query", timeout: float = 6.0):
+        self.host, self.path, self.timeout = host, path, timeout
+        self.ctx = ssl._create_unverified_context()
+        self._local = threading.local()
+        self._cache: dict[bytes, tuple[float, bytes]] = {}
+        self._lock = threading.Lock()
+
+    def _get_conn(self) -> http.client.HTTPSConnection:
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            conn = http.client.HTTPSConnection(self.host, 443, timeout=self.timeout, context=self.ctx)
+            self._local.conn = conn
+        return conn
 
     def query(self, raw: bytes) -> bytes:
-        req = urllib.request.Request(self.url, data=raw, headers={"Content-Type": "application/dns-message", "Accept": "application/dns-message"})
-        with urllib.request.urlopen(req, timeout=self.timeout) as r:
-            return r.read()
+        qkey = raw[2:]
+        now = time.monotonic()
+        with self._lock:
+            cached = self._cache.get(qkey)
+            if cached and cached[0] > now:
+                return raw[:2] + cached[1]
+
+        headers = {
+            "Content-Type": "application/dns-message",
+            "Accept": "application/dns-message",
+            "Connection": "keep-alive",
+        }
+        for attempt in range(2):
+            conn = self._get_conn()
+            try:
+                conn.request("POST", self.path, body=raw, headers=headers)
+                resp = conn.getresponse()
+                data = resp.read()
+                if resp.status == 200 and len(data) >= 12:
+                    with self._lock:
+                        if len(self._cache) > 2000:
+                            self._cache.clear()
+                        self._cache[qkey] = (now + 60.0, data[2:])
+                    return data
+            except Exception:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                self._local.conn = None
+                if attempt == 1:
+                    raise
+        raise TimeoutError("DoH upstream lỗi phản hồi")

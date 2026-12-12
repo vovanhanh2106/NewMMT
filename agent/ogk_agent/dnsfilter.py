@@ -1,4 +1,4 @@
-"""F2 – Quyết định lọc DNS: miễn chặn (NT6) > DoH/canary > SafeSearch > luật phụ huynh > nhóm phân loại > mặc định."""
+"""F2 – Quyết định lọc DNS: miễn chặn (NT6) > DoH/canary > luật phụ huynh > SafeSearch > nhóm phân loại > mặc định."""
 from __future__ import annotations
 from dataclasses import dataclass
 from ogk_common.domains import host_matches, longest_suffix_lookup, normalize_host, registered_domain
@@ -52,11 +52,7 @@ class DnsFilter:
         if any(host_matches(host, e) for e in (*DOH_ENDPOINTS, *CANARY)):
             return DnsDecision("block", host, dom, "doh", rule="doh_endpoint",
                                reason="Dịch vụ DNS mã hoá bị chặn để bộ lọc hoạt động đúng.")
-        if policy.get("safesearch", True):
-            tgt = SAFESEARCH.get(host)
-            if tgt:
-                return DnsDecision("rewrite", host, dom, target=tgt, rule="safesearch")
-        # luật của phụ huynh: khớp dài nhất thắng
+        # Luật của phụ huynh: khớp dài nhất thắng (ưu tiên trước SafeSearch)
         best = None
         for r in policy.get("domain_rules", []):
             if host_matches(host, r["domain"]) and (best is None or len(r["domain"]) > len(best["domain"])):
@@ -66,6 +62,10 @@ class DnsFilter:
             if best["action"] == "block":
                 d.action, d.reason = "block", best.get("reason") or f"Trang này bị chặn (luật do {best.get('set_by', who)} đặt)."
             return d
+        if policy.get("safesearch", True):
+            tgt = SAFESEARCH.get(host)
+            if tgt:
+                return DnsDecision("rewrite", host, dom, target=tgt, rule="safesearch")
         cat = category_of(host, self.table)
         d.category = cat
         mode = policy.get("categories", {}).get(cat, "allow")

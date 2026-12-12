@@ -44,14 +44,22 @@ def _unprotect(b: bytes) -> bytes:
 
 def save_secrets(sec: dict) -> None:
     f = home() / "secrets.bin"
-    f.write_bytes(_protect(json.dumps(sec).encode()))
+    tmp = home() / "secrets.bin.tmp"
+    tmp.write_bytes(_protect(json.dumps(sec).encode()))
+    os.replace(tmp, f)
     try: os.chmod(f, 0o600)
     except OSError: pass
 
 
 def load_secrets() -> dict:
     f = home() / "secrets.bin"
-    return json.loads(_unprotect(f.read_bytes())) if f.exists() else {}
+    if not f.exists():
+        return {}
+    try:
+        raw = _unprotect(f.read_bytes())
+        return json.loads(raw) if raw else {}
+    except Exception:
+        return {}
 
 
 def policy_key(sec: dict) -> bytes:

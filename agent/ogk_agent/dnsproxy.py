@@ -15,6 +15,9 @@ class DnsProxy:
         self.sock: socket.socket | None = None
         self._stop = threading.Event()
         self.pool = ThreadPoolExecutor(max_workers=16)
+        self.retry_sec = 5.0            # khoảng chờ giữa các lần thử bind lại
+        self.listening = False          # đã bind được cổng chưa
+        self.error = ""                 # lý do nếu chưa bind được (vd. cổng 53 đang bị chương trình khác chiếm)
 
     def handle(self, data: bytes) -> bytes | None:
         try:
@@ -51,10 +54,22 @@ class DnsProxy:
         except Exception:
             return P.build_rcode(q, 2)                      # SERVFAIL
 
+    def _bind(self) -> bool:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.bind((self.host, self.port))
+        except OSError as e:
+            s.close()
+            self.listening, self.error = False, f"Không mở được {self.host}:{self.port}/UDP ({e.strerror or e}). Có thể cổng đang bị chương trình khác chiếm (Docker, WSL, Internet Connection Sharing…)."
+            return False
+        s.settimeout(0.5); self.sock = s; self.listening, self.error = True, ""
+        return True
+
     def serve_forever(self):
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind((self.host, self.port))
-        self.sock.settimeout(0.5)
+        while not self._stop.is_set() and not self._bind():           # trước đây lỗi bind làm luồng chết IM LẶNG => không bao giờ lọc được
+            log.error(self.error)
+            self._stop.wait(self.retry_sec)
+        if self.sock is None: return
         while not self._stop.is_set():
             try:
                 data, addr = self.sock.recvfrom(4096)

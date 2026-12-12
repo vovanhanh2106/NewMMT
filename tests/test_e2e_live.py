@@ -114,6 +114,12 @@ class LiveSystem(unittest.TestCase):
         return cls.parent.post(f"/api/children/{cls.cid}/pairing-code", headers=cls.h).json()["code"]
 
     @classmethod
+    def _agent_status(cls):
+        tok = open(cls.local_token_file).read().strip()
+        c = http.client.HTTPConnection("127.0.0.1", cls.local_port, timeout=2)
+        c.request("GET", "/api/status", headers={"X-OGK-Token": tok}); return json.loads(c.getresponse().read())
+
+    @classmethod
     def _agent_state(cls):
         """Gọi API cục bộ của agent bằng token ở thư mục public (đúng như Tray làm)."""
         try:
@@ -148,9 +154,22 @@ class LiveSystem(unittest.TestCase):
         self.assertTrue(wait_for(lambda: self._devices() and self._devices()[0]["last_seen"] > 0, 15), "chưa thấy nhịp tim\n" + self.log("agent"))
         self.assertIsNotNone(wait_for(lambda: self._agent_state() == "ok", 15), f"agent chưa nhận chính sách (state={self._agent_state()})\n" + self.log("agent"))
 
+    def test_01b_status_exposes_dns_proxy_and_network_state(self):
+        st = self._agent_status()
+        self.assertTrue(st["dns_proxy"]["listening"]); self.assertEqual(st["dns_proxy"]["port"], self.dns_port)
+        self.assertEqual(st["network"]["enabled"], False)                                               # Linux/chế độ thử: không bật tầng mạng
+
     def test_02_dns_blocks_social_with_nxdomain(self):
         rcode, ans = dns_query("m.facebook.com", self.dns_port)
         self.assertEqual((rcode, ans), (3, []))
+
+    def test_02b_dns_query_tool_reports_blocked_and_allowed(self):
+        """Công cụ tools/dns_query.py (dùng khi thử trên Windows) in BI CHAN / CHO PHEP và mã thoát tương ứng."""
+        tool = os.path.join(ROOT, "tools", "dns_query.py")
+        r = subprocess.run([sys.executable, tool, "facebook.com", "--port", str(self.dns_port)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 3); self.assertIn("BI CHAN", r.stdout)
+        r = subprocess.run([sys.executable, tool, "hcmus.edu.vn", "--port", str(self.dns_port)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0); self.assertIn("CHO PHEP", r.stdout)
 
     def test_03_dns_allows_education_and_forwards_upstream(self):
         rcode, ans = dns_query("vietjack.com", self.dns_port)

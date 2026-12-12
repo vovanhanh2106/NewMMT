@@ -1,7 +1,8 @@
 """Kiểm thử các bản vá/bổ sung của phiên bản 1.1: chính sách hỏng, tạm nghỉ dừng lọc DNS, upstream (host:port, DoH giữ kết nối),
 firewall/ACL helper, migration CSDL, TOTP, thư mục public cho Tray, agent từ chối chính sách sai định dạng."""
 import _path  # noqa
-import base64, http.server, json, os, socket, sqlite3, tempfile, threading, unittest
+import base64, http.server, json, os, socket, sqlite3, tempfile, threading, time, unittest
+from unittest import mock
 
 from ogk_agent import dnspacket as P
 from ogk_agent import netenforce as N
@@ -41,6 +42,25 @@ class TestParentPause(unittest.TestCase):
         self.assertEqual(flt.decide("facebook.com", enf.policy_for_dns()).action, "block")     # hết 15 phút: lọc lại
 
 
+class TestDnsProxyBind(unittest.TestCase):
+    def _proxy(self, port):
+        from ogk_agent.dnsproxy import DnsProxy
+        p = DnsProxy(DnsFilter(load_classification()), UdpUpstream([]), lambda: None, lambda: False, port=port); p.retry_sec = 0.2
+        return p
+
+    def test_bind_failure_is_reported_and_retried_until_port_is_free(self):
+        blocker = socket.socket(socket.AF_INET, socket.SOCK_UDP if hasattr(socket, "SOCK_UDP") else socket.SOCK_DGRAM); blocker.bind(("127.0.0.1", 0)); port = blocker.getsockname()[1]
+        p = self._proxy(port); p.start(); time.sleep(0.6)
+        self.assertFalse(p.listening); self.assertIn(str(port), p.error); self.assertIn("chiếm", p.error)          # lỗi RÕ RÀNG thay vì luồng chết im lặng
+        blocker.close(); deadline = time.time() + 5
+        while not p.listening and time.time() < deadline: time.sleep(0.1)
+        self.assertTrue(p.listening); self.assertEqual(p.error, ""); p.stop()
+
+    def test_normal_bind(self):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+        p = self._proxy(port); p.start(); time.sleep(0.4); self.assertTrue(p.listening); p.stop()
+
+
 class TestUpstream(unittest.TestCase):
     def test_split_server(self):
         self.assertEqual(split_server("1.1.1.1"), ("1.1.1.1", 53))
@@ -74,20 +94,47 @@ class TestUpstream(unittest.TestCase):
         httpd.shutdown()
 
 
+def _in(ranges, ip):
+    """ip có nằm trong danh sách dải 'đầu-cuối' (hoặc địa chỉ đơn) không?"""
+    import ipaddress
+    a = ipaddress.ip_address(ip)
+    for r in ranges:
+        lo, _, hi = r.partition("-"); lo = ipaddress.ip_address(lo); hi = ipaddress.ip_address(hi or str(lo))
+        if lo.version == a.version and lo <= a <= hi: return True
+    return False
+
+
 class TestNetEnforceHelpers(unittest.TestCase):
-    def test_doh_mode_blocks_everything_but_loopback(self):
-        import ipaddress
-        nets = [ipaddress.ip_network(x) for x in N.firewall_ranges(["8.8.8.8"], "doh")]
-        for ip in ("8.8.8.8", "1.1.1.1", "192.168.1.1", "2001:4860:4860::8888"):
-            self.assertTrue(any(ipaddress.ip_address(ip) in n for n in nets), f"{ip} phải bị chặn cổng 53 ở chế độ DoH")
-        for ip in ("127.0.0.1", "::1"):
-            self.assertFalse(any(ipaddress.ip_address(ip) in n for n in nets))
+    def test_doh_mode_blocks_everything_but_loopback_with_few_entries(self):
+        rng = N.firewall_ranges(["8.8.8.8"], "doh")
+        self.assertLessEqual(len(rng), 6, "luật firewall phải ngắn: 136 dải CIDR x 4 luật làm cmdlet chạy hàng phút và cửa sổ cài đặt treo")
+        for ip in ("8.8.8.8", "1.1.1.1", "192.168.1.1", "0.0.0.0", "255.255.255.255", "2001:4860:4860::8888", "::"):
+            self.assertTrue(_in(rng, ip), f"{ip} phải bị chặn cổng 53 ở chế độ DoH")
+        for ip in ("127.0.0.1", "127.255.255.255", "::1"):
+            self.assertFalse(_in(rng, ip), f"{ip} (loopback) phải được chừa cho DNS proxy")
 
     def test_udp_mode_keeps_upstream_reachable(self):
-        import ipaddress
-        nets = [ipaddress.ip_network(x) for x in N.firewall_ranges(["8.8.8.8"], "udp")]
-        self.assertFalse(any(ipaddress.ip_address("8.8.8.8") in n for n in nets))
-        self.assertTrue(any(ipaddress.ip_address("9.9.9.9") in n for n in nets))
+        rng = N.firewall_ranges(["8.8.8.8"], "udp")
+        self.assertFalse(_in(rng, "8.8.8.8")); self.assertTrue(_in(rng, "9.9.9.9")); self.assertTrue(_in(rng, "8.8.8.7")); self.assertTrue(_in(rng, "8.8.8.9"))
+
+    def test_range_format_is_what_powershell_accepts(self):
+        for r in N.firewall_ranges([], "doh"):
+            self.assertRegex(r, r"^[0-9a-f:.]+(-[0-9a-f:.]+)?$")
+
+    def test_failed_powershell_command_raises_instead_of_being_ignored(self):
+        import subprocess
+        bad = subprocess.CompletedProcess([], 1, "", "New-NetFirewallRule : Invalid address")
+        with mock.patch.object(N, "ps", return_value=bad):
+            with self.assertRaises(N.NetEnforceError) as cm: N.ps_ok("x")
+        self.assertIn("Invalid address", str(cm.exception))
+
+    def test_install_firewall_verifies_rule_count(self):
+        import subprocess
+        ok = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(N, "ps_ok", return_value=ok), mock.patch.object(N, "remove_dns_firewall"), mock.patch.object(N, "firewall_rule_count", return_value=2):
+            with self.assertRaises(N.NetEnforceError): N.install_dns_firewall([], "doh")
+        with mock.patch.object(N, "ps_ok", return_value=ok), mock.patch.object(N, "remove_dns_firewall"), mock.patch.object(N, "firewall_rule_count", return_value=4):
+            self.assertIn("4 luật", N.install_dns_firewall([], "doh"))
 
     def test_firefox_policy_merge_keeps_existing_policies(self):
         d = tempfile.mkdtemp(); f = os.path.join(d, "distribution", "policies.json"); os.makedirs(os.path.dirname(f))

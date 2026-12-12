@@ -173,7 +173,7 @@ class TestScriptsAreConsoleSafe(unittest.TestCase):
     def test_console_scripts_are_pure_ascii(self):
         """Console Windows (cmd, font raster) hiển thị tiếng Việt có dấu bị vỡ: các script chạy trong console phải thuần ASCII."""
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for rel in ("agent/install_windows.ps1", "agent/uninstall_windows.ps1", "scripts/run_server.bat", "scripts/setup.bat", "scripts/run_tests.bat", "scripts/fetch_installer.bat", "scripts/run_server_lan.bat"):
+        for rel in ("agent/install_windows.ps1", "agent/uninstall_windows.ps1", "scripts/run_server.bat", "scripts/setup.bat", "scripts/run_tests.bat", "scripts/fetch_installer.bat", "scripts/run_server_lan.bat", "scripts/mo_cong_8000.bat", "scripts/dong_cong_8000.bat", "scripts/agent_dev.bat", "tools/dns_query.py"):
             text = open(os.path.join(root, rel), encoding="utf-8-sig").read()
             bad = sorted({c for c in text if ord(c) > 127})
             self.assertEqual(bad, [], f"{rel} có ký tự không phải ASCII: {bad[:5]}")

@@ -46,7 +46,7 @@ class LocalApi:
             def do_GET(self):
                 if not self._ok(): return self._send(403, {"error": "forbidden"})
                 p = urlparse(self.path).path; rt = api.rt
-                if p == "/api/status": return self._send(200, rt.enforcer.status())
+                if p == "/api/status": return self._send(200, {**rt.enforcer.status(), "network": rt.net_state, "dns_proxy": {"listening": rt.dns.listening, "error": rt.dns.error, "port": rt.dns.port}})
                 if p == "/": return self._send(200, kidpages.home(rt.enforcer.status(), rt.local_requests(), "", rt.audit()), "text/html")
                 if p == "/what": return self._send(200, kidpages.what(), "text/html")
                 if p == "/today": return self._send(200, kidpages.today(rt.summary(), ""), "text/html")

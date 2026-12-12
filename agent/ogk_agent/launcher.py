@@ -4,7 +4,7 @@
     service-run      chạy như dịch vụ Windows (do Service Control Manager gọi)
     tray             biểu tượng khay hệ thống cho trẻ (chạy trong phiên người dùng)
     open             mở trang 'Hôm nay em đã dùng gì' (lối tắt trên Desktop/Start Menu)
-    install | uninstall | selftest   dòng lệnh không giao diện (CI, kiểm thử, cài hàng loạt)
+    install | uninstall | selftest | diag   dòng lệnh không giao diện (CI, kiểm thử, cài hàng loạt)
     <khác>           chuyển sang CLI của ogk_agent (run, enroll, config, status…)
 """
 from __future__ import annotations
@@ -57,7 +57,7 @@ def _headless(argv: list[str]) -> int:
     from . import setup_core as SC
     ap = argparse.ArgumentParser(prog="OGKSetup")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    i = sub.add_parser("install"); i.add_argument("--code", required=True); i.add_argument("--server"); i.add_argument("--pin"); i.add_argument("--dns-mode", default="doh", choices=["doh", "udp"]); i.add_argument("--skip-network", action="store_true")
+    i = sub.add_parser("install"); i.add_argument("--code", required=True); i.add_argument("--server"); i.add_argument("--pin"); i.add_argument("--dns-mode", default="doh", choices=["doh", "udp"]); i.add_argument("--skip-network", action="store_true", help="không bật lọc web (DNS/tường lửa); kéo theo --observe-only nếu không nói khác"); i.add_argument("--observe-only", action="store_true", help="không khóa máy/không đóng ứng dụng (vẫn lọc web nếu không có --skip-network)")
     u = sub.add_parser("uninstall"); u.add_argument("--force", action="store_true"); u.add_argument("--email", default=""); u.add_argument("--password", default=""); u.add_argument("--remove-data", action="store_true")
     a = ap.parse_args(argv)
     log = Path(tempfile.gettempdir()) / "ogk-install.log"; lines: list[str] = []
@@ -65,7 +65,9 @@ def _headless(argv: list[str]) -> int:
     try:
         if a.cmd == "install":
             srv = SC.read_server_json()
-            SC.install(a.server or srv.get("server_url", ""), a.pin if a.pin is not None else srv.get("pin", ""), a.code, dns_mode=a.dns_mode, skip_network=a.skip_network, progress=progress)
+            res = SC.install(a.server or srv.get("server_url", ""), a.pin if a.pin is not None else srv.get("pin", ""), a.code, dns_mode=a.dns_mode, skip_network=a.skip_network, observe_only=True if a.observe_only else None, progress=progress) or {}
+            net = res.get("network")
+            if net is not None and not net.get("ok"): progress("CẢNH BÁO: lọc web chưa bật xong: " + str(net.get("error")))
         else:
             SC.uninstall(a.email, a.password, force=a.force, remove_data=a.remove_data, progress=progress)
         progress("XONG"); return 0
@@ -86,6 +88,12 @@ def main(argv: list[str] | None = None) -> int:
         from .tray import main as tray_main; tray_main(); return 0
     if cmd == "open":
         from .setup_core import open_child_page; return 0 if open_child_page() else 1
+    if cmd == "diag":                                       # bản .exe không có console: ghi ra tệp rồi mở
+        from . import setup_core as SC
+        p = Path(tempfile.gettempdir()) / "ogk-diag.txt"; p.write_text(SC.format_diag(SC.diagnose()), encoding="utf-8")
+        try: os.startfile(str(p))
+        except Exception: pass
+        return 0
     if cmd == "selftest":
         return selftest(Path(argv[1]) if len(argv) > 1 else None)
     if cmd in ("install", "uninstall"):

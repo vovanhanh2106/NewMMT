@@ -88,7 +88,8 @@ Mở thư mục vừa giải nén. Tên tệp cài đặt phụ thuộc vào lo�
 2. Nếu Windows hiện **“Windows protected your PC”** (màu xanh): bấm **More info** → **Run anyway**. (Chương trình chưa có chữ ký số nên Windows cảnh báo, đây là bình thường với bản thử nghiệm.)
 3. Windows hỏi **“Do you want to allow this app to make changes?”**: bấm **Yes** (nhập mật khẩu quản trị nếu được hỏi).
 4. Trong cửa sổ **“Cài OpenGuard Kids lên máy này”**: gõ **mã 8 ký tự** → tích ô **“Tôi là phụ huynh/người giám hộ, đã báo cho con biết và đồng ý”** → bấm **Cài đặt**.
-5. Đợi thanh tiến trình khoảng **1–2 phút**. Khi hiện **“Cài đặt xong”**, bấm **OK**.
+5. Đợi thanh tiến trình khoảng **1–3 phút**. Ở bước cuối (**8/8**), chương trình bật **lọc web** (đổi DNS và tường lửa) — việc này do dịch vụ làm **ở chế độ nền** và cửa sổ chỉ theo dõi, nên **không bị treo**; tối đa khoảng 2 phút rồi hiện kết quả. Hộp thoại cuối cho biết **“Đã bật lọc web”** hay **“Lọc web CHƯA bật xong: <lý do>”** (dịch vụ sẽ tự thử lại). Bấm **OK**.
+6. Sau khi bật lọc web, **đóng hẳn và mở lại trình duyệt** (Chrome/Edge) để luật chặn có hiệu lực.
 
 ### Cách B. Bản script (`CAI_DAT.bat`)
 1. **Bấm đúp** `CAI_DAT.bat`. Windows hỏi quyền quản trị → **Yes**. (Cũng có thể hiện cảnh báo xanh “Windows protected your PC” → **More info** → **Run anyway**.)
@@ -98,7 +99,11 @@ Mở thư mục vừa giải nén. Tên tệp cài đặt phụ thuộc vào lo�
    - **“CAI DAT XONG”** (chữ xanh): thành công. Bấm phím bất kỳ để đóng.
    - **“LOI: …”** (chữ đỏ) và **“CAI DAT CHUA THANH CONG”**: đọc dòng LOI để biết nguyên nhân (thường là chưa cài Python, hoặc mã ghép sai/hết hạn). Sửa rồi chạy lại; hoặc dùng **bản .exe** để khỏi phụ thuộc Python.
 
-**Chỉ muốn thử trước?** Bản .exe: tích ô **“Chế độ thử”**. Bản script: chạy `install_windows.ps1` với `-SkipNetwork` (xem tài liệu kỹ thuật). Ở chế độ thử chương trình chỉ **quan sát**: **không khóa máy, không đóng ứng dụng, không chặn web, không đổi cài đặt mạng**. Khi hài lòng, cài lại **không** dùng chế độ này.
+**Chỉ muốn thử trước?** Cửa sổ cài đặt có **hai ô độc lập**:
+- **“Chỉ quan sát”**: *không khóa máy, không đóng ứng dụng* (nên tích khi thử, nhất là buổi tối). **Vẫn chặn web** nếu ô kia không tích.
+- **“Không bật lọc web”**: không đổi DNS/tường lửa, tức **không chặn web**.
+
+Thử chặn web an toàn: tích ô đầu, **bỏ trống** ô sau — xem [`06_THU_LOC_WEB_AN_TOAN.md`](06_THU_LOC_WEB_AN_TOAN.md). Bản script: `install_windows.ps1` với `-ObserveOnly` (không khóa) và/hoặc `-SkipNetwork` (không lọc web). Khi hài lòng, cài lại **không** tích ô nào.
 
 **Kiểm tra đã cài thành công (cả hai cách):**
 - Khoảng 1 phút sau, ở góc phải thanh tác vụ (gần đồng hồ) có **biểu tượng OGK**. Nếu không thấy, bấm mũi tên ^ để mở thêm biểu tượng ẩn.
@@ -188,6 +193,7 @@ Dữ liệu sử dụng tự xóa sau **90 ngày**.
 | **Tên máy hiện chấm xám trên trang quản lý** | Máy đang tắt hoặc mất mạng. Máy vẫn tuân theo luật đã lưu và sẽ cập nhật khi có mạng. |
 | **Con bị chặn nhầm trang học** | Xem mục *Dùng hằng ngày* (Luật tên miền riêng) hoặc duyệt yêu cầu của con. |
 | **Máy bị khóa / quay về màn hình đăng nhập liên tục, không vào được** | Xem **[Gỡ khẩn cấp](05_GO_KHAN_CAP.md)** (vào Safe Mode, tắt dịch vụ). Thường xảy ra khi cài trên tài khoản quản trị bằng bản cũ (trước v1.2.6) ngoài khung giờ cho phép. |
+| **Đã chặn facebook.com (hoặc trang khác) nhưng vẫn vào được** | 1) Nếu bạn đã tích ô **“Không bật lọc web”** thì không chặn gì → cài lại không tích ô đó. 2) Đóng **hẳn** trình duyệt rồi mở lại; thử cửa sổ ẩn danh. 3) Mở `OGKSetup.exe` (khi đã cài sẽ hiện màn hình quản lý) → bấm **Kiểm tra bộ lọc web**: mục nào ghi **LOI** là chỗ cần sửa (ví dụ *DNS proxy không mở được cổng 53 vì chương trình khác chiếm*). 4) Chụp cửa sổ kết quả gửi người hỗ trợ. |
 | **Mất mạng trên máy con sau khi cài** | Gỡ máy trên trang quản lý, hoặc gỡ cài đặt ngay tại máy (mục trên). Cần hỗ trợ: gửi cho người quản trị tệp `C:\ProgramData\OpenGuardKids\agent.log`. |
 
 **Cần nói chuyện với ai đó về việc con dùng mạng?** Tổng đài quốc gia bảo vệ trẻ em: **111** (miễn phí, 24/7).

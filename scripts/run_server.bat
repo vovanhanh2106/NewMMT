@@ -19,10 +19,13 @@ for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "(Get-NetIPAdd
 if defined LANIP set LINK=http://%LANIP%:8000
 if defined LANIP set OGK_PUBLIC_URL=http://%LANIP%:8000
 if not defined LANIP echo [!] Khong tu tim duoc dia chi IP. Go "ipconfig", lay "IPv4 Address" (vi du 192.168.1.25) roi dung http://192.168.1.25:8000
+netsh advfirewall firewall show rule name="OGK Dashboard 8000" >nul 2>&1
+if errorlevel 1 echo [!] Windows Firewall co the chan dien thoai. Chay MOT LAN: scripts\mo_cong_8000.bat (tu xin quyen quan tri)
 :run
 echo ===========================================================
 echo  LINK DASHBOARD: %LINK%
-if /i "%~1"=="lan" echo  (Dien thoai phai cung Wi-Fi. Neu Windows hoi tuong lua: chon Allow / Cho phep tren mang Private)
+if /i "%~1"=="lan" echo  Dien thoai phai cung Wi-Fi (khong dung 4G, khong dung Wi-Fi khach). Thu mo link tren CHINH may nay truoc.
+if /i "%~1"=="lan" echo  Khong vao duoc tu dien thoai: xem docs\huong-dan\02_LAY_LINK.md muc 'Dien thoai khong mo duoc link'
 echo  Tai khoan demo: xem phan dau cua terminal (phu huynh va tre)
 if exist installer\dist\OGKSetup-win64.zip (echo  Bo cai cho may tre: ban .exe - OGKSetup.exe) else (echo  Bo cai cho may tre: ban script - CAI_DAT.bat. Muon ban .exe: scripts\fetch_installer.bat)
 echo ===========================================================

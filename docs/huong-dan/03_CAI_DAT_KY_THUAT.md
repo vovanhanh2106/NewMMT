@@ -65,7 +65,7 @@ Chưa có `.exe`? Dashboard vẫn cho tải **bản dùng script** (`CAI_DAT.bat
 
 ### A5. Chạy kiểm thử
 ```bash
-bash scripts/run_tests.sh      # 126 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
+bash scripts/run_tests.sh      # 145 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
 bash scripts/ui_smoke.sh       # kiểm tra giao diện bằng jsdom (không cần trình duyệt)
 ```
 
@@ -94,7 +94,7 @@ Cần Python 3.11+ (python.org, tick **Add to PATH**), Git, VS Code.
    - Bước 2 *Tạo mã (hiệu lực 10 phút)* → ghi lại mã 8 ký tự.
 2. **Trên máy của trẻ**: chuột phải file zip → *Extract All* (đừng chạy trong zip) → mở thư mục `OGKSetup` → **bấm đúp `OGKSetup.exe`** → bấm *Yes* khi Windows hỏi quyền quản trị.
 3. Trong cửa sổ: nhập **mã ghép** → tích *"Tôi là phụ huynh… đồng ý"* → **Cài đặt**. Thanh tiến trình chạy 8 bước (quyền thư mục, ghép đôi, chép chương trình, dịch vụ, biểu tượng, bộ lọc DNS…). Xong có hộp thoại thông báo.
-   - *Chế độ thử*: tích ô "Chế độ thử" để cài ở dạng **chỉ quan sát**: **không khóa máy, không đóng ứng dụng, không đổi DNS/tường lửa** (kiểm tra trước khi bật cưỡng chế). Cấu hình `observe_only=true`.
+   - Hai ô **độc lập**: *Chỉ quan sát* (`observe_only=true`: không khóa máy, không đóng ứng dụng) và *Không bật lọc web* (`enforce_network=false`: không đổi DNS/tường lửa). Thử chặn web an toàn = tích *Chỉ quan sát*, không tích *Không bật lọc web* (xem `06_THU_LOC_WEB_AN_TOAN.md`). CLI: `OGKSetup.exe install --observe-only [--skip-network]`; script: `-ObserveOnly` / `-SkipNetwork`.
    - **Tài khoản quản trị được miễn** khóa/đóng ứng dụng (cấu hình `enforce_admins=false`). Cho con dùng tài khoản thường. Bị kẹt: xem `docs/huong-dan/05_GO_KHAN_CAP.md`.
 4. ~1 phút sau: biểu tượng **OGK** hiện ở khay hệ thống; lối tắt **"Hôm nay em đã dùng gì"** trên màn hình và Start Menu. Dashboard thấy thiết bị "trực tuyến".
 
@@ -104,6 +104,28 @@ Lưu ý Windows: bản `.exe` chưa **ký số** nên SmartScreen có thể hi�
 Cần **Python 3.11+** trong PATH (python.org, tick *Add python.exe to PATH*). Python cài **“chỉ cho tôi”** (thư mục `C:\Users\<tên>\AppData\Local\Programs\Python\…`, mặc định của python.org) **dùng được**: script tự **sao chép Python sang `C:\ProgramData\OpenGuardKids\python`** (thư mục được bảo vệ) để dịch vụ SYSTEM và tài khoản của trẻ chạy được. Python từ **Microsoft Store** không dùng được (script báo lỗi rõ ràng).
 
 Giải nén zip → bấm đúp **`CAI_DAT.bat`** → nhập mã ghép. Cửa sổ lệnh hiển thị **tiếng Việt không dấu** (console Windows không hiển thị ổn định chữ có dấu) và kết thúc bằng **“CAI DAT XONG”** hoặc **“LOI: …”**. Tương đương: PowerShell *Run as Administrator* chạy `.\agent\install_windows.ps1 -Server <địa chỉ> [-Pin <ghim>] -Code <mã> [-SkipNetwork]`.
+
+### C2b. Cài trên máy đang chạy máy chủ (thử nghiệm một máy)
+Chạy được, với các lưu ý:
+- **Tài khoản quản trị được miễn khóa/đóng ứng dụng** (xem `05_GO_KHAN_CAP.md`), nhưng **lọc web (DNS) áp dụng cho cả máy**, nên chặn `facebook.com` vẫn thấy hiệu lực trên tài khoản quản trị.
+- Máy chủ và agent cùng máy: agent nối về `http://<IP-LAN>:8000` hoặc `http://127.0.0.1:8000`; dashboard vẫn vào được vì `127.0.0.1` không đi qua DNS.
+- Sau khi bật lọc web, DNS của máy là `127.0.0.1` (dịch vụ OGK). Nếu dịch vụ dừng, máy **mất DNS** cho tới khi gỡ/nhả (xem `05_GO_KHAN_CAP.md`).
+
+### C2c. Lọc web không hoạt động / cài đặt “treo ở 8/8”
+**Kiến trúc từ v1.2.7:** bộ cài chỉ đặt cấu hình rồi **theo dõi**; chính **dịch vụ (SYSTEM)** bật lọc web ở nền theo từng bước có kiểm tra: ① DNS proxy mở được `127.0.0.1:53` → ② truy vấn thử qua proxy thành công → ③ chính sách trình duyệt tắt DoH → ④ DNS của card mạng = `127.0.0.1` → ⑤ 4 luật tường lửa → ⑥ truy vấn thử lại (luật làm hỏng proxy thì **tự gỡ**). Lỗi ở bước nào được ghi vào trạng thái và thử lại mỗi 10 giây; xong thì kiểm lại mỗi 60 giây (DHCP/mạng mới đổi DNS thì đặt lại).
+
+**Chẩn đoán:** mở `OGKSetup.exe` → **Kiểm tra bộ lọc web** (hoặc `python -m ogk_agent diag`, hoặc `OGKSetup.exe diag` ghi `%TEMP%\ogk-diag.txt`). Các dòng và ý nghĩa:
+
+| Dòng báo LOI | Nguyên nhân thường gặp | Cách xử lý |
+|---|---|---|
+| Chế độ: Chế độ thử (chỉ quan sát) | `observe_only=true`: **không khóa/đóng ứng dụng** (vẫn lọc web nếu `enforce_network`). Nếu thấy dòng *Máy đã chuyển DNS* là LOI mà không có lỗi khác: có thể bạn đã tích *Không bật lọc web* | Cài lại không tích ô đó |
+| Dịch vụ đang chạy | Dịch vụ chưa chạy/đã dừng | `services.msc` → OpenGuard Kids Agent → Start; xem `C:\ProgramData\OpenGuardKids\agent.log` |
+| DNS proxy lắng nghe 127.0.0.1:53 | **Cổng 53 bị chương trình khác chiếm** (Docker Desktop, WSL, Internet Connection Sharing, phần mềm DNS khác). Dòng “Ai đang giữ cổng 53” cho biết PID | Tắt chương trình đó (`tasklist /FI "PID eq <PID>"`) rồi dịch vụ tự thử lại sau ≤ 5 giây |
+| Máy đã chuyển DNS sang 127.0.0.1 | Chưa kịp, hoặc proxy không ra được Internet (upstream) | Đợi 1–2 phút; kiểm tra mạng; xem lỗi kèm theo |
+| Tường lửa chặn DNS ngoài (4 luật) | `New-NetFirewallRule` lỗi (thông điệp lỗi hiện kèm) | DNS vẫn lọc qua proxy nhưng ứng dụng tự đặt DNS riêng (vd. 8.8.8.8) vẫn lọt; gửi thông điệp lỗi cho người hỗ trợ |
+| facebook.com → CHO PHÉP | Luật chặn chưa được áp dụng cho hồ sơ này (xem **Lọc web** trên dashboard), hoặc đã tích *Không bật lọc web* | Kiểm tra luật; bấm *Thử một tên miền* trên dashboard |
+
+Kiểm tay: `nslookup facebook.com 127.0.0.1` → với tên bị chặn phải ra **Non-existent domain**. Sau đó **đóng hẳn trình duyệt**, chạy `ipconfig /flushdns`, thử cửa sổ ẩn danh. Chrome/Edge bật “Use secure DNS” sẽ bỏ qua DNS máy: dịch vụ đặt chính sách tắt tính năng này, cần mở lại trình duyệt.
 
 ### C3. Gỡ cài đặt
 - **Từ dashboard (khuyến nghị)**: **Thiết bị → Gỡ máy này** (hoặc nút *Gỡ* ở trang chủ). Máy đang bật và có mạng sẽ **tự nhả trong vài giây**: hiện thông báo cho con, trả DNS/tường lửa/chính sách trình duyệt, tắt tự khởi động, biểu tượng khay biến mất. Máy đang tắt/ngoại tuyến sẽ nhả ngay khi kết nối lại.

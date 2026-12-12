@@ -42,6 +42,8 @@ class AgentRuntime:
         self.enforcer.released = self.released
         self.enforcer.observe_only = bool(self.cfg.get("observe_only"))
         self._releasing = False
+        self.net_state = {"enabled": bool(self.cfg.get("enforce_network")) and os.name == "nt", "phase": "idle", "proxy": False, "browser": False,
+                          "dns": False, "firewall": False, "error": "", "updated": 0.0}
         self._tray_fail = 0
         self._tray_since = time.monotonic()
         self._load_cached_policy()
@@ -182,18 +184,58 @@ class AgentRuntime:
                 log.error("Không hiển thị được biểu tượng khay – agent tự dừng (NT1)")
                 self.stop.set()
 
-    # ---------- giữ cấu hình DNS (chỉ khi cài thật: config enforce_network=true) ----------
-    def _net_watchdog(self):
-        """Mạng mới/DHCP có thể ghi đè DNS về router => bộ lọc bị bỏ qua. Mỗi 60 s kiểm tra, nếu lệch thì đặt lại và ghi sự kiện."""
+    # ---------- bật + giữ lọc web ở tầng mạng (chỉ khi cài đầy đủ: config enforce_network=true, chỉ Windows) ----------
+    def _dns_selfcheck(self, timeout: float = 4.0) -> bool:
+        """DNS proxy có trả lời một truy vấn thật không (cả phía upstream)? Chỉ khi có mới được đổi DNS của máy, để không làm trẻ mất mạng."""
+        from .setup_core import wait_dns_ready
+        return wait_dns_ready(self.cfg.get("dns_port", 53), timeout=timeout)
+
+    def _net_guard_step(self) -> None:
+        """Một vòng: proxy sẵn sàng -> chính sách trình duyệt -> DNS máy = 127.0.0.1 -> luật tường lửa; mỗi bước được KIỂM LẠI và lỗi được ghi vào
+        net_state (hiện ở /api/status và công cụ 'Kiểm tra bộ lọc web'). Trước đây bộ cài tự chạy các lệnh này trong cửa sổ giao diện nên bị treo ở bước 8/8."""
         from . import netenforce as N
-        while not self.stop.wait(60):
-            try:
+        st = self.net_state
+        if self.released or not C.load_config().get("enforce_network"):
+            st.update(enabled=False, phase="off"); return
+        st.update(enabled=True, phase="working")
+        def fail(msg: str):
+            st.update(phase="error", error=msg, updated=time.time()); log.error("lọc web: %s", msg)
+        try:
+            if not self.dns.listening:
+                return fail(self.dns.error or "DNS proxy chưa chạy.")
+            if not self._dns_selfcheck():
+                st["proxy"] = False
+                return fail("DNS proxy không trả lời truy vấn thử (máy chưa ra được Internet qua upstream?) nên CHƯA đổi DNS của máy.")
+            st["proxy"] = True
+            if not st["browser"]:
+                try: N.set_browser_doh_policies(); st["browser"] = True
+                except Exception as e: log.warning("chính sách trình duyệt: %s", e)               # không chí mạng
+            was_ok = st["dns"]
+            if not N.dns_is_loopback():
+                N.set_dns_to_loopback()
+                if was_ok:
+                    self.enforcer.emit("quota_warning", "dns_changed"); log.warning("DNS bị đổi khỏi 127.0.0.1 – đã đặt lại")
                 if not N.dns_is_loopback():
-                    N.set_dns_to_loopback()
-                    self.enforcer.emit("quota_warning", "dns_changed")
-                    log.warning("DNS bị đổi khỏi 127.0.0.1 – đã đặt lại")
-            except Exception:
-                log.exception("net watchdog")
+                    st["dns"] = False
+                    return fail("Không đặt được DNS của card mạng về 127.0.0.1.")
+            st["dns"] = True
+            if not N.firewall_installed():
+                t0 = time.monotonic(); detail = N.install_dns_firewall(self.cfg["upstream"], self.cfg["upstream_mode"])
+                log.info("tường lửa: %s (%.1fs)", detail, time.monotonic() - t0)
+                if not self._dns_selfcheck():                                                     # luật làm hỏng chính DNS proxy => gỡ ngay
+                    N.remove_dns_firewall(); st["firewall"] = False
+                    return fail("Luật tường lửa làm DNS proxy ngừng hoạt động nên đã được gỡ (DNS vẫn lọc, nhưng ứng dụng đặt DNS riêng vẫn lọt).")
+            st["firewall"] = True
+            st.update(phase="ok", error="", updated=time.time())
+        except Exception as e:
+            fail(f"{type(e).__name__}: {e}")
+
+    def _net_guard(self):
+        interval = 3
+        while not self.stop.wait(interval):
+            try: self._net_guard_step()
+            except Exception: log.exception("net guard")
+            interval = 60 if self.net_state["phase"] == "ok" else 10
 
     # ---------- chạy ----------
     def run(self):
@@ -206,7 +248,7 @@ class AgentRuntime:
         self.local.start(); self.dns.start()
         threading.Thread(target=self._sync_loop, daemon=True, name="ogk-sync").start()
         if self.cfg.get("enforce_network") and os.name == "nt":
-            threading.Thread(target=self._net_watchdog, daemon=True, name="ogk-net").start()
+            threading.Thread(target=self._net_guard, daemon=True, name="ogk-net").start()
         if self.client:
             threading.Thread(target=ws_loop, args=(self.client, self.handle_message, self.stop), daemon=True, name="ogk-ws").start()
         self.platform.notify("OpenGuard Kids đang chạy", "Chương trình giúp em dùng máy an toàn. Em bấm vào biểu tượng để xem nó ghi gì nhé.", "info")

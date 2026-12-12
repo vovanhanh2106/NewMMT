@@ -10,7 +10,7 @@ Báo cáo là sản phẩm của nhóm; đây chỉ là khung và chỗ lấy t�
 | 4. Thiết kế & hiện thực | Bộ lập lịch/hạn mức, chống chỉnh đồng hồ, DNS proxy, phân loại, kiểm soát ứng dụng | `common/`, `agent/` | 6 |
 | 5. Bảo mật | STRIDE, kẻ tấn công là trẻ, stalkerware, ACL/`public\`, ghim chứng chỉ | `THREATMODEL.md` | 4 |
 | 6. Kỹ thuật mạng | M1–M6 có số liệu đo | `BaoCaoKyThuatMang.md` | 4 |
-| 7. Kiểm thử | 126 test, e2e, ảnh chụp, bảng 50+20 tên miền, kết quả `docs/huong-dan/04_KIEM_THU_WINDOWS.md` | `tests/`, `docs/evidence/` | 3 |
+| 7. Kiểm thử | 145 test, e2e, ảnh chụp, bảng 50+20 tên miền, kết quả `docs/huong-dan/04_KIEM_THU_WINDOWS.md` | `tests/`, `docs/evidence/` | 3 |
 | 8. Pháp lý – đạo đức | Nghị định 13/2023/NĐ-CP, minh bạch với trẻ, giới hạn | `PRIVACY*.md` | 2 |
 | 9. Hạn chế & hướng phát triển | Mục 4 của `docs/nop-bai/DANH_GIA_DO_AN.md` | | 1 |
 | 10. Phân công & % đóng góp, khai báo AI | Tự viết; `AI_USAGE.md` | | 1 |

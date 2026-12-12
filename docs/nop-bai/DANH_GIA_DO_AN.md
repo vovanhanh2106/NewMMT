@@ -32,7 +32,7 @@
 | Cài đặt "trong 15 phút trên máy sạch" | ⚠️→✅ **đơn giản hóa (v1.2)** | Zip do máy chủ trả về + `OGKSetup.exe` có ô nhập mã ghép; không cần Python trên máy trẻ. *Bản dựng `.exe` do GitHub Actions thực hiện – chưa chạy thử trên Windows* |
 | NT1–NT6 Minh bạch, ghép đôi có đồng ý, không ẩn, tắt/gỡ hợp pháp, quyền riêng tư, đường dây 111 | ✅ | `PRIVACY.md`, `PRIVACY_TRE_EM.md`, Tray luôn hiển thị |
 | Migration + seed | ⚠️→✅ **đã bổ sung** | Bản gốc chỉ `create_all`. 1.1: `migrations.py`, `migrate.py`, `seed.py` chạy lặp lại được |
-| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **126 test** (bản gốc 61) + kiểm thử giao diện jsdom |
+| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **145 test** (bản gốc 61) + kiểm thử giao diện jsdom |
 | Mô hình đe dọa ≥ 8 dòng, có kẻ tấn công là trẻ + stalkerware | ✅ | `THREATMODEL.md` (13 dòng) |
 | Báo cáo kỹ thuật mạng (M1–M6) | ⚠️ khung + phân tích có sẵn, **số liệu [ĐIỀN] do nhóm đo** | `BaoCaoKyThuatMang.md`, `tools/`, `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
 | `BaoCao.docx` 20–30 trang, video ≤ 10 phút, ảnh chụp test, bảng đóng góp | ❌ **chưa có – việc của nhóm** | Khung gợi ý: `docs/nop-bai/BAO_CAO_DE_CUONG.md` |
@@ -79,6 +79,14 @@
 |---|---|---|
 | Sau khi cài `OGKSetup.exe` trên **cùng máy với máy chủ** (tài khoản quản trị), máy “khởi động lại liên tục không vào được” | Lỗi **thiết kế của chúng tôi**: khi hết hạn mức/ngoài khung giờ (mặc định 06:00–21:00) agent gọi `WTSDisconnectSession` rồi **lặp lại mỗi 3 giây** trên mọi tài khoản, kể cả quản trị; không có lối thoát. (Mã không có lệnh khởi động lại máy; hiện tượng là phiên đăng nhập bị ngắt liên tục) | (1) **Miễn trừ tài khoản quản trị** mặc định; (2) **Chế độ thử** thật sự chỉ quan sát (không khóa/đóng ứng dụng); (3) tệp **`STOP`** để nhả khẩn cấp; (4) `docs/huong-dan/05_GO_KHAN_CAP.md` (Safe Mode); (5) hộp thoại cuối cài đặt cảnh báo dùng tài khoản thường; (6) 15 test mới `test_safety.py` |
 | Bài học | Tính năng cưỡng chế phải có **lối thoát cho người vận hành** và không được áp dụng lên chính tài khoản quản trị | Ghi thành THREATMODEL T20 và mục “Giới hạn” của README |
+
+## 3a-quater. Lỗi phát hiện khi thử trên máy chạy cả máy chủ (v1.2.7)
+
+| Triệu chứng | Nguyên nhân (đã xác minh trong mã) | Xử lý |
+|---|---|---|
+| `OGKSetup.exe` **treo ở 8/8** dù dashboard thấy máy đã kết nối | Bộ cài tự chạy các lệnh DNS/tường lửa trong tiến trình giao diện; luật firewall liệt kê **136 dải CIDR × 4 luật** (PowerShell chạy hàng phút), kết quả lệnh **không được kiểm tra** | Việc bật lọc web **chuyển sang dịch vụ** (nền, từng bước có kiểm tra, tự thử lại); bộ cài chỉ **theo dõi tiến độ có thời hạn** và không bao giờ ném lỗi/treo; luật firewall dùng **dải ngắn** (4 mục thay vì 136); lệnh PowerShell dùng `$ErrorActionPreference='Stop'` và kiểm số luật |
+| **Chặn facebook.com/vietjack.com không có tác dụng** | Lọc web chỉ hoạt động khi DNS của máy trỏ vào proxy; bước đó nằm sau chỗ treo. Ngoài ra luồng DNS proxy **chết im lặng** nếu không bind được cổng 53 (bị chương trình khác chiếm) | DNS proxy **báo lỗi bind rõ ràng và tự thử lại**; không bao giờ đổi DNS máy khi proxy chưa trả lời; thêm nút **Kiểm tra bộ lọc web** / `diag` chỉ ra từng tầng |
+| Điện thoại không mở được `http://<IP>:8000` | Tường lửa Windows chặn cổng 8000 vào (mạng nhà hay bị gán nhãn Public nên hộp thoại “Allow” không đủ); hoặc cùng Wi‑Fi/AP isolation/IP card ảo | `scripts\mo_cong_8000.bat` / `dong_cong_8000.bat`; `run_server.bat lan` kiểm tra luật và nhắc; bảng xử lý 6 bước trong `02_LAY_LINK.md` |
 
 ## 3b. Lựa chọn thiết kế cho đợt nâng cấp 1.2 (đối chiếu với đề)
 

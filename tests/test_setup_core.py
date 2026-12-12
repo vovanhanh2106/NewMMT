@@ -51,27 +51,65 @@ class TestInstall(Base):
         cfg = C.load_config(); self.assertEqual((cfg["upstream_mode"], cfg["enforce_network"], cfg["released"]), ("doh", False, False))
         self.assertTrue(cfg["observe_only"])                                           # chế độ thử = chỉ quan sát, không khóa máy
 
-    def test_network_enforced_only_after_dns_proxy_answers(self):
+    def test_full_install_leaves_network_work_to_the_service_and_never_blocks(self):
+        """Bộ cài KHÔNG tự chạy lệnh DNS/tường lửa (trước đây gây treo ở 8/8): chỉ đặt enforce_network và theo dõi tiến độ."""
         from ogk_agent import netenforce as N
-        calls = []
-        with mock.patch.object(SC, "wait_dns_ready", return_value=True), \
-             mock.patch.object(N, "set_browser_doh_policies", lambda: calls.append("browser")), mock.patch.object(N, "set_dns_to_loopback", lambda: calls.append("dns")), \
-             mock.patch.object(N, "install_dns_firewall", lambda up, mode: calls.append(("fw", mode))):
-            SC.install("http://x", "", "ABCDEFGH", runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll)
-        self.assertEqual(calls, ["browser", "dns", ("fw", "doh")]); self.assertTrue(C.load_config()["enforce_network"])
-        self.assertFalse(C.load_config()["observe_only"])                              # cài đầy đủ: cưỡng chế thật
+        msgs = []
+        with mock.patch.object(SC, "wait_network", return_value={"ok": True, "error": ""}) as w, \
+             mock.patch.object(N, "set_dns_to_loopback") as a, mock.patch.object(N, "install_dns_firewall") as b, mock.patch.object(N, "set_browser_doh_policies") as c:
+            res = SC.install("http://x", "", "ABCDEFGH", runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll, progress=msgs.append)
+        for m in (a, b, c): m.assert_not_called()
+        w.assert_called_once(); self.assertEqual(res["network"], {"ok": True, "error": ""})
+        cfg = C.load_config(); self.assertTrue(cfg["enforce_network"]); self.assertFalse(cfg["observe_only"])      # cưỡng chế thật; dịch vụ sẽ bật DNS/tường lửa
+
+    def test_install_succeeds_even_if_network_not_ready(self):
+        with mock.patch.object(SC, "wait_network", return_value={"ok": False, "error": "cổng 53 bị chiếm"}):
+            res = SC.install("http://x", "", "ABCDEFGH", runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll)
+        self.assertFalse(res["network"]["ok"])                                                                    # không ném lỗi, GUI báo cảnh báo
+
+    def test_wait_network_reports_progress_and_returns_ok(self):
+        seq = iter([None, {"dns_proxy": {"listening": False, "error": "cổng 53 bị chiếm"}}, {"dns_proxy": {"listening": True}, "network": {"phase": "working", "dns": True, "firewall": False}},
+                    {"dns_proxy": {"listening": True}, "network": {"phase": "ok", "dns": True, "firewall": True}}])
+        msgs = []; t = {"now": 0.0}
+        res = SC.wait_network(msgs.append, timeout=60, status_fn=lambda: next(seq), sleep=lambda s: t.update(now=t["now"] + s), clock=lambda: t["now"])
+        self.assertTrue(res["ok"]); text = "\n".join(msgs)
+        for frag in ("chờ dịch vụ", "cổng 53 bị chiếm", "tường lửa", "Lọc web đã bật"): self.assertIn(frag, text)
+
+    def test_wait_network_times_out_without_raising(self):
+        t = {"now": 0.0}
+        res = SC.wait_network(lambda m: None, timeout=10, poll=2, status_fn=lambda: {"dns_proxy": {"listening": True}, "network": {"phase": "error", "error": "Không đặt được DNS"}},
+                              sleep=lambda s: t.update(now=t["now"] + s), clock=lambda: t["now"])
+        self.assertFalse(res["ok"]); self.assertIn("Không đặt được DNS", res["error"]); self.assertLessEqual(t["now"], 12)
+
+    def test_diagnose_reports_each_layer(self):
+        st = {"state": "exempt", "dns_proxy": {"listening": True, "error": "", "port": 53}, "network": {"phase": "ok", "dns": True, "firewall": False, "browser": True, "error": "x"}}
+        with mock.patch.object(SC, "local_status", return_value=st), mock.patch.object(SC, "_probe", side_effect=lambda n, p: f"{n} -> BỊ CHẶN (NXDOMAIN)"):
+            items = SC.diagnose(FakeRunner())
+        by = {i["name"]: i for i in items}
+        self.assertTrue(by["DNS proxy lắng nghe 127.0.0.1:53"]["ok"]); self.assertFalse(by["Tường lửa chặn DNS ngoài (4 luật)"]["ok"])
+        out = SC.format_diag(items); self.assertIn("[LOI] Tường lửa", out); self.assertIn("facebook.com -> BỊ CHẶN", out)
+        with mock.patch.object(SC, "local_status", return_value=None):
+            self.assertFalse({i["name"]: i for i in SC.diagnose(FakeRunner())}["Agent phản hồi (API cục bộ)"]["ok"])
+
+    def test_observe_only_and_web_filter_are_independent_options(self):
+        """Tổ hợp để thử lọc web ban đêm: KHÔNG khóa máy nhưng VẪN bật lọc web."""
+        with mock.patch.object(SC, "wait_network", return_value={"ok": True, "error": ""}):
+            SC.install("http://x", "", "ABCDEFGH", observe_only=True, runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll)
+        cfg = C.load_config(); self.assertTrue(cfg["observe_only"]); self.assertTrue(cfg["enforce_network"])
+        SC.install("http://x", "", "ABCDEFGH", skip_network=True, observe_only=False, runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll)
+        cfg = C.load_config(); self.assertFalse(cfg["observe_only"]); self.assertFalse(cfg["enforce_network"])              # lọc web tắt nhưng vẫn khóa/chặn ứng dụng
+        SC.install("http://x", "", "ABCDEFGH", skip_network=True, runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll)
+        self.assertTrue(C.load_config()["observe_only"])                                                                     # mặc định cũ: tương thích
+
+    def test_headless_cli_passes_observe_only(self):
+        with mock.patch.object(SC, "read_server_json", return_value={"server_url": "https://s", "pin": ""}), mock.patch.object(SC, "install") as m:
+            launcher.main(["install", "--code", "ABCDEFGH", "--observe-only"])
+        self.assertIs(m.call_args.kwargs["observe_only"], True); self.assertFalse(m.call_args.kwargs["skip_network"])
 
     def test_install_removes_stale_stop_file(self):
         (Path(self.home)).mkdir(parents=True, exist_ok=True); (Path(self.home) / "STOP").write_text("x")
         SC.install("http://x", "", "ABCDEFGH", skip_network=True, runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll)
         self.assertFalse((Path(self.home) / "STOP").exists())                          # nếu không, agent mới sẽ nhả ngay
-
-    def test_dns_not_touched_when_proxy_not_ready(self):
-        from ogk_agent import netenforce as N
-        with mock.patch.object(SC, "wait_dns_ready", return_value=False), mock.patch.object(N, "set_dns_to_loopback") as m:
-            with self.assertRaises(SC.SetupError) as cm:
-                SC.install("http://x", "", "ABCDEFGH", runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll)
-        m.assert_not_called(); self.assertIn("CHƯA đổi DNS", str(cm.exception))                     # tránh làm trẻ mất mạng
 
     def test_validation_errors_are_vietnamese(self):
         for code in ("", "123", "ABCDEFG!", "ABCDEFGHI", "0OIL1234"):

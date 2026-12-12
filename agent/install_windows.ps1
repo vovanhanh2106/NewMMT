@@ -10,6 +10,7 @@ param(
   [Parameter(Mandatory)][string]$Code,
   [string]$Pin = "",
   [ValidateSet("doh", "udp")][string]$DnsMode = "doh",   # doh: chan MOI cong 53 ra ngoai (khuyen nghi) | udp: chua may chu upstream
+  [switch]$ObserveOnly,                                   # KHONG khoa may / KHONG dong ung dung nhung VAN loc web (che do an toan de thu ban dem)
   [switch]$SkipNetwork                                    # CHE DO THU: chi cai dich vu + Tray; KHONG doi DNS/tuong lua, KHONG khoa may, KHONG dong ung dung
 )
 $ErrorActionPreference = "Stop"
@@ -71,7 +72,7 @@ try {
     Run $py $enroll
     if ($DnsMode -eq "doh") { Run $py @("-m", "ogk_agent", "config", "set", "upstream_mode", "doh") }
     if (-not $SkipNetwork) { Run $py @("-m", "ogk_agent", "config", "set", "enforce_network", "true") }
-    if ($SkipNetwork) { Run $py @("-m", "ogk_agent", "config", "set", "observe_only", "true") }      # che do thu: khong khoa may, khong dong ung dung
+    if ($SkipNetwork -or $ObserveOnly) { Run $py @("-m", "ogk_agent", "config", "set", "observe_only", "true") }      # che do thu: khong khoa may, khong dong ung dung
   } finally { Pop-Location }
 
   Step "Cai dich vu Windows (hien trong services.msc, KHONG an)"
@@ -85,15 +86,16 @@ try {
   if ($SkipNetwork) {
     Write-Host "`nDa cai dich vu + Tray o CHE DO THU (-SkipNetwork): chua loc web, chua khoa may, chua dong ung dung." -ForegroundColor Yellow
   } else {
-    Step "Cho DNS proxy san sang roi moi chuyen DNS cua may ve 127.0.0.1 (tranh mat mang)"
+    Step "Bat loc web (DNS + tuong lua): dich vu lam o che do nen, co the mat 1-2 phut"
     $ok = $false
-    for ($i = 0; $i -lt 20 -and -not $ok; $i++) {
-      Start-Sleep -Seconds 1
-      try { Resolve-DnsName -Name "example.com" -Server 127.0.0.1 -DnsOnly -ErrorAction Stop | Out-Null; $ok = $true } catch { }
+    for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
+      Start-Sleep -Seconds 2
+      $dnsOk = [bool](Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.ServerAddresses -contains "127.0.0.1" })
+      $fwOk = @(Get-NetFirewallRule -DisplayName "OGK-Block-DNS" -ErrorAction SilentlyContinue).Count -ge 4
+      if ($dnsOk -and $fwOk) { $ok = $true }
     }
-    if (-not $ok) { throw "DNS proxy 127.0.0.1:53 chua tra loi sau 20 giay. Xem $data\agent.log. CHUA doi DNS cua may." }
-    Push-Location $data
-    try { Run $py @("-c", "from ogk_agent import netenforce as N, config as C; c = C.load_config(); N.set_browser_doh_policies(); N.set_dns_to_loopback(); N.install_dns_firewall(c['upstream'], c['upstream_mode'])") } finally { Pop-Location }
+    if ($ok) { Write-Host "Da bat loc web: DNS cua may = 127.0.0.1 va co luat tuong lua chan DNS ngoai. Hay DONG va MO LAI trinh duyet." -ForegroundColor Green }
+    else { Write-Warning ("Loc web chua bat xong sau 2 phut. Dich vu se tu thu lai. Chay lenh nay de xem nguyen nhan: " + $py + " -m ogk_agent diag") }
   }
   Write-Host "`nDA CAI DAT XONG." -ForegroundColor Green
   Write-Host "Hay bao cho con biet: bieu tuong OGK o khay he thong (goc phai thanh tac vu) cho em xem chuong trinh ghi nhan gi. Doi toi da ~1 phut hoac dang xuat/dang nhap lai tai khoan cua tre de bieu tuong hien."

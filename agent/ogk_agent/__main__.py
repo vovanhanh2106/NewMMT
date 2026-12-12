@@ -25,7 +25,7 @@ def main():
     e.add_argument("--code", required=True, help="mã ghép 8 ký tự (hiệu lực 10 phút)")
     c = sub.add_parser("config", help="xem/đặt cấu hình: config show | config set <khóa> <giá trị>")
     c.add_argument("action", choices=["show", "set"]); c.add_argument("key", nargs="?"); c.add_argument("value", nargs="?")
-    for n in ("run", "tray", "status", "uninstall", "open"): sub.add_parser(n)
+    for n in ("run", "tray", "status", "uninstall", "open", "diag"): sub.add_parser(n)
     s = sub.add_parser("service"); s.add_argument("action", choices=["install", "start", "stop", "remove", "restart"])
     a = ap.parse_args()
 
@@ -61,6 +61,9 @@ def main():
         try: setup_core.uninstall(input("Email phụ huynh: "), getpass.getpass("Mật khẩu phụ huynh: "), progress=print)
         except setup_core.SetupError as e: raise SystemExit(str(e))
         print("Đã gỡ cài đặt. Sự kiện gỡ đã được ghi lại trên máy chủ.")
+    elif a.cmd == "diag":        # chẩn đoán bộ lọc web (dịch vụ, DNS proxy, DNS máy, tường lửa, truy vấn thử)
+        from . import setup_core
+        print(setup_core.format_diag(setup_core.diagnose()))
     elif a.cmd == "open":
         from . import setup_core
         raise SystemExit(0 if setup_core.open_child_page() else "Agent chưa chạy.")

@@ -50,7 +50,7 @@ Chỉ tài khoản **quản trị** tạo được tệp này (tài khoản thư
 | Việc nên làm | Vì sao |
 |---|---|
 | Cho con dùng **tài khoản Windows thường** (không phải quản trị) | Từ v1.2.6 tài khoản **quản trị được miễn** khóa máy/đóng ứng dụng, để bố mẹ không tự khóa mình. Tài khoản thường mới bị áp dụng luật |
-| Lần đầu cài ở **Chế độ thử** | Chế độ thử chỉ quan sát: **không khóa máy, không chặn web/ứng dụng, không đổi DNS** |
+| Lần đầu cài với ô **Chỉ quan sát** (và xem `06_THU_LOC_WEB_AN_TOAN.md`) | Chỉ quan sát: **không khóa máy, không đóng ứng dụng**; web vẫn được chặn nếu không tích *Không bật lọc web* |
 | Thử trên **máy ảo** hoặc máy phụ trước | Máy chính không bị ảnh hưởng nếu có lỗi |
 | Khi thử khóa/hạn mức, đăng nhập bằng **tài khoản thường** | Tài khoản quản trị sẽ **không** bị khóa (đúng thiết kế) nên không thấy hiệu ứng |
 | Muốn thử khóa ngay trên tài khoản quản trị (chỉ để kiểm tra) | `OGKSetup.exe` không có tùy chọn này trên giao diện; dùng `python -m ogk_agent config set enforce_admins true` **và hiểu rủi ro tự khóa** (hãy mở sẵn cách vào Safe Mode) |

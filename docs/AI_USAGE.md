@@ -19,7 +19,7 @@ Nhóm cần bổ sung: những chỗ đã đọc hiểu và sửa, lỗi AI gây
 | Phần | Công cụ | Việc AI làm | Kiểm chứng |
 |---|---|---|---|
 | Rà soát đối chiếu đề bài, `docs/nop-bai/DANH_GIA_DO_AN.md` | Claude | Đọc đề + mã, lập ma trận đáp ứng, liệt kê lỗi | Chạy lại toàn bộ test |
-| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: nay là 126 test (xem bản 1.2), gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
+| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: nay là 145 test (xem bản 1.2), gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
 | README, hướng dẫn cài đặt, Codespaces/VS Code | Claude | Soạn tài liệu | Nhóm làm theo từng bước trên máy thật |
 
 ## Bản 1.2 (tài khoản trẻ, xóa hồ sơ/thiết bị, bộ cài `.exe`, link điện thoại)
@@ -52,3 +52,16 @@ Nhóm cần bổ sung: những chỗ đã đọc hiểu và sửa, lỗi AI gây
 | Phần | Công cụ | Việc AI làm | Kiểm chứng |
 |---|---|---|---|
 | Miễn trừ quản trị, chế độ thử chỉ quan sát, tệp STOP, `05_GO_KHAN_CAP.md` | Claude | Tìm nguyên nhân gốc trong mã (lỗi thiết kế do chính AI/nhóm viết ở bản trước), sửa, viết `test_safety.py` | Logic kiểm bằng test trên Linux (module pywin32 giả); **việc nhận diện quản trị thật bằng `NetUserGetInfo` chưa chạy trên Windows – cần thử theo mục A3 của `04_KIEM_THU_WINDOWS.md`** |
+
+## Bản 1.2.7 (bộ cài treo ở 8/8, lọc web không chặn, link điện thoại)
+
+| Phần | Công cụ | Việc AI làm | Kiểm chứng |
+|---|---|---|---|
+| Chuyển việc bật DNS/tường lửa sang dịch vụ (`_net_guard_step`), `wait_network`, `diagnose`/`diag`, firewall dải ngắn, DNS proxy báo lỗi bind | Claude | Tìm nguyên nhân trong mã, thiết kế lại, viết `test_netguard.py` và test liên quan | Logic kiểm bằng test + mock trên Linux; **cú pháp `New-NetFirewallRule -RemoteAddress a-b` (dải) và hành vi thật trên Windows chưa kiểm chứng – mục A4 của `04_KIEM_THU_WINDOWS.md`** |
+| `mo_cong_8000.bat`, `dong_cong_8000.bat`, bảng xử lý link điện thoại | Claude | Viết script + tài liệu | **Chưa chạy trên Windows** |
+
+## Bản 1.2.8 (tách “chỉ quan sát” khỏi “không lọc web”, thử chặn web an toàn)
+
+| Phần | Công cụ | Việc AI làm | Kiểm chứng |
+|---|---|---|---|
+| Hai ô độc lập khi cài, `agent_dev.bat`, `tools/dns_query.py`, `06_THU_LOC_WEB_AN_TOAN.md` | Claude | Thiết kế + viết mã + test | Test trên Linux (kể cả e2e); **`agent_dev.bat` và giao diện hai ô chưa chạy trên Windows** |

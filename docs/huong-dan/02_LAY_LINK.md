@@ -99,7 +99,7 @@ Trình duyệt tự mở trang đăng nhập. **Link: `http://127.0.0.1:8000`** 
 ```
 scripts\run_server.bat lan
 ```
-Terminal in ra khung `LINK DASHBOARD: http://192.168.x.x:8000` – **đó là link** để gõ trên điện thoại/máy khác (cùng Wi‑Fi). Lần đầu Windows hỏi về **tường lửa**: chọn **Allow access** cho mạng **Private**. Không tự tìm được địa chỉ? Mở cmd gõ `ipconfig`, lấy dòng **IPv4 Address** (ví dụ `192.168.1.25`) rồi dùng `http://192.168.1.25:8000`.
+Terminal in ra khung `LINK DASHBOARD: http://192.168.x.x:8000` – **đó là link** để gõ trên điện thoại/máy khác (cùng Wi‑Fi). **Chạy MỘT LẦN `scripts\mo_cong_8000.bat`** (tự xin quyền quản trị) để Windows Firewall cho phép điện thoại vào cổng 8000 — nhiều mạng Wi‑Fi nhà bị Windows gán nhãn **Public** nên hộp thoại “Allow access” hay không đủ. Muốn đóng lại: `scripts\dong_cong_8000.bat`. Không tự tìm được địa chỉ? Mở cmd gõ `ipconfig`, lấy dòng **IPv4 Address** (ví dụ `192.168.1.25`) rồi dùng `http://192.168.1.25:8000`.
 
 *Giữ cửa sổ lệnh mở* trong lúc dùng; đóng cửa sổ là máy chủ tắt.
 
@@ -115,6 +115,21 @@ Terminal in ra khung `LINK DASHBOARD: http://192.168.x.x:8000` – **đó là li
 - Linux/macOS: `bash scripts/setup.sh` rồi `OGK_LOCAL=1 bash scripts/run_server.sh`.
 
 ---
+
+## Điện thoại không mở được link (cách B)
+
+Thử **theo thứ tự**, dừng ở bước nào làm được:
+
+| # | Kiểm tra | Cách làm / kết quả |
+|---|---|---|
+| 1 | Chính **máy chủ** mở được bằng **địa chỉ LAN** không? | Trên PC, mở trình duyệt gõ `http://192.168.x.x:8000` (đúng địa chỉ in ra, **không** phải `127.0.0.1`). Không vào được → bạn chưa chạy `scripts\run_server.bat lan` (thiếu chữ `lan`) hoặc địa chỉ sai. Xem máy chủ có lắng nghe mọi địa chỉ: `netstat -ano \| findstr :8000` phải có dòng **`0.0.0.0:8000 ... LISTENING`** (nếu là `127.0.0.1:8000` thì mới chỉ nghe nội bộ) |
+| 2 | Điện thoại **cùng Wi‑Fi** với PC? | Tắt **4G/5G**; không dùng Wi‑Fi **khách (Guest)**; một số router bật “AP/Client Isolation” (cô lập thiết bị) làm điện thoại không thấy PC → tắt tính năng đó hoặc dùng Codespaces |
+| 3 | Địa chỉ IP đúng card mạng? | Mở cmd gõ `ipconfig`, lấy **IPv4 Address** của card **Wi‑Fi hoặc Ethernet đang dùng** (script có thể chọn nhầm card ảo như VPN/VMware). Dùng `http://<IPv4>:8000` |
+| 4 | **Windows Firewall** | Chạy **`scripts\mo_cong_8000.bat`** một lần (mở cổng 8000 cho mọi mạng, kể cả nhãn *Public*). Rồi thử lại bước 1 từ điện thoại |
+| 5 | Gõ đúng | Phải là **`http://`** (không `https://`) và có **`:8000`** ở cuối |
+| 6 | Vẫn không được | Dùng **Codespaces** (mục A): link HTTPS dùng được từ mạng bất kỳ, không phụ thuộc router/tường lửa |
+
+*Mẹo:* PC bật máy chủ phải **không ngủ/sleep**; đóng cửa sổ lệnh là máy chủ tắt. Cài **OpenGuard Kids lên chính PC đang chạy máy chủ** vẫn được, nhưng xem *03_CAI_DAT_KY_THUAT.md* mục “Cài trên máy đang chạy máy chủ”.
 
 ## Tài khoản demo (do `seed.py` tạo mỗi lần chạy máy chủ)
 

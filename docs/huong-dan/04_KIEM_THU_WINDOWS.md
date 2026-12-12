@@ -11,7 +11,7 @@ Chuẩn bị: Windows 10/11 x64; máy chủ đang chạy (xem `docs/huong-dan/03
 | E1 | Actions: workflow **build-installer** | Job `build` xanh, selftest `ok`; job `smoke-install` xanh (hoặc ghi lại lý do đỏ) | [ĐIỀN] |
 | E2 | Dashboard → Thiết bị: tải zip, giải nén, bấm đúp `OGKSetup.exe` | Hộp thoại UAC; cửa sổ hiện địa chỉ máy chủ; nút *Cài đặt* **tắt** cho tới khi nhập đủ 8 ký tự + tích đồng ý | [ĐIỀN] |
 | E3 | Nhập mã sai → Cài đặt | Hộp thoại lỗi tiếng Việt ("Mã ghép không đúng…"), chưa thay đổi gì trên máy | [ĐIỀN] |
-| E4 | Tích *Chế độ thử*, nhập mã đúng → Cài đặt | 8 bước chạy xong, hộp thoại "Cài đặt xong"; **DNS máy không đổi**; `services.msc` có **OpenGuard Kids Agent** (Running, Automatic) với đường dẫn `…\ProgramData\OpenGuardKids\app\OGKSetup.exe service-run` | [ĐIỀN] |
+| E4 | Tích **cả hai** ô (*Chỉ quan sát* và *Không bật lọc web*), nhập mã đúng → Cài đặt | 8 bước chạy xong, hộp thoại "Cài đặt xong"; **DNS máy không đổi**; `services.msc` có **OpenGuard Kids Agent** (Running, Automatic) với đường dẫn `…\ProgramData\OpenGuardKids\app\OGKSetup.exe service-run` | [ĐIỀN] |
 | E5 | Đợi ≤ 1 phút với tài khoản thường đang đăng nhập | Biểu tượng OGK ở khay; **bấm trái** mở trang của trẻ; lối tắt "Hôm nay em đã dùng gì" trên Desktop và Start Menu mở được trang; **không có cửa sổ console** | [ĐIỀN] |
 | E6 | Tài khoản thường: mở `C:\ProgramData\OpenGuardKids\secrets.bin`; thử sửa/xóa `…\app\OGKSetup.exe` | Cả hai **bị từ chối** (còn `public\local_token` đọc được) | [ĐIỀN] |
 | E7 | Chạy lại `OGKSetup.exe` khi đã cài | Hiện màn hình quản lý ("đã được cài"), không cài đè | [ĐIỀN] |
@@ -38,16 +38,39 @@ Chuẩn bị: Windows 10/11 x64; máy chủ đang chạy (xem `docs/huong-dan/03
 |---|---|---|---|
 | X1 | Cài **không** ở chế độ thử; đăng nhập **tài khoản quản trị** | **Không bị khóa**; biểu tượng OGK báo “Tài khoản quản trị – không bị khóa”; dashboard trạng thái `exempt` | [ĐIỀN] |
 | X2 | Chuyển sang đăng nhập **tài khoản thường** | Bị khóa trong vài giây (đúng thiết kế) | [ĐIỀN] giây |
-| X3 | Cài lại ở **Chế độ thử**, tài khoản thường | **Không khóa**, không đóng Notepad dù có luật chặn; trạng thái `observe` | [ĐIỀN] |
+| X3 | Cài lại với ô **Chỉ quan sát** (không tích ô còn lại), tài khoản thường | **Không khóa**, không đóng Notepad dù có luật chặn; trạng thái `observe` | [ĐIỀN] |
 | X4 | Tài khoản thường đang bị khóa: vào **Safe Mode** làm theo `05_GO_KHAN_CAP.md` | Gỡ được, khởi động lại bình thường, Internet vẫn dùng được | [ĐIỀN] |
 | X5 | Tạo tệp `C:\ProgramData\OpenGuardKids\STOP` bằng cmd quản trị (dịch vụ đang chạy) | Trong ~1 giây dịch vụ nhả: thông báo, DNS/tường lửa về cũ, dịch vụ Disabled | [ĐIỀN] |
 | X6 | Tài khoản thường thử tạo tệp `C:\ProgramData\OpenGuardKids\STOP` | **Bị từ chối** (thư mục gốc chỉ SYSTEM/Administrators ghi) | [ĐIỀN] |
+
+## A4. Lọc web ở tầng mạng và bộ cài không treo (v1.2.7)
+
+> Cài **không** ở chế độ thử, **trên máy chạy cả máy chủ** (như nhóm đã làm) và trên máy riêng. Dashboard → Lọc web: thêm luật **chặn** `facebook.com` và `vietjack.com`.
+
+| # | Việc làm | Kỳ vọng | Kết quả |
+|---|---|---|---|
+| N1 | Bấm **Cài đặt** và đo thời gian tới khi hiện hộp thoại cuối | **Không treo**; hiện kết quả trong ≤ ~2 phút; dòng tiến trình ở 8/8 cập nhật (“Đang bật DNS và tường lửa…” → “✓ Lọc web đã bật”) | [ĐIỀN] giây |
+| N2 | `Get-NetFirewallRule -DisplayName OGK-Block-DNS` | Có **4** luật; tạo xong nhanh (xem agent.log dòng “tường lửa: 4 luật, 4 dải địa chỉ (x.xs)”) | [ĐIỀN] |
+| N3 | **Đóng hẳn** trình duyệt, mở lại, vào `facebook.com` và `vietjack.com` | Cả hai **bị chặn** (không tải được, thấy thông báo của chương trình) | [ĐIỀN] |
+| N4 | `nslookup facebook.com 127.0.0.1` và `nslookup example.com 127.0.0.1` | facebook: *Non-existent domain*; example: có địa chỉ | [ĐIỀN] |
+| N5 | `OGKSetup.exe` → **Kiểm tra bộ lọc web** | Mọi dòng **OK**; dòng cuối cho biết tiến trình đang giữ cổng 53 | [ĐIỀN] |
+| N6 | Giả lập lỗi: khởi chạy một chương trình chiếm UDP 53 **trước khi** bật dịch vụ (vd. `python -c "import socket;s=socket.socket(2,2);s.bind(('127.0.0.1',53));input()"`) | Diag báo **LOI** “DNS proxy… cổng 53 bị chiếm”; máy **không bị đổi DNS**, không mất mạng; tắt chương trình đó → ≤ 1 phút tự bật lọc web | [ĐIỀN] |
+| N7 | Đặt DNS card mạng thành 8.8.8.8 (Admin), đợi ≤ 60 s | Tự đặt lại `127.0.0.1` | [ĐIỀN] |
+| N8 | Điện thoại cùng Wi‑Fi mở link `http://<IP>:8000` sau `scripts\mo_cong_8000.bat` | Mở được trang đăng nhập; sau `dong_cong_8000.bat` thì không | [ĐIỀN] |
+
+## A5. Thử nhanh không cài (agent_dev.bat) – xem `06_THU_LOC_WEB_AN_TOAN.md`
+
+| # | Việc làm | Kỳ vọng | Kết quả |
+|---|---|---|---|
+| D1 | `scripts\agent_dev.bat enroll <MÃ>` rồi `run` (ban đêm, tài khoản bất kỳ) | Ghép đôi báo AN TOAN; **không khóa máy**, không đổi DNS (`Get-DnsClientServerAddress` không đổi) | [ĐIỀN] |
+| D2 | Thêm luật chặn `facebook.com`; `scripts\agent_dev.bat dns facebook.com` | `BI CHAN (NXDOMAIN)` sau ≤ 60 s (thường vài giây) | [ĐIỀN] |
+| D3 | Xóa luật; chạy lại | `CHO PHEP` | [ĐIỀN] |
 
 ## B. Gỡ từ xa & xóa hồ sơ (tự nhả)
 
 | # | Việc làm | Kỳ vọng | Kết quả |
 |---|---|---|---|
-| R1 | Cài đầy đủ (không *Chế độ thử*). Dashboard → *Gỡ máy này* | Trong vài giây: thông báo cho con, DNS về tự động (`Get-DnsClientServerAddress`), luật `OGK-Block-DNS` mất, dịch vụ **Disabled**, biểu tượng khay biến mất, mạng bình thường | [ĐIỀN] giây |
+| R1 | Cài đầy đủ (không tích ô nào). Dashboard → *Gỡ máy này* | Trong vài giây: thông báo cho con, DNS về tự động (`Get-DnsClientServerAddress`), luật `OGK-Block-DNS` mất, dịch vụ **Disabled**, biểu tượng khay biến mất, mạng bình thường | [ĐIỀN] giây |
 | R2 | Tắt mạng máy trẻ → gỡ máy trên dashboard → bật mạng lại | Máy nhả khi kết nối lại (≤ 1–2 phút) | [ĐIỀN] |
 | R3 | Khởi động lại máy sau R1 | Không còn lọc/khóa; không biểu tượng khay | [ĐIỀN] |
 | R4 | Dashboard → *Xóa hồ sơ* (nhập mật khẩu) với hồ sơ đang có máy | Giống R1; tài khoản trẻ đăng nhập thất bại | [ĐIỀN] |

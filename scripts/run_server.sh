@@ -10,7 +10,21 @@ cd "$(dirname "$0")/.."
 [ "${OGK_LOCAL:-0}" = "1" ] && export OGK_DEV=1
 python server/seed.py                      # seed cần đăng ký tài khoản => chạy TRƯỚC khi tắt đăng ký
 
-if [ -n "${CODESPACE_NAME:-}" ] && [ "${OGK_LOCAL:-0}" != "1" ]; then
+TPID=""
+if [ "${OGK_TUNNEL:-0}" = "1" ] && [ -z "${CODESPACE_NAME:-}" ]; then
+  # Link HTTPS công khai qua Cloudflare (miễn phí, không cần tài khoản). Link ĐỔI mỗi lần chạy.
+  CF="$(command -v cloudflared || true)"
+  if [ -z "$CF" ]; then
+    mkdir -p tools/bin; CF=tools/bin/cloudflared
+    if [ ! -x "$CF" ]; then case "$(uname -m)" in aarch64|arm64) A=arm64;; *) A=amd64;; esac
+      curl -fsSL -o "$CF" "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$A" && chmod +x "$CF" || { echo "Không tải được cloudflared"; exit 1; }; fi
+  fi
+  "$CF" tunnel --no-autoupdate --url http://127.0.0.1:8000 > /tmp/ogk-tunnel.log 2>&1 & TPID=$!
+  URL=""; for i in $(seq 1 40); do URL="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/ogk-tunnel.log 2>/dev/null | head -1 || true)"; [ -n "$URL" ] && break; sleep 1; done
+  [ -n "$URL" ] || { echo "Không lấy được link Cloudflare (xem /tmp/ogk-tunnel.log)"; kill $TPID 2>/dev/null; exit 1; }
+  VIS="Link CÔNG KHAI qua Cloudflare (ai có link cũng mở được trang đăng nhập – hãy đổi mật khẩu demo). Link đổi mỗi lần chạy: tải lại bộ cài."
+  export OGK_ALLOW_REGISTRATION="${OGK_ALLOW_REGISTRATION:-0}" OGK_PUBLIC_URL="$URL"; unset OGK_DEV
+elif [ -n "${CODESPACE_NAME:-}" ] && [ "${OGK_LOCAL:-0}" != "1" ]; then
   URL="https://${CODESPACE_NAME}-8000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
   # Điện thoại/máy trẻ không đăng nhập GitHub => cần cổng ở chế độ Public. Thử tự đặt; nếu token không đủ quyền thì hướng dẫn đặt tay.
   if gh codespace ports visibility 8000:public -c "$CODESPACE_NAME" >/dev/null 2>&1; then VIS="Cổng 8000 đã ở chế độ PUBLIC."
@@ -28,4 +42,5 @@ echo " $VIS"
 echo " Bộ cài .exe cho máy trẻ: $EXE"
 echo "==========================================================="
 # --proxy-headers: nhật ký kiểm toán ghi IP thật của người dùng thay vì IP của proxy Codespaces
-exec uvicorn ogk_server.main:app --app-dir server --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'
+if [ -n "$TPID" ]; then trap 'kill $TPID 2>/dev/null' EXIT; fi
+uvicorn ogk_server.main:app --app-dir server --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'

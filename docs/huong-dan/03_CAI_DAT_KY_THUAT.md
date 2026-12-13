@@ -65,7 +65,7 @@ Chưa có `.exe`? Dashboard vẫn cho tải **bản dùng script** (`CAI_DAT.bat
 
 ### A5. Chạy kiểm thử
 ```bash
-bash scripts/run_tests.sh      # 145 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
+bash scripts/run_tests.sh      # 158 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
 bash scripts/ui_smoke.sh       # kiểm tra giao diện bằng jsdom (không cần trình duyệt)
 ```
 
@@ -121,9 +121,12 @@ Chạy được, với các lưu ý:
 | Chế độ: Chế độ thử (chỉ quan sát) | `observe_only=true`: **không khóa/đóng ứng dụng** (vẫn lọc web nếu `enforce_network`). Nếu thấy dòng *Máy đã chuyển DNS* là LOI mà không có lỗi khác: có thể bạn đã tích *Không bật lọc web* | Cài lại không tích ô đó |
 | Dịch vụ đang chạy | Dịch vụ chưa chạy/đã dừng | `services.msc` → OpenGuard Kids Agent → Start; xem `C:\ProgramData\OpenGuardKids\agent.log` |
 | DNS proxy lắng nghe 127.0.0.1:53 | **Cổng 53 bị chương trình khác chiếm** (Docker Desktop, WSL, Internet Connection Sharing, phần mềm DNS khác). Dòng “Ai đang giữ cổng 53” cho biết PID | Tắt chương trình đó (`tasklist /FI "PID eq <PID>"`) rồi dịch vụ tự thử lại sau ≤ 5 giây |
+| Upstream DNS đang dùng | **DoH tới 1.1.1.1 bị chặn** và/hoặc DNS gốc của máy không trả lời. Dòng kèm lý do (`DoH: …`, `UDP: …`) và danh sách *DNS gốc của máy* | Chế độ `auto` (mặc định từ v1.2.9) tự lùi về UDP; nếu cả hai hỏng thì kiểm tra Internet/router. Bản cũ: xem mục “Sửa tạm” trong `06_THU_LOC_WEB_AN_TOAN.md` |
 | Máy đã chuyển DNS sang 127.0.0.1 | Chưa kịp, hoặc proxy không ra được Internet (upstream) | Đợi 1–2 phút; kiểm tra mạng; xem lỗi kèm theo |
 | Tường lửa chặn DNS ngoài (4 luật) | `New-NetFirewallRule` lỗi (thông điệp lỗi hiện kèm) | DNS vẫn lọc qua proxy nhưng ứng dụng tự đặt DNS riêng (vd. 8.8.8.8) vẫn lọt; gửi thông điệp lỗi cho người hỗ trợ |
 | facebook.com → CHO PHÉP | Luật chặn chưa được áp dụng cho hồ sơ này (xem **Lọc web** trên dashboard), hoặc đã tích *Không bật lọc web* | Kiểm tra luật; bấm *Thử một tên miền* trên dashboard |
+
+**Chế độ upstream (`upstream_mode`)**: `auto` (mặc định khi cài) = DoH trước, tự lùi về DNS gốc của máy rồi 1.1.1.1/8.8.8.8; `doh` = chỉ DoH; `udp` = DNS thường (danh sách `upstream`). Tường lửa ở chế độ `auto`: **mức chặt** (chặn cổng 53/853 tới mọi địa chỉ) chỉ khi DoH đang chạy; nếu DoH hỏng thì **mức vừa** (chừa các DNS đang dùng – ứng dụng đặt DNS riêng trùng các địa chỉ đó vẫn lọt) và tự nâng lên chặt khi DoH hoạt động lại; DoH chết giữa chừng thì tự nới để trẻ không mất mạng.
 
 Kiểm tay: `nslookup facebook.com 127.0.0.1` → với tên bị chặn phải ra **Non-existent domain**. Sau đó **đóng hẳn trình duyệt**, chạy `ipconfig /flushdns`, thử cửa sổ ẩn danh. Chrome/Edge bật “Use secure DNS” sẽ bỏ qua DNS máy: dịch vụ đặt chính sách tắt tính năng này, cần mở lại trình duyệt.
 

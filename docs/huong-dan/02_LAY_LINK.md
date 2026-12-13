@@ -116,12 +116,30 @@ Terminal in ra khung `LINK DASHBOARD: http://192.168.x.x:8000` – **đó là li
 
 ---
 
+## C. Link HTTPS công khai qua Cloudflare (miễn phí, không cần tài khoản, không cần cùng Wi‑Fi)
+
+Dùng khi điện thoại không vào được link mạng nội bộ (tường lửa, router cô lập thiết bị, khác mạng) mà bạn không dùng Codespaces.
+
+```
+scripts\run_server.bat tunnel          (Linux/macOS: OGK_TUNNEL=1 bash scripts/run_server.sh)
+```
+Lần đầu script **tự tải `cloudflared`** (~30 MB, vào `tools\bin\`) rồi mở một cửa sổ nhỏ chạy đường hầm. Sau tối đa 40 giây terminal in **`LINK DASHBOARD: https://<ba-từ-ngẫu-nhiên>.trycloudflare.com`** — mở link đó trên **bất kỳ thiết bị nào** (kể cả 4G).
+
+| Lưu ý | Chi tiết |
+|---|---|
+| **Công khai** | Ai có link đều thấy trang đăng nhập. Script tự **tắt đăng ký tài khoản mới** và dùng cookie HTTPS an toàn. Hãy **đổi mật khẩu demo** (đặt `OGK_SEED_PASSWORD`, `OGK_SEED_KID_PASSWORD` trước lần chạy seed đầu) |
+| **Link đổi mỗi lần chạy** | Đóng terminal/cửa sổ tunnel là link hết hạn; lần sau là link khác. **Tải lại bộ cài** từ dashboard; máy trẻ đã cài bằng link cũ sẽ **không đồng bộ được** nữa (vẫn tuân theo luật đã lưu, xem ngoại tuyến). Phù hợp để **thử/demo**, không phải để dùng lâu dài |
+| Bộ cài dùng link nào | Bộ cài tải về chứa đúng link Cloudflare đang chạy (`OGK_PUBLIC_URL`), nên máy trẻ ở mạng khác vẫn ghép được; không cần ghim chứng chỉ vì chứng chỉ HTTPS là thật |
+| Không lấy được link | Mạng chặn Cloudflare → xem `%TEMP%\ogk-tunnel.log`; hoặc tải `cloudflared-windows-amd64.exe` thủ công từ trang phát hành của Cloudflare, đổi tên thành `cloudflared.exe` và đặt vào `tools\bin\` |
+| Muốn link cố định | Cần tài khoản Cloudflare + tên miền (named tunnel): ngoài phạm vi tài liệu này |
+
 ## Điện thoại không mở được link (cách B)
 
 Thử **theo thứ tự**, dừng ở bước nào làm được:
 
 | # | Kiểm tra | Cách làm / kết quả |
 |---|---|---|
+| 0 | **Đừng gõ `127.0.0.1` trên điện thoại** | `127.0.0.1` (hay `localhost`) luôn nghĩa là **chính thiết bị đang gõ**, nên trên điện thoại nó trỏ vào điện thoại, không phải máy tính. Trên điện thoại phải dùng **địa chỉ LAN** của máy tính, ví dụ `http://192.168.123.4:8000` (in ra khi chạy `run_server.bat lan`, và cũng hiện trong cửa sổ OGKSetup.exe ở dòng *Máy chủ*). Hoặc dùng link Cloudflare ở mục C bên dưới |
 | 1 | Chính **máy chủ** mở được bằng **địa chỉ LAN** không? | Trên PC, mở trình duyệt gõ `http://192.168.x.x:8000` (đúng địa chỉ in ra, **không** phải `127.0.0.1`). Không vào được → bạn chưa chạy `scripts\run_server.bat lan` (thiếu chữ `lan`) hoặc địa chỉ sai. Xem máy chủ có lắng nghe mọi địa chỉ: `netstat -ano \| findstr :8000` phải có dòng **`0.0.0.0:8000 ... LISTENING`** (nếu là `127.0.0.1:8000` thì mới chỉ nghe nội bộ) |
 | 2 | Điện thoại **cùng Wi‑Fi** với PC? | Tắt **4G/5G**; không dùng Wi‑Fi **khách (Guest)**; một số router bật “AP/Client Isolation” (cô lập thiết bị) làm điện thoại không thấy PC → tắt tính năng đó hoặc dùng Codespaces |
 | 3 | Địa chỉ IP đúng card mạng? | Mở cmd gõ `ipconfig`, lấy **IPv4 Address** của card **Wi‑Fi hoặc Ethernet đang dùng** (script có thể chọn nhầm card ảo như VPN/VMware). Dùng `http://<IPv4>:8000` |

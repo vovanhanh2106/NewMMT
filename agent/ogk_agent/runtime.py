@@ -10,7 +10,7 @@ from .local_api import LocalApi
 from .store import Store
 from .sync import ApiClient, ApiError, ws_loop
 from .timeguard import TimeGuard
-from .upstream import DohUpstream, UdpUpstream
+from .upstream import AutoUpstream, DohUpstream, UdpUpstream
 from .winplatform import ServicePlatform, TrayBridge, has_interactive_user, spawn_tray
 from ogk_common.classify import load_classification
 from ogk_common.policy import validate_policy, verify_envelope
@@ -31,7 +31,10 @@ class AgentRuntime:
         self.client = ApiClient(self.cfg["server_url"], self.cfg["pin_sha256"], self.sec, on_secrets=C.save_secrets) if self.cfg["server_url"] else None
         host = (self.cfg["server_url"].split("//")[-1].split(":")[0]) if self.cfg["server_url"] else ""
         self.dnsfilter = DnsFilter(load_classification(), extra_allow=(host,) if host and not host.replace(".", "").isdigit() else ())
-        upstream = DohUpstream(self.cfg["doh_url"]) if self.cfg.get("upstream_mode") == "doh" else UdpUpstream(self.cfg["upstream"])
+        mode = self.cfg.get("upstream_mode")
+        upstream = (AutoUpstream(self.cfg["doh_url"], self.cfg.get("system_dns") or []) if mode == "auto"
+                    else DohUpstream(self.cfg["doh_url"]) if mode == "doh" else UdpUpstream(self.cfg["upstream"]))
+        self.upstream = upstream
         self.dns = DnsProxy(self.dnsfilter, upstream, self.enforcer.policy_for_dns,
                             lambda: self.enforcer.exhausted, self.enforcer.on_dns_decision, port=self.cfg["dns_port"])
         self.local = LocalApi(self, self.cfg["local_port"])
@@ -43,7 +46,7 @@ class AgentRuntime:
         self.enforcer.observe_only = bool(self.cfg.get("observe_only"))
         self._releasing = False
         self.net_state = {"enabled": bool(self.cfg.get("enforce_network")) and os.name == "nt", "phase": "idle", "proxy": False, "browser": False,
-                          "dns": False, "firewall": False, "error": "", "updated": 0.0}
+                          "dns": False, "firewall": False, "fw_mode": "", "error": "", "updated": 0.0}
         self._tray_fail = 0
         self._tray_since = time.monotonic()
         self._load_cached_policy()
@@ -188,24 +191,59 @@ class AgentRuntime:
     def _dns_selfcheck(self, timeout: float = 4.0) -> bool:
         """DNS proxy có trả lời một truy vấn thật không (cả phía upstream)? Chỉ khi có mới được đổi DNS của máy, để không làm trẻ mất mạng."""
         from .setup_core import wait_dns_ready
-        return wait_dns_ready(self.cfg.get("dns_port", 53), timeout=timeout)
+        return wait_dns_ready(self.cfg.get("dns_port", 53), timeout=timeout, attempt=max(3.0, timeout / 2))
+
+    def _capture_system_dns(self) -> None:
+        """Đọc DNS GỐC của máy (router/DHCP cấp) TRƯỚC khi đổi DNS sang 127.0.0.1 và dùng làm upstream dự phòng. Lưu vào config để dùng lại khi dịch vụ khởi động lại."""
+        from . import netenforce as N
+        if not isinstance(self.upstream, AutoUpstream): return
+        servers = N.system_dns_servers()
+        if servers:
+            self.upstream.system_servers = servers
+            cfg = C.load_config()
+            if cfg.get("system_dns") != servers: cfg["system_dns"] = servers; C.save_config(cfg)
+        elif not self.upstream.system_servers and self.cfg.get("system_dns"):
+            self.upstream.system_servers = list(self.cfg["system_dns"])
+
+    def _want_fw_mode(self) -> str:
+        """'doh' = chặn MỌI cổng 53 ra ngoài (chỉ khi DoH thật sự đang chạy); 'udp' = chừa các máy chủ DNS đang dùng (agent vẫn hỏi qua UDP)."""
+        mode = self.cfg.get("upstream_mode")
+        if mode == "auto": return "doh" if self.upstream.active == "doh" else "udp"
+        return "doh" if mode == "doh" else "udp"
+
+    def _apply_firewall(self, mode: str) -> str:
+        from . import netenforce as N
+        allow = [] if mode == "doh" else (self.upstream.udp_servers() if isinstance(self.upstream, AutoUpstream) else self.cfg["upstream"])
+        t0 = time.monotonic(); detail = N.install_dns_firewall(allow, mode)
+        log.info("tường lửa (%s): %s (%.1fs)", mode, detail, time.monotonic() - t0)
+        self.net_state["fw_mode"] = mode
+        return detail
 
     def _net_guard_step(self) -> None:
-        """Một vòng: proxy sẵn sàng -> chính sách trình duyệt -> DNS máy = 127.0.0.1 -> luật tường lửa; mỗi bước được KIỂM LẠI và lỗi được ghi vào
-        net_state (hiện ở /api/status và công cụ 'Kiểm tra bộ lọc web'). Trước đây bộ cài tự chạy các lệnh này trong cửa sổ giao diện nên bị treo ở bước 8/8."""
+        """Một vòng: proxy sẵn sàng -> (đọc DNS gốc) -> truy vấn thử -> chính sách trình duyệt -> DNS máy = 127.0.0.1 -> luật tường lửa theo đường upstream
+        đang chạy; mỗi bước được KIỂM LẠI và lỗi được ghi vào net_state (hiện ở /api/status và công cụ 'Kiểm tra bộ lọc web').
+        Nếu DoH chết giữa chừng khi tường lửa đang chặn cổng 53, tự NỚI tường lửa sang chế độ udp để trẻ không mất mạng."""
         from . import netenforce as N
         st = self.net_state
         if self.released or not C.load_config().get("enforce_network"):
             st.update(enabled=False, phase="off"); return
         st.update(enabled=True, phase="working")
         def fail(msg: str):
-            st.update(phase="error", error=msg, updated=time.time()); log.error("lọc web: %s", msg)
+            up = self.upstream.describe() if isinstance(self.upstream, AutoUpstream) else {}
+            why = "; ".join(f"{k}: {v}" for k, v in (up.get("errors") or {}).items() if v)
+            st.update(phase="error", error=msg + (f" [{why}]" if why else ""), updated=time.time()); log.error("lọc web: %s", st["error"])
         try:
             if not self.dns.listening:
                 return fail(self.dns.error or "DNS proxy chưa chạy.")
-            if not self._dns_selfcheck():
+            if not st["dns"]:
+                self._capture_system_dns()                                                         # chỉ khi DNS máy CHƯA bị ta đổi
+            ok = self._dns_selfcheck(15.0)
+            if not ok and st["firewall"] and st.get("fw_mode") == "doh":
+                log.warning("DoH không dùng được nhưng tường lửa đang chặn cổng 53 – nới sang chế độ udp để giữ kết nối Internet")
+                self._apply_firewall("udp"); ok = self._dns_selfcheck(10.0)
+            if not ok:
                 st["proxy"] = False
-                return fail("DNS proxy không trả lời truy vấn thử (máy chưa ra được Internet qua upstream?) nên CHƯA đổi DNS của máy.")
+                return fail("DNS proxy không phân giải được tên miền nào qua upstream nên CHƯA đổi DNS của máy (để không làm mất mạng).")
             st["proxy"] = True
             if not st["browser"]:
                 try: N.set_browser_doh_policies(); st["browser"] = True
@@ -219,12 +257,12 @@ class AgentRuntime:
                     st["dns"] = False
                     return fail("Không đặt được DNS của card mạng về 127.0.0.1.")
             st["dns"] = True
-            if not N.firewall_installed():
-                t0 = time.monotonic(); detail = N.install_dns_firewall(self.cfg["upstream"], self.cfg["upstream_mode"])
-                log.info("tường lửa: %s (%.1fs)", detail, time.monotonic() - t0)
-                if not self._dns_selfcheck():                                                     # luật làm hỏng chính DNS proxy => gỡ ngay
-                    N.remove_dns_firewall(); st["firewall"] = False
-                    return fail("Luật tường lửa làm DNS proxy ngừng hoạt động nên đã được gỡ (DNS vẫn lọc, nhưng ứng dụng đặt DNS riêng vẫn lọt).")
+            want = self._want_fw_mode()
+            if not N.firewall_installed() or st.get("fw_mode") != want:
+                self._apply_firewall(want)
+                if not self._dns_selfcheck(10.0):                                                   # luật làm hỏng chính DNS proxy => gỡ ngay
+                    N.remove_dns_firewall(); st["firewall"] = False; st["fw_mode"] = ""
+                    return fail("Luật tường lửa làm DNS proxy ngừng hoạt động nên đã được gỡ (DNS vẫn lọc, nhưng ứng dụng tự đặt DNS riêng vẫn lọt).")
             st["firewall"] = True
             st.update(phase="ok", error="", updated=time.time())
         except Exception as e:

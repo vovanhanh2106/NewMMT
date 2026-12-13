@@ -104,7 +104,63 @@ def _in(ranges, ip):
     return False
 
 
+class TestAutoUpstream(unittest.TestCase):
+    """Sự cố thật: DoH tới 1.1.1.1 thất bại trên mạng của người dùng và không có đường lùi => mọi truy vấn SERVFAIL, lọc web không bật được."""
+    class FakeDoh:
+        def __init__(self, fail): self.fail, self.calls = fail, 0
+        def query(self, raw):
+            self.calls += 1
+            if self.fail: raise OSError("timed out")
+            return b"DOH-ANSWER"
+
+    def _auto(self, doh_fail, udp_answers=True, now=None):
+        from ogk_agent import upstream as U
+        t = now or {"t": 0.0}
+        a = U.AutoUpstream("https://1.1.1.1/dns-query", ["192.168.1.1"], doh_retry_sec=60, doh=self.FakeDoh(doh_fail), clock=lambda: t["t"])
+        calls = []
+        class FakeUdp:
+            def __init__(self, servers): self.servers = servers
+            def query(self_, raw):
+                calls.append(list(self_.servers))
+                if not udp_answers: raise TimeoutError("no answer")
+                return b"UDP-ANSWER"
+        patcher = mock.patch.object(U, "UdpUpstream", FakeUdp); patcher.start(); self.addCleanup(patcher.stop)
+        return a, t, calls
+
+    def test_doh_preferred_when_it_works(self):
+        a, t, calls = self._auto(doh_fail=False)
+        self.assertEqual(a.query(b"q"), b"DOH-ANSWER"); self.assertEqual((a.active, calls), ("doh", []))
+
+    def test_falls_back_to_system_dns_then_public_when_doh_fails(self):
+        a, t, calls = self._auto(doh_fail=True)
+        self.assertEqual(a.query(b"q"), b"UDP-ANSWER"); self.assertEqual(a.active, "udp")
+        self.assertEqual(calls[0], ["192.168.1.1", "1.1.1.1", "8.8.8.8"])          # DNS gốc của máy trước, rồi DNS công cộng
+        self.assertIn("timed out", a.errors["doh"])                                # lý do được giữ lại để chẩn đoán
+
+    def test_circuit_breaker_skips_doh_for_60s_then_retries(self):
+        a, t, calls = self._auto(doh_fail=True)
+        a.query(b"q"); a.query(b"q"); self.assertEqual(a.doh.calls, 1)              # không mỗi truy vấn đều chờ timeout DoH
+        t["t"] = 61; a.doh.fail = False
+        self.assertEqual(a.query(b"q"), b"DOH-ANSWER"); self.assertEqual(a.active, "doh")
+
+    def test_all_paths_failing_raises_and_reports(self):
+        a, t, calls = self._auto(doh_fail=True, udp_answers=False)
+        with self.assertRaises(TimeoutError): a.query(b"q")
+        self.assertIsNone(a.active); self.assertTrue(a.describe()["errors"]["udp"])
+
+    def test_udp_servers_deduplicated_system_first(self):
+        from ogk_agent.upstream import AutoUpstream
+        a = AutoUpstream("https://x/dns-query", ["8.8.8.8", "10.0.0.1"])
+        self.assertEqual(a.udp_servers(), ["8.8.8.8", "10.0.0.1", "1.1.1.1"])
+
+
 class TestNetEnforceHelpers(unittest.TestCase):
+    def test_system_dns_servers_parses_and_filters(self):
+        import subprocess
+        out = subprocess.CompletedProcess([], 0, "192.168.123.1\r\n8.8.8.8\r\nrác\r\n", "")
+        with mock.patch.object(N, "ps", return_value=out): self.assertEqual(N.system_dns_servers(), ["192.168.123.1", "8.8.8.8"])
+        with mock.patch.object(N, "ps", return_value=subprocess.CompletedProcess([], 1, "", "err")): self.assertEqual(N.system_dns_servers(), [])
+
     def test_doh_mode_blocks_everything_but_loopback_with_few_entries(self):
         rng = N.firewall_ranges(["8.8.8.8"], "doh")
         self.assertLessEqual(len(rng), 6, "luật firewall phải ngắn: 136 dải CIDR x 4 luật làm cmdlet chạy hàng phút và cửa sổ cài đặt treo")
@@ -150,6 +206,12 @@ class TestAgentConfigAndPolicyAcceptance(unittest.TestCase):
         self.home = tempfile.mkdtemp(); os.environ["OGK_HOME"] = self.home
     def tearDown(self):
         os.environ.pop("OGK_HOME", None)
+
+    def test_config_with_utf8_bom_still_loads(self):
+        """PowerShell 5.1 `Set-Content -Encoding UTF8` thêm BOM: agent không được hỏng khi người dùng sửa config.json bằng tay."""
+        from ogk_agent import config as C
+        (C.home() / "config.json").write_bytes(b"\xef\xbb\xbf" + json.dumps({"upstream_mode": "udp", "upstream": ["192.168.1.1"]}).encode())
+        cfg = C.load_config(); self.assertEqual((cfg["upstream_mode"], cfg["upstream"]), ("udp", ["192.168.1.1"]))
 
     def test_tray_files_live_in_public_dir(self):
         from ogk_agent import config as C

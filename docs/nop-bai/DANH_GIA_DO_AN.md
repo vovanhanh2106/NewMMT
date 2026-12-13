@@ -32,7 +32,7 @@
 | Cài đặt "trong 15 phút trên máy sạch" | ⚠️→✅ **đơn giản hóa (v1.2)** | Zip do máy chủ trả về + `OGKSetup.exe` có ô nhập mã ghép; không cần Python trên máy trẻ. *Bản dựng `.exe` do GitHub Actions thực hiện – chưa chạy thử trên Windows* |
 | NT1–NT6 Minh bạch, ghép đôi có đồng ý, không ẩn, tắt/gỡ hợp pháp, quyền riêng tư, đường dây 111 | ✅ | `PRIVACY.md`, `PRIVACY_TRE_EM.md`, Tray luôn hiển thị |
 | Migration + seed | ⚠️→✅ **đã bổ sung** | Bản gốc chỉ `create_all`. 1.1: `migrations.py`, `migrate.py`, `seed.py` chạy lặp lại được |
-| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **145 test** (bản gốc 61) + kiểm thử giao diện jsdom |
+| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **158 test** (bản gốc 61) + kiểm thử giao diện jsdom |
 | Mô hình đe dọa ≥ 8 dòng, có kẻ tấn công là trẻ + stalkerware | ✅ | `THREATMODEL.md` (13 dòng) |
 | Báo cáo kỹ thuật mạng (M1–M6) | ⚠️ khung + phân tích có sẵn, **số liệu [ĐIỀN] do nhóm đo** | `BaoCaoKyThuatMang.md`, `tools/`, `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
 | `BaoCao.docx` 20–30 trang, video ≤ 10 phút, ảnh chụp test, bảng đóng góp | ❌ **chưa có – việc của nhóm** | Khung gợi ý: `docs/nop-bai/BAO_CAO_DE_CUONG.md` |
@@ -87,6 +87,15 @@
 | `OGKSetup.exe` **treo ở 8/8** dù dashboard thấy máy đã kết nối | Bộ cài tự chạy các lệnh DNS/tường lửa trong tiến trình giao diện; luật firewall liệt kê **136 dải CIDR × 4 luật** (PowerShell chạy hàng phút), kết quả lệnh **không được kiểm tra** | Việc bật lọc web **chuyển sang dịch vụ** (nền, từng bước có kiểm tra, tự thử lại); bộ cài chỉ **theo dõi tiến độ có thời hạn** và không bao giờ ném lỗi/treo; luật firewall dùng **dải ngắn** (4 mục thay vì 136); lệnh PowerShell dùng `$ErrorActionPreference='Stop'` và kiểm số luật |
 | **Chặn facebook.com/vietjack.com không có tác dụng** | Lọc web chỉ hoạt động khi DNS của máy trỏ vào proxy; bước đó nằm sau chỗ treo. Ngoài ra luồng DNS proxy **chết im lặng** nếu không bind được cổng 53 (bị chương trình khác chiếm) | DNS proxy **báo lỗi bind rõ ràng và tự thử lại**; không bao giờ đổi DNS máy khi proxy chưa trả lời; thêm nút **Kiểm tra bộ lọc web** / `diag` chỉ ra từng tầng |
 | Điện thoại không mở được `http://<IP>:8000` | Tường lửa Windows chặn cổng 8000 vào (mạng nhà hay bị gán nhãn Public nên hộp thoại “Allow” không đủ); hoặc cùng Wi‑Fi/AP isolation/IP card ảo | `scripts\mo_cong_8000.bat` / `dong_cong_8000.bat`; `run_server.bat lan` kiểm tra luật và nhắc; bảng xử lý 6 bước trong `02_LAY_LINK.md` |
+
+## 3a-quinquies. Kết quả thử thật của nhóm với v1.2.8 (lọc web vẫn không chặn)
+
+| Quan sát (ảnh “Kiểm tra bộ lọc web”) | Nguyên nhân | Xử lý (v1.2.9) |
+|---|---|---|
+| DNS proxy chạy nhưng `example.com -> SERVFAIL`; dịch vụ **không đổi DNS** nên facebook.com/vietjack.com vẫn vào được | Upstream mặc định là **DoH tới 1.1.1.1**, chưa từng được kiểm thử với Internet thật (môi trường phát triển không có mạng) và **không có đường lùi**; trên mạng của nhóm nó thất bại. Cơ chế an toàn (không đổi DNS khi proxy không phân giải được) đã hoạt động đúng nên không mất mạng | Chế độ **`auto`**: DoH → DNS gốc của máy (đọc trước khi đổi) → DNS công cộng, có ngắt mạch 60 s; tường lửa chọn mức **chặt/vừa** theo đường đang chạy và tự nới/nâng; chẩn đoán hiện **lý do** DoH hỏng; sửa tạm cho bản cũ bằng 5 dòng PowerShell |
+| Chẩn đoán gắn nhãn “LỖI” cho chế độ chỉ quan sát và đánh dấu OK cho `SERVFAIL` | Nhãn/logic hiển thị chưa chính xác | Viết lại: chế độ hiển thị trung tính; truy vấn thử chỉ OK khi thật sự phân giải được |
+| Điện thoại gõ `http://127.0.0.1:8000` | Nhầm địa chỉ: `127.0.0.1` là chính thiết bị | Hướng dẫn bổ sung (hàng 0 bảng xử lý link) + **link HTTPS công khai qua Cloudflare** (`run_server.* tunnel`) |
+| Hỏi “chạy `ipconfig /flushdns` ở đâu” | Thiếu hướng dẫn cho người không chuyên | Mục riêng trong `06_THU_LOC_WEB_AN_TOAN.md` |
 
 ## 3b. Lựa chọn thiết kế cho đợt nâng cấp 1.2 (đối chiếu với đề)
 

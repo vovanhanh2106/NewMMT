@@ -57,7 +57,7 @@ def _headless(argv: list[str]) -> int:
     from . import setup_core as SC
     ap = argparse.ArgumentParser(prog="OGKSetup")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    i = sub.add_parser("install"); i.add_argument("--code", required=True); i.add_argument("--server"); i.add_argument("--pin"); i.add_argument("--dns-mode", default="doh", choices=["doh", "udp"]); i.add_argument("--skip-network", action="store_true", help="không bật lọc web (DNS/tường lửa); kéo theo --observe-only nếu không nói khác"); i.add_argument("--observe-only", action="store_true", help="không khóa máy/không đóng ứng dụng (vẫn lọc web nếu không có --skip-network)")
+    i = sub.add_parser("install"); i.add_argument("--code", required=True); i.add_argument("--server"); i.add_argument("--pin"); i.add_argument("--dns-mode", default="auto", choices=["auto", "doh", "udp"]); i.add_argument("--skip-network", action="store_true", help="không bật lọc web (DNS/tường lửa); kéo theo --observe-only nếu không nói khác"); i.add_argument("--observe-only", action="store_true", help="không khóa máy/không đóng ứng dụng (vẫn lọc web nếu không có --skip-network)")
     u = sub.add_parser("uninstall"); u.add_argument("--force", action="store_true"); u.add_argument("--email", default=""); u.add_argument("--password", default=""); u.add_argument("--remove-data", action="store_true")
     a = ap.parse_args(argv)
     log = Path(tempfile.gettempdir()) / "ogk-install.log"; lines: list[str] = []

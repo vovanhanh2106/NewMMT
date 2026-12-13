@@ -17,3 +17,4 @@ installer/dist/*
 !installer/dist/.gitkeep
 build/
 .venv-build/
+tools/bin/

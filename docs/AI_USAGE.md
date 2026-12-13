@@ -19,7 +19,7 @@ Nhóm cần bổ sung: những chỗ đã đọc hiểu và sửa, lỗi AI gây
 | Phần | Công cụ | Việc AI làm | Kiểm chứng |
 |---|---|---|---|
 | Rà soát đối chiếu đề bài, `docs/nop-bai/DANH_GIA_DO_AN.md` | Claude | Đọc đề + mã, lập ma trận đáp ứng, liệt kê lỗi | Chạy lại toàn bộ test |
-| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: nay là 145 test (xem bản 1.2), gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
+| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: nay là 158 test (xem bản 1.2), gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
 | README, hướng dẫn cài đặt, Codespaces/VS Code | Claude | Soạn tài liệu | Nhóm làm theo từng bước trên máy thật |
 
 ## Bản 1.2 (tài khoản trẻ, xóa hồ sơ/thiết bị, bộ cài `.exe`, link điện thoại)
@@ -65,3 +65,10 @@ Nhóm cần bổ sung: những chỗ đã đọc hiểu và sửa, lỗi AI gây
 | Phần | Công cụ | Việc AI làm | Kiểm chứng |
 |---|---|---|---|
 | Hai ô độc lập khi cài, `agent_dev.bat`, `tools/dns_query.py`, `06_THU_LOC_WEB_AN_TOAN.md` | Claude | Thiết kế + viết mã + test | Test trên Linux (kể cả e2e); **`agent_dev.bat` và giao diện hai ô chưa chạy trên Windows** |
+
+## Bản 1.2.9 (upstream tự lùi, link Cloudflare)
+
+| Phần | Công cụ | Việc AI làm | Kiểm chứng |
+|---|---|---|---|
+| `AutoUpstream` (DoH → DNS gốc → công cộng), chọn luật tường lửa theo đường upstream, đọc DNS gốc, chẩn đoán chi tiết | Claude | Đọc ảnh chẩn đoán của nhóm, tìm nguyên nhân, thiết kế + viết mã + test (`TestAutoUpstream`, `TestNetGuardAutoUpstream`) | Logic kiểm bằng test + mock trên Linux; **chưa chạy trên Windows thật** (nhất là việc DoH tới 1.1.1.1 thất bại ở mạng của nhóm do nguyên nhân gì) |
+| `run_server.bat tunnel` / `OGK_TUNNEL=1` (Cloudflare Quick Tunnel) | Claude | Viết script, tài liệu; phát hiện và sửa lỗi `pipefail` bằng `cloudflared` giả | **Chưa chạy với `cloudflared` thật** |

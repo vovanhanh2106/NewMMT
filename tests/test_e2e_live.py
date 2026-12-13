@@ -157,7 +157,7 @@ class LiveSystem(unittest.TestCase):
     def test_01b_status_exposes_dns_proxy_and_network_state(self):
         st = self._agent_status()
         self.assertTrue(st["dns_proxy"]["listening"]); self.assertEqual(st["dns_proxy"]["port"], self.dns_port)
-        self.assertEqual(st["network"]["enabled"], False)                                               # Linux/chế độ thử: không bật tầng mạng
+        self.assertEqual(st["network"]["enabled"], False); self.assertEqual(st["upstream"]["mode"], "udp")                                               # Linux/chế độ thử: không bật tầng mạng
 
     def test_02_dns_blocks_social_with_nxdomain(self):
         rcode, ans = dns_query("m.facebook.com", self.dns_port)

@@ -18,6 +18,7 @@ DEFAULTS = {"server_url": "", "pin_sha256": "", "device_id": 0, "child_id": 0, "
             "upstream_mode": "udp", "doh_url": "https://1.1.1.1/dns-query",
             "dns_port": 53, "local_port": 47600, "heartbeat_sec": 60, "pythonw": "",
             "enforce_network": False, "released": False,
+            "system_dns": [],         # DNS gốc của máy (router/DHCP) đọc trước khi đổi DNS; dùng làm upstream dự phòng (chế độ auto)
             "observe_only": False,    # chế độ thử: không khóa máy, không đóng ứng dụng (do bộ cài đặt khi chọn "Chế độ thử")
             "enforce_admins": False}  # True (chỉ để thử): áp dụng luật cả với tài khoản quản trị – mặc định miễn trừ để không tự khóa mình   # True do install_windows.ps1 đặt: bật watchdog giữ DNS = 127.0.0.1
 
@@ -33,7 +34,7 @@ def load_config() -> dict:
     f = home() / "config.json"
     cfg = dict(DEFAULTS)
     if f.exists():
-        cfg.update(json.loads(f.read_text(encoding="utf-8")))
+        cfg.update(json.loads(f.read_text(encoding="utf-8-sig")))      # chịu được BOM (Windows PowerShell 5.1 ghi UTF-8 có BOM khi sửa tay)
     return cfg
 
 

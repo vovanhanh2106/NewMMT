@@ -1,7 +1,7 @@
 """Truy vấn DNS phía trên: UDP (có fallback TCP) hoặc DoH do chính agent thực hiện.
 DoH cho phép firewall chặn MỌI cổng 53 ra ngoài (kể cả khi trẻ/ứng dụng tự đặt 8.8.8.8) mà bộ lọc của agent vẫn phân giải được."""
 from __future__ import annotations
-import http.client, socket, ssl, struct, threading
+import http.client, socket, ssl, struct, threading, time
 from urllib.parse import urlparse
 
 
@@ -89,3 +89,42 @@ class DohUpstream:
                 if attempt:
                     raise
         raise OSError("DoH thất bại")
+
+
+class AutoUpstream:
+    """Chế độ 'auto' (mặc định khi cài đặt): thử DoH trước; nếu DoH không dùng được (mạng/ISP chặn 1.1.1.1:443, TLS bị can thiệp…) thì tự LÙI về
+    DNS UDP: trước hết các máy chủ DNS GỐC của máy (do router/DHCP cấp, đọc trước khi đổi DNS), rồi DNS công cộng.
+    Sau một lần DoH thất bại, bỏ qua DoH `doh_retry_sec` giây để không mỗi truy vấn đều chờ timeout (cầu dao ngắt mạch).
+    `active` cho biết đường đang chạy ('doh' | 'udp' | None) – dùng để chọn luật tường lửa; `errors` giữ lý do gần nhất (hiện ở công cụ chẩn đoán)."""
+    PUBLIC = ("1.1.1.1", "8.8.8.8")
+
+    def __init__(self, doh_url: str, system_servers: list[str] | None = None, doh_retry_sec: float = 60.0, doh=None, clock=time.monotonic):
+        self.doh = doh or DohUpstream(doh_url, timeout=2.5)
+        self.doh_url, self.system_servers = doh_url, list(system_servers or [])
+        self.doh_retry_sec, self._clock, self._doh_down_until = doh_retry_sec, clock, 0.0
+        self.active: str | None = None
+        self.errors = {"doh": "", "udp": ""}
+
+    def udp_servers(self) -> list[str]:
+        seen, out = set(), []
+        for s in [*self.system_servers, *self.PUBLIC]:
+            if s not in seen: seen.add(s); out.append(s)
+        return out
+
+    def query(self, raw: bytes) -> bytes:
+        now = self._clock()
+        if now >= self._doh_down_until:
+            try:
+                data = self.doh.query(raw); self.active = "doh"; self.errors["doh"] = ""
+                return data
+            except Exception as e:
+                self.errors["doh"] = f"{type(e).__name__}: {e}"; self._doh_down_until = now + self.doh_retry_sec
+        try:
+            data = UdpUpstream(self.udp_servers()).query(raw); self.active = "udp"; self.errors["udp"] = ""
+            return data
+        except Exception as e:
+            self.errors["udp"] = f"{type(e).__name__}: {e}"; self.active = None
+            raise
+
+    def describe(self) -> dict:
+        return {"mode": "auto", "active": self.active, "doh_url": self.doh_url, "udp_servers": self.udp_servers(), "system_servers": self.system_servers, "errors": dict(self.errors)}

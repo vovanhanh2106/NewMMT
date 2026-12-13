@@ -53,6 +53,17 @@ def dns_is_loopback() -> bool:
     return r.returncode == 0 and r.stdout.strip() in ("0", "")
 
 
+def system_dns_servers() -> list[str]:
+    """DNS IPv4 hiện đang cấu hình trên các card mạng đang hoạt động, TRỪ 127.0.0.1 (thường là DNS do router/DHCP cấp). Phải đọc TRƯỚC khi đổi DNS máy."""
+    r = ps("Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { (Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses } | Where-Object { $_ -and $_ -ne '127.0.0.1' } | Select-Object -Unique")
+    if r.returncode != 0: return []
+    out = []
+    for line in r.stdout.splitlines():
+        try: ipaddress.ip_address(line.strip()); out.append(line.strip())
+        except ValueError: pass
+    return out
+
+
 def restore_dns() -> None:
     ps("Get-NetAdapter | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue }")
 

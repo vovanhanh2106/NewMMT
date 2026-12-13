@@ -89,14 +89,14 @@ def enroll_device(server: str, pin: str, code: str) -> dict:
     return res
 
 
-def wait_dns_ready(port: int = 53, timeout: float = 25.0) -> bool:
+def wait_dns_ready(port: int = 53, timeout: float = 25.0, attempt: float = 2.0) -> bool:
     """Chỉ đổi DNS của máy khi DNS proxy đã trả lời (tránh làm trẻ mất mạng)."""
     from . import dnspacket as P
     t0 = time.monotonic()
     while time.monotonic() - t0 < timeout:
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-                s.settimeout(2); s.sendto(P.build_query(4242, "example.com", P.A), ("127.0.0.1", port))
+                s.settimeout(attempt); s.sendto(P.build_query(4242, "example.com", P.A), ("127.0.0.1", port))
                 data, _ = s.recvfrom(4096)
                 if (data[3] & 0x0F) in (0, 3): return True
         except OSError:
@@ -120,7 +120,7 @@ def _shortcuts(r: Runner, exe: Path) -> None:
         r.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], check=False)
 
 
-def install(server: str, pin: str, code: str, *, dns_mode: str = "doh", skip_network: bool = False, observe_only: bool | None = None, runner: Runner | None = None,
+def install(server: str, pin: str, code: str, *, dns_mode: str = "auto", skip_network: bool = False, observe_only: bool | None = None, runner: Runner | None = None,
             progress: Callable[[str], None] = lambda m: None, src_dir: Path | None = None, enroll: Callable = None) -> None:
     """Cài đặt đầy đủ. Ném SetupError (thông điệp tiếng Việt) nếu có bước thất bại."""
     r = runner or Runner(); enroll = enroll or enroll_device
@@ -215,7 +215,7 @@ def diagnose(runner: Runner | None = None) -> list[dict]:
     def add(name, ok, detail=""): out.append({"name": name, "ok": ok, "detail": detail})
     cfg = C.load_config()
     add("Đã ghép đôi với máy chủ", bool(cfg.get("device_id")), cfg.get("server_url", ""))
-    add("Chế độ", not cfg.get("observe_only"), "Chế độ thử (chỉ quan sát: KHÔNG lọc/khóa)" if cfg.get("observe_only") else "Cưỡng chế đầy đủ")
+    add("Chế độ cưỡng chế", True, ("Chỉ quan sát: KHÔNG khóa máy/đóng ứng dụng" if cfg.get("observe_only") else "Đầy đủ (có khóa máy/đóng ứng dụng với tài khoản thường)") + (" · lọc web BẬT" if cfg.get("enforce_network") else " · lọc web TẮT (đã chọn 'Không bật lọc web')"))
     if os.name == "nt":
         q = r.run(["sc.exe", "query", SERVICE], check=False)
         add("Dịch vụ OpenGuardKids đang chạy", "RUNNING" in (q.stdout or ""), (q.stdout or "").strip().splitlines()[-1] if q.stdout else "không thấy dịch vụ")
@@ -227,8 +227,14 @@ def diagnose(runner: Runner | None = None) -> list[dict]:
         add("Máy đã chuyển DNS sang 127.0.0.1", bool(net.get("dns")), net.get("error", "") if not net.get("dns") else "")
         add("Tường lửa chặn DNS ngoài (4 luật)", bool(net.get("firewall")), "" if net.get("firewall") else net.get("error", ""))
         add("Chính sách trình duyệt (tắt DNS-over-HTTPS)", bool(net.get("browser")), "Đóng và mở lại trình duyệt để có hiệu lực")
-        add("Lọc web theo luật hiện tại: facebook.com", True, _probe("facebook.com", int(px.get("port", 53))))
-        add("DNS thông thường: example.com", True, _probe("example.com", int(px.get("port", 53))))
+        up = st.get("upstream") or {}
+        if up:
+            e = up.get("errors") or {}
+            add(f"Upstream DNS đang dùng: {up.get('active') or 'CHƯA có đường nào hoạt động'} (chế độ {up.get('mode')})", bool(up.get("active")),
+                " | ".join(x for x in (("DoH: " + e["doh"]) if e.get("doh") else "", ("UDP: " + e["udp"]) if e.get("udp") else "", "DNS gốc của máy: " + ", ".join(up.get("system_servers") or ["(chưa đọc được)"])) if x))
+        fb, ex = _probe("facebook.com", int(px.get("port", 53))), _probe("example.com", int(px.get("port", 53)))
+        add("Lọc web theo luật hiện tại: facebook.com", "lỗi" not in fb and "không trả lời" not in fb, fb)
+        add("Phân giải DNS thông thường: example.com", "CHO PHÉP" in ex, ex)
         add("Trạng thái cưỡng chế", True, f"{st.get('state')} (tài khoản quản trị đang đăng nhập => 'exempt': không khóa máy nhưng VẪN lọc web)")
     if os.name == "nt":
         n = r.run(["netstat", "-ano", "-p", "UDP"], check=False)

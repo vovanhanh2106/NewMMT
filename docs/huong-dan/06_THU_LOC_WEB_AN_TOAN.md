@@ -72,6 +72,29 @@ Cần bản `.exe` **mới** (v1.2.8 trở lên): đẩy mã lên GitHub → đ�
 
 ---
 
+## Chạy `ipconfig /flushdns` ở đâu?
+Lệnh này xóa bộ nhớ đệm DNS của Windows (để tên miền cũ không còn được nhớ).
+1. Bấm nút **Start**, gõ **`cmd`**.
+2. **Chuột phải** vào **Command Prompt** → **Run as administrator** → bấm **Yes**. *(Cần quyền quản trị, nếu không sẽ báo “Access is denied”.)*
+3. Trong cửa sổ đen vừa mở gõ `ipconfig /flushdns` rồi Enter. Kết quả đúng: **“Successfully flushed the DNS Resolver Cache.”**
+
+Không dùng được terminal của VS Code trừ khi bạn mở VS Code bằng quyền quản trị. Sau đó **đóng hẳn trình duyệt** (Chrome/Edge: thoát cả các tiến trình nền trong khay hệ thống) rồi mở lại.
+
+## Nếu “Kiểm tra bộ lọc web” báo “DNS proxy không trả lời… / lỗi upstream (SERVFAIL)”
+Nghĩa là bộ lọc **không phân giải được tên miền nào** nên dịch vụ **cố ý chưa đổi DNS của máy** (để bạn không mất Internet) và web chưa bị chặn. Nguyên nhân gặp thực tế: bản v1.2.8 trở xuống mặc định hỏi DNS qua **DoH tới 1.1.1.1** và **không có đường lùi** nên thất bại trên một số mạng (router/nhà mạng chặn hoặc can thiệp 1.1.1.1:443).
+
+- **Từ v1.2.9:** chế độ `auto` — thử DoH trước, nếu hỏng thì **tự lùi về DNS gốc của máy** (do router cấp, đọc trước khi đổi) rồi DNS công cộng. Kết quả chẩn đoán có dòng **“Upstream DNS đang dùng: doh/udp”** kèm **lý do** DoH thất bại. Tường lửa chặn cổng 53 **chỉ ở mức chặt (mọi địa chỉ)** khi DoH thật sự chạy; nếu không thì chừa các DNS đang dùng.
+- **Sửa tạm ngay cho bản đang cài (không cần cài lại):** mở **PowerShell bằng quyền quản trị** (Start → gõ `powershell` → chuột phải → *Run as administrator*) và dán:
+  ```powershell
+  $p = "C:\ProgramData\OpenGuardKids\config.json"
+  $dns = @(Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object { $_.ServerAddresses -and $_.ServerAddresses[0] -ne "127.0.0.1" } | ForEach-Object { $_.ServerAddresses } | Select-Object -Unique)
+  $c = Get-Content $p -Raw | ConvertFrom-Json
+  $c.upstream_mode = "udp"; $c.upstream = @($dns + "8.8.8.8")
+  [IO.File]::WriteAllText($p, ($c | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
+  Restart-Service OpenGuardKids
+  ```
+  (Dòng 2 lấy DNS router đang dùng; dòng 4 đặt chế độ `udp` với DNS đó + 8.8.8.8; dòng 5 ghi file **không BOM**.) Đợi ~30 giây rồi mở lại `OGKSetup.exe` → **Kiểm tra bộ lọc web**: các dòng DNS/tường lửa phải chuyển sang **OK**. Rồi `ipconfig /flushdns`, đóng/mở lại trình duyệt.
+
 ## Hoàn nguyên nhanh (nếu mất mạng hoặc muốn dừng thử)
 Mở cmd **với quyền quản trị**:
 ```

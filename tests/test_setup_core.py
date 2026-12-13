@@ -48,7 +48,7 @@ class TestInstall(Base):
         self.assertTrue(r.find("sc.exe", "start")); self.assertTrue(r.find("reg.exe", "OpenGuardKidsTray", "tray"))
         self.assertTrue(r.find("powershell", "WScript.Shell", "Hôm nay em đã dùng gì"))             # lối tắt cho con
         self.assertTrue(any("Chế độ thử" in s for s in steps))
-        cfg = C.load_config(); self.assertEqual((cfg["upstream_mode"], cfg["enforce_network"], cfg["released"]), ("doh", False, False))
+        cfg = C.load_config(); self.assertEqual((cfg["upstream_mode"], cfg["enforce_network"], cfg["released"]), ("auto", False, False))
         self.assertTrue(cfg["observe_only"])                                           # chế độ thử = chỉ quan sát, không khóa máy
 
     def test_full_install_leaves_network_work_to_the_service_and_never_blocks(self):

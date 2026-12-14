@@ -5,3 +5,9 @@ server/data/
 *.db
 *.db-wal
 *.db-shm
+
+venv/
+*/venv/
+.env
+*.db
+__pycache__/

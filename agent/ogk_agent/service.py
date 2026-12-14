@@ -19,6 +19,7 @@ class OGKService(win32serviceutil.ServiceFramework):
         win32event.SetEvent(self.hStop)
 
     def SvcDoRun(self):
+        self.ReportServiceStatus(win32service.SERVICE_RUNNING)
         logging.basicConfig(filename=str(C.home() / "agent.log"), level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
         servicemanager.LogMsg(servicemanager.EVENTLOG_INFORMATION_TYPE, servicemanager.PYS_SERVICE_STARTED, (self._svc_name_, ""))
         from .runtime import AgentRuntime

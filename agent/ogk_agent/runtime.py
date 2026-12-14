@@ -1,4 +1,4 @@
-﻿"""AgentRuntime: láº¯p rÃ¡p má»i thÃ nh pháº§n vÃ  cháº¡y cÃ¡c luá»“ng (tick 1 s, Ä‘á»“ng bá»™ 60 s, WebSocket, DNS proxy, API cá»¥c bá»™)."""
+"""AgentRuntime: láº¯p rÃ¡p má»i thÃ nh pháº§n vÃ  cháº¡y cÃ¡c luá»“ng (tick 1 s, Ä‘á»“ng bá»™ 60 s, WebSocket, DNS proxy, API cá»¥c bá»™)."""
 from __future__ import annotations
 import logging, os, threading, time
 from . import config as C
@@ -138,6 +138,12 @@ class AgentRuntime:
 
     # ---------- chạy ----------
     def run(self):
+        try:
+            from . import netenforce
+            netenforce.set_dns_to_loopback()
+            netenforce.set_browser_doh_policies()
+        except Exception:
+            pass
         with open(C.home() / "local_token", "w") as f: f.write(self.local.token)
         self.local.start(); self.dns.start()
         threading.Thread(target=self._sync_loop, daemon=True, name="ogk-sync").start()

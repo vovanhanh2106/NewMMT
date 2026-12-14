@@ -28,7 +28,7 @@ def ps(cmd: str) -> subprocess.CompletedProcess:
 
 
 def set_dns_to_loopback() -> None:
-    ps("Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses 127.0.0.1 }")
+    ps("Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses 127.0.0.1; netsh interface ipv6 delete dnsservers \"$($_.Name)\" all 2>$null }")
 
 
 def dns_is_loopback() -> bool:
@@ -57,3 +57,4 @@ def set_browser_doh_policies() -> None:
     for key in (r"SOFTWARE\Policies\Google\Chrome", r"SOFTWARE\Policies\Microsoft\Edge"):
         with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_SET_VALUE) as k:
             winreg.SetValueEx(k, "DnsOverHttpsMode", 0, winreg.REG_SZ, "off")
+            winreg.SetValueEx(k, "QuicAllowed", 0, winreg.REG_DWORD, 0)

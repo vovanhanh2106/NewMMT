@@ -34,6 +34,10 @@ if (Test-Path "$rootDir\common\ogk_common") {
 # 3. Ghép nối, đăng ký Service và Tray
 & $py -m ogk_agent enroll --server $Server --pin $Pin --code $Code
 & $py "$data\venv\Scripts\pywin32_postinstall.py" -install | Out-Null
+$vbsContent = 'CreateObject("WScript.Shell").Run """C:\ProgramData\OpenGuardKids\venv\Scripts\pythonw.exe"" -m ogk_agent tray", 0, False'
+Set-Content -Path -m ogk_agent tray -Value $vbsContent -Encoding ASCII
+$vbsContent = 'CreateObject("WScript.Shell").Run """C:\ProgramData\OpenGuardKids\venv\Scripts\pythonw.exe"" -m ogk_agent tray", 0, False'
+Set-Content -Path "$data\launch_tray.vbs" -Value $vbsContent -Encoding ASCII
 $taskXml = @"
 <?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">

@@ -15,7 +15,7 @@ from ogk_common.events import validate_event
 from ogk_common.policy import default_policy, sign_envelope, validate_policy
 from . import security as S
 from .db import (AuditLog, Base, Child, ChildRequest, Command, DailyUsage, Device, Event, IngestBatch, PairingCode,
-                 Parent, PolicyRec, RefreshToken, SessionRec, make_engine, make_session_factory, now)
+                 Parent, PolicyRec, RefreshToken, SessionRec, ensure_schema, make_engine, make_session_factory, now)
 from .reports import build_report
 
 RETENTION_DAYS = 90
@@ -65,7 +65,7 @@ def purge_old(SF, retention_days: int = RETENTION_DAYS) -> dict:
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings()
     os.makedirs(cfg.data_dir, exist_ok=True)
-    engine = make_engine(cfg.db_url); Base.metadata.create_all(engine)
+    engine = make_engine(cfg.db_url); Base.metadata.create_all(engine); ensure_schema(engine)
     SF = make_session_factory(engine)
     secret = S.load_or_create_key("OGK_SECRET", os.path.join(cfg.data_dir, ".secret"))
     cipher = S.FieldCipher(S.load_or_create_key("OGK_DATA_KEY", os.path.join(cfg.data_dir, ".datakey")))
@@ -286,7 +286,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         for i in dev_ids:                                               # nếu agent đang online, bảo nó xóa bộ đệm cục bộ
             await manager.send(i, {"type": "command", "id": 0, "kind": "purge_data"})
         return {"ok": True, "devices": len(dev_ids)}
-    
+
     @app.post("/api/children/{child_id}/pairing-code")
     async def pairing(child_id: int, request: Request, p=Depends(current_parent), db=Depends(get_db)):
         c = own_child(db, p, child_id); code = S.pairing_code()
@@ -427,8 +427,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
             du = db.get(DailyUsage, (dev.id, day))
             used = max(0, min(int(body.get("quota_used_sec", 0)), 86400))
-            if du: du.used_sec = max(du.used_sec, used)
-            else: db.add(DailyUsage(device_id=dev.id, day=day, used_sec=used, child_id=dev.child_id))
+            bonus = max(0, min(int(body.get("bonus_sec", 0) or 0), 86400))
+            if du: du.used_sec, du.bonus_sec = max(du.used_sec, used), max(du.bonus_sec or 0, bonus)
+            else: db.add(DailyUsage(device_id=dev.id, day=day, used_sec=used, bonus_sec=bonus, child_id=dev.child_id))
         acked = [int(x) for x in body.get("acked", []) if isinstance(x, int)]
         if acked:
             for cm in db.scalars(select(Command).where(Command.device_id == dev.id, Command.id.in_(acked))).all(): cm.acked_at = now()

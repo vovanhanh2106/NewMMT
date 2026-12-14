@@ -124,6 +124,7 @@ class IngestBatch(Base):
 class DailyUsage(Base):
     __tablename__ = "daily_usage"
     device_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bonus_sec: Mapped[int] = mapped_column(Integer, default=0)       # số giây phụ huynh đã cộng thêm trong ngày (lệnh add_time)
     day: Mapped[str] = mapped_column(String(10), primary_key=True)
     used_sec: Mapped[int] = mapped_column(Integer, default=0)
     child_id: Mapped[int] = mapped_column(Integer, index=True)
@@ -165,3 +166,11 @@ def make_engine(url: str):
 
 def make_session_factory(engine):
     return sessionmaker(bind=engine, expire_on_commit=False)
+
+def ensure_schema(engine) -> None:
+    """Migration tối thiểu: create_all không tự thêm cột vào bảng đã có, nên thêm cột mới bằng ALTER TABLE nếu thiếu."""
+    from sqlalchemy import inspect, text
+    cols = {c["name"] for c in inspect(engine).get_columns("daily_usage")}
+    if "bonus_sec" not in cols:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE daily_usage ADD COLUMN bonus_sec INTEGER NOT NULL DEFAULT 0"))

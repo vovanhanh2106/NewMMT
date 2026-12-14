@@ -69,7 +69,8 @@ class AgentRuntime:
     def sync_once(self):
         if not self.client: return
         e = self.enforcer
-        hb = {"status": e.state, "quota_used_sec": int(e.used_today()), "day": e._day(self.tg.now()),
+        day = e._day(self.tg.now())
+        hb = {"status": e.state, "quota_used_sec": int(e.used_today()), "day": e._day(self.tg.now()),"bonus_sec": int(self.store.usage_get(day, "_bonus")),
               "policy_version": (e.policy or {}).get("version", 0), "acked": self.acked, "agent_version": __version__}
         res = self.client.heartbeat(hb)
         self.acked = []
@@ -91,6 +92,7 @@ class AgentRuntime:
         if m.get("type") == "command":
             self.enforcer.apply_command(m["kind"], int(m.get("minutes") or 15))
             self.acked.append(m["id"])
+            self.sync_now.set()
             return {"type": "ack", "id": m["id"]}
         if m.get("type") == "policy_changed":
             self.sync_now.set()
@@ -137,26 +139,51 @@ class AgentRuntime:
                 self.stop.set()
 
     # ---------- chạy ----------
+    # def run(self):
+    #     try:
+    #         from . import netenforce
+    #         netenforce.set_dns_to_loopback()
+    #         netenforce.set_browser_doh_policies()
+    #     except Exception:
+    #         pass
+    #     with open(C.home() / "local_token", "w") as f: f.write(self.local.token)
+    #     self.local.start(); self.dns.start()
+    #     threading.Thread(target=self._sync_loop, daemon=True, name="ogk-sync").start()
+    #     if self.client:
+    #         threading.Thread(target=ws_loop, args=(self.client, self.handle_message, self.stop), daemon=True, name="ogk-ws").start()
+    #     self.platform.notify("OpenGuard Kids đang chạy", "Chương trình giúp em dùng máy an toàn. Em bấm vào biểu tượng để xem nó ghi gì nhé.", "info")
+    #     n = 0
+    #     while not self.stop.is_set():
+    #         t0 = time.monotonic()
+    #         try:
+    #             self.enforcer.tick()
+    #             n += 1
+    #             if n % 5 == 0: self._tray_watchdog()
+    #         except Exception: log.exception("tick")
+    #         self.stop.wait(max(0.0, 1.0 - (time.monotonic() - t0)))
+    #     self.dns.stop(); self.local.stop()
     def run(self):
-        try:
-            from . import netenforce
-            netenforce.set_dns_to_loopback()
-            netenforce.set_browser_doh_policies()
-        except Exception:
-            pass
         with open(C.home() / "local_token", "w") as f: f.write(self.local.token)
+        try:
+            import psutil; boot = psutil.boot_time()
+        except Exception:
+            boot = None
+        self.enforcer.check_previous_run(boot)
         self.local.start(); self.dns.start()
         threading.Thread(target=self._sync_loop, daemon=True, name="ogk-sync").start()
         if self.client:
             threading.Thread(target=ws_loop, args=(self.client, self.handle_message, self.stop), daemon=True, name="ogk-ws").start()
         self.platform.notify("OpenGuard Kids đang chạy", "Chương trình giúp em dùng máy an toàn. Em bấm vào biểu tượng để xem nó ghi gì nhé.", "info")
         n = 0
-        while not self.stop.is_set():
-            t0 = time.monotonic()
-            try:
-                self.enforcer.tick()
-                n += 1
-                if n % 5 == 0: self._tray_watchdog()
-            except Exception: log.exception("tick")
-            self.stop.wait(max(0.0, 1.0 - (time.monotonic() - t0)))
-        self.dns.stop(); self.local.stop()
+        try:
+            while not self.stop.is_set():
+                t0 = time.monotonic()
+                try:
+                    self.enforcer.tick()
+                    n += 1
+                    if n % 5 == 0: self._tray_watchdog()
+                except Exception: log.exception("tick")
+                self.stop.wait(max(0.0, 1.0 - (time.monotonic() - t0)))
+        finally:                                   # kể cả khi bị Ctrl+C: ghi lại thời điểm dừng thật
+            self.enforcer.touch_alive(); self.dns.stop(); self.local.stop()
+

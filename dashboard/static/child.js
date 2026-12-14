@@ -53,10 +53,11 @@
   async function overview() {
     const [today, audit] = await Promise.all([OGK.api("GET", base + "/report?days=1"), OGK.api("GET", base + "/audit")]);
     await loadReqs();
-    const used = today.daily.length ? today.daily[today.daily.length - 1].seconds : 0;
-    const wd = (new Date().getDay() + 6) % 7, quota = S.policy.daily_quota_min[wd >= 5 ? "weekend" : "weekday"] * 60, left = Math.max(0, quota - used), act = activeDevs();
+    // const used = today.daily.length ? today.daily[today.daily.length - 1].seconds : 0;
+    const todayRow = today.daily.length ? today.daily[today.daily.length - 1] : { seconds: 0, bonus_sec: 0 }, used = todayRow.seconds, bonus = todayRow.bonus_sec || 0;
+    const wd = (new Date().getDay() + 6) % 7, baseSec = S.policy.daily_quota_min[wd >= 5 ? "weekend" : "weekday"] * 60, quota = baseSec + bonus, left = Math.max(0, quota - used), act = activeDevs();
     const lead = !act.length ? E("p", { class: "lead" }, "Chưa có máy nào được ghép đôi với ", E("b", {}, S.kid.name), ". Vào mục Thiết bị để tạo mã ghép.")
-      : E("p", { class: "lead" }, E("b", {}, S.kid.name), " đã dùng máy ", E("mark", {}, OGK.fmt(used)), " hôm nay, còn lại ", E("mark", {}, OGK.fmt(left)), ". ",
+      : E("p", { class: "lead" }, E("b", {}, S.kid.name), " đã dùng máy ", E("mark", {}, OGK.fmt(used)), " hôm nay, còn lại ", E("mark", {}, OGK.fmt(left)), " (tổng được phép ", OGK.fmt(quota), bonus ? ", đã cộng thêm " + OGK.fmt(bonus) : "", "). ",
           today.blocked ? ["Có ", E("b", {}, String(today.blocked)), " lần bị chặn. "] : "Chưa có lần nào bị chặn. ",
           pendingN() ? ["Con có ", E("b", {}, String(pendingN())), " yêu cầu đang chờ bạn."] : "");
     const d = act[0];

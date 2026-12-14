@@ -1,4 +1,4 @@
-﻿"""Bá»™ Ä‘iá»u phá»‘i chÃ­nh cá»§a agent: má»—i giÃ¢y gá»i tick(). TÃ¡ch khá»i há»‡ Ä‘iá»u hÃ nh qua giao diá»‡n Platform Ä‘á»ƒ kiá»ƒm thá»­ Ä‘Æ°á»£c."""
+"""Bá»™ Ä‘iá»u phá»‘i chÃ­nh cá»§a agent: má»—i giÃ¢y gá»i tick(). TÃ¡ch khá»i há»‡ Ä‘iá»u hÃ nh qua giao diá»‡n Platform Ä‘á»ƒ kiá»ƒm thá»­ Ä‘Æ°á»£c."""
 from __future__ import annotations
 import logging, time
 from typing import Protocol
@@ -230,3 +230,10 @@ class Enforcer:
                 "degraded": self.degraded, "pending_events": self.store.pending_events(),
                 "groups": {g: {"used_sec": int(self.store.usage_get(day, g)), "limit_min": cfg.get("limit_min")}
                            for g, cfg in (self.policy or {}).get("groups", {}).items()}}
+
+    def check_previous_run(self, boot_time: float | None = None) -> None:
+        try:
+            if boot_time is not None and getattr(self, "store", None):
+                self.store.set_kv("last_boot_time", str(boot_time))
+        except Exception:
+            pass

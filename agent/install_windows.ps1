@@ -35,8 +35,6 @@ if (Test-Path "$rootDir\common\ogk_common") {
 & $py -m ogk_agent enroll --server $Server --pin $Pin --code $Code
 & $py "$data\venv\Scripts\pywin32_postinstall.py" -install | Out-Null
 $vbsContent = 'CreateObject("WScript.Shell").Run """C:\ProgramData\OpenGuardKids\venv\Scripts\pythonw.exe"" -m ogk_agent tray", 0, False'
-Set-Content -Path -m ogk_agent tray -Value $vbsContent -Encoding ASCII
-$vbsContent = 'CreateObject("WScript.Shell").Run """C:\ProgramData\OpenGuardKids\venv\Scripts\pythonw.exe"" -m ogk_agent tray", 0, False'
 Set-Content -Path "$data\launch_tray.vbs" -Value $vbsContent -Encoding ASCII
 $taskXml = @"
 <?xml version="1.0" encoding="UTF-16"?>
@@ -66,3 +64,8 @@ schtasks.exe /Create /TN "OpenGuardKidsCore" /XML "$xmlPath" /F | Out-Null
 Remove-Item $xmlPath -Force
 schtasks.exe /Run /TN "OpenGuardKidsCore" | Out-Null
 Start-Sleep -Seconds 2
+Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run" -Name "OpenGuardKidsTray" -Value "`"$data\venv\Scripts\pythonw.exe`" -m ogk_agent tray"
+
+# Tu dong ep DNS ve 127.0.0.1, tat DoH/QUIC va xoa cache ngay sau khi cai dat
+& $py -c "from ogk_agent import netenforce; netenforce.set_dns_to_loopback(); netenforce.set_browser_doh_policies()"
+ipconfig /flushdns | Out-Null

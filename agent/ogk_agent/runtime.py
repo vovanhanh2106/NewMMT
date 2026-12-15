@@ -1,4 +1,4 @@
-"""AgentRuntime: láº¯p rÃ¡p má»i thÃ nh pháº§n vÃ  cháº¡y cÃ¡c luá»“ng (tick 1 s, Ä‘á»“ng bá»™ 60 s, WebSocket, DNS proxy, API cá»¥c bá»™)."""
+"""AgentRuntime: lắp ráp mọi thành phần và chạy các luồng (tick 1 s, đồng bộ 60 s, WebSocket, DNS proxy, API cục bộ)."""
 from __future__ import annotations
 import logging, os, threading, time
 from . import config as C
@@ -146,7 +146,7 @@ class AgentRuntime:
     #         netenforce.set_browser_doh_policies()
     #     except Exception:
     #         pass
-    #     with open(C.home() / "local_token", "w") as f: f.write(self.local.token)
+    #     with open(C.home() / "local_token", "w") as f: f.write(self.local.token); import subprocess; subprocess.run(["icacls", str(C.home() / "local_token"), "/grant", "BUILTIN\\Users:R"], capture_output=True)
     #     self.local.start(); self.dns.start()
     #     threading.Thread(target=self._sync_loop, daemon=True, name="ogk-sync").start()
     #     if self.client:
@@ -163,7 +163,7 @@ class AgentRuntime:
     #         self.stop.wait(max(0.0, 1.0 - (time.monotonic() - t0)))
     #     self.dns.stop(); self.local.stop()
     def run(self):
-        with open(C.home() / "local_token", "w") as f: f.write(self.local.token)
+        with open(C.home() / "local_token", "w") as f: f.write(self.local.token); import subprocess; subprocess.run(["icacls", str(C.home() / "local_token"), "/grant", "BUILTIN\\Users:R"], capture_output=True)
         try:
             import psutil; boot = psutil.boot_time()
         except Exception:

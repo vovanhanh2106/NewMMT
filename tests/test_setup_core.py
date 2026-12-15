@@ -82,12 +82,17 @@ class TestInstall(Base):
         self.assertFalse(res["ok"]); self.assertIn("Không đặt được DNS", res["error"]); self.assertLessEqual(t["now"], 12)
 
     def test_diagnose_reports_each_layer(self):
+        cfg = C.load_config(); cfg["enforce_firewall"] = True; C.save_config(cfg)
         st = {"state": "exempt", "dns_proxy": {"listening": True, "error": "", "port": 53}, "network": {"phase": "ok", "dns": True, "firewall": False, "browser": True, "error": "x"}}
         with mock.patch.object(SC, "local_status", return_value=st), mock.patch.object(SC, "_probe", side_effect=lambda n, p: f"{n} -> BỊ CHẶN (NXDOMAIN)"):
             items = SC.diagnose(FakeRunner())
         by = {i["name"]: i for i in items}
-        self.assertTrue(by["DNS proxy lắng nghe 127.0.0.1:53"]["ok"]); self.assertFalse(by["Tường lửa chặn DNS ngoài (4 luật)"]["ok"])
+        self.assertTrue(by["DNS proxy lắng nghe 127.0.0.1:53"]["ok"]); self.assertFalse(by["Tường lửa chặn DNS ngoài (4 luật, tùy chọn nâng cao)"]["ok"])
         out = SC.format_diag(items); self.assertIn("[LOI] Tường lửa", out); self.assertIn("facebook.com -> BỊ CHẶN", out)
+        cfg["enforce_firewall"] = False; C.save_config(cfg)
+        with mock.patch.object(SC, "local_status", return_value=st), mock.patch.object(SC, "_probe", return_value="x -> CHO PHÉP (có trả lời)"):
+            off = {i["name"]: i for i in SC.diagnose(FakeRunner())}["Tường lửa chặn DNS ngoài (tùy chọn nâng cao)"]
+        self.assertTrue(off["ok"]); self.assertIn("ĐANG TẮT", off["detail"])                    # tắt là bình thường, không báo LỖI
         with mock.patch.object(SC, "local_status", return_value=None):
             self.assertFalse({i["name"]: i for i in SC.diagnose(FakeRunner())}["Agent phản hồi (API cục bộ)"]["ok"])
 
@@ -105,6 +110,19 @@ class TestInstall(Base):
         with mock.patch.object(SC, "read_server_json", return_value={"server_url": "https://s", "pin": ""}), mock.patch.object(SC, "install") as m:
             launcher.main(["install", "--code", "ABCDEFGH", "--observe-only"])
         self.assertIs(m.call_args.kwargs["observe_only"], True); self.assertFalse(m.call_args.kwargs["skip_network"])
+
+    def test_firewall_is_opt_in_and_registers_windows_uninstall_entry(self):
+        r = FakeRunner()
+        with mock.patch.object(SC, "wait_network", return_value={"ok": True, "error": ""}):
+            SC.install("http://x", "", "ABCDEFGH", runner=r, src_dir=self.src, enroll=self.fake_enroll)
+        self.assertFalse(C.load_config()["enforce_firewall"])                                  # mặc định TẮT
+        keys = {c[c.index("/v") + 1]: c[c.index("/d") + 1] for c in r.cmds if c[:2] == ["reg.exe", "add"] and "Uninstall" in " ".join(c)}
+        self.assertEqual(keys["DisplayName"], "OpenGuard Kids"); self.assertTrue(keys["UninstallString"].endswith('OGKSetup.exe"')); self.assertEqual(keys["NoModify"], "1")
+        with mock.patch.object(SC, "wait_network", return_value={"ok": True, "error": ""}):
+            SC.install("http://x", "", "ABCDEFGH", firewall=True, runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll)
+        self.assertTrue(C.load_config()["enforce_firewall"])
+        SC.install("http://x", "", "ABCDEFGH", firewall=True, skip_network=True, runner=FakeRunner(), src_dir=self.src, enroll=self.fake_enroll)
+        self.assertFalse(C.load_config()["enforce_firewall"])                                  # không lọc web thì không có tường lửa
 
     def test_install_removes_stale_stop_file(self):
         (Path(self.home)).mkdir(parents=True, exist_ok=True); (Path(self.home) / "STOP").write_text("x")
@@ -133,6 +151,24 @@ class TestUninstallAndRelease(Base):
         self.assertTrue(r.find("sc.exe", "config", "disabled")); self.assertTrue(r.find("sc.exe", "delete")); self.assertTrue(r.find("reg.exe", "delete", "OpenGuardKidsTray"))
         cfg = C.load_config(); self.assertEqual((cfg["released"], cfg["enforce_network"], cfg["device_id"]), (True, False, 0))
         self.assertIn("gỡ cài đặt cưỡng bức", (Path(self.home) / "agent.log").read_text(encoding="utf-8"))
+
+    def test_cleanup_machine_needs_no_server_and_removes_everything(self):
+        """Máy chủ đã tắt: gỡ bằng quyền quản trị Windows vẫn dọn sạch (trước đây phải kết thúc tiến trình và xóa tay)."""
+        cfg = C.load_config(); cfg.update(device_id=7, enforce_network=True); C.save_config(cfg)
+        (Path(self.home) / "app").mkdir(); (Path(self.home) / "app" / "OGKSetup.exe").write_bytes(b"MZ")
+        r = FakeRunner(); from ogk_agent import netenforce as N
+        with mock.patch.object(N, "restore_dns") as a, mock.patch.object(N, "remove_dns_firewall") as b, mock.patch.object(N, "restore_browser_doh_policies") as c:
+            SC.cleanup_machine(r)
+        for m in (a, b, c): m.assert_called_once()
+        for needle in (("sc.exe", "delete"), ("reg.exe", "delete", "OpenGuardKidsTray"), ("reg.exe", "delete", "Uninstall"), ("taskkill",), ("netsh", "OGK-Block-DNS")):
+            self.assertTrue(r.find(*needle), needle)
+        self.assertFalse(Path(self.home).exists())                                              # đã xóa thư mục dữ liệu
+
+    def test_unreachable_server_raises_distinct_error_so_gui_can_offer_admin_removal(self):
+        from ogk_agent.sync import ApiClient
+        cfg = C.load_config(); cfg.update(server_url="http://x", device_id=7); C.save_config(cfg); C.save_secrets({"access_token": "a", "refresh_token": "r", "policy_key": "k"})
+        with mock.patch.object(ApiClient, "uninstall_auth", side_effect=ConnectionRefusedError("refused")):
+            with self.assertRaises(SC.ServerUnreachable): SC.uninstall("a@b.vn", "x", runner=FakeRunner())
 
     def test_uninstall_wrong_parent_password_is_refused(self):
         from ogk_agent.sync import ApiClient, ApiError

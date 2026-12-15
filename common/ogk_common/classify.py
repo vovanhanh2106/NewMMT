@@ -19,6 +19,10 @@ def load_classification(path: str | None = None) -> dict[str, str]:
         return table
 
 
-def category_of(host: str, table: dict[str, str]) -> str:
+def category_of(host: str, table: dict[str, str], overrides: dict[str, str] | None = None) -> str:
+    """Nhóm của tên miền. `overrides` = các tên miền phụ huynh đã chuyển nhóm/thêm vào nhóm (policy.category_overrides) – ưu tiên hơn bảng mặc định."""
+    if overrides:
+        _, cat = longest_suffix_lookup(host, overrides)
+        if cat: return cat
     _, cat = longest_suffix_lookup(host, table)
     return cat or "unclassified"

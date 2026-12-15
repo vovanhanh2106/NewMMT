@@ -66,7 +66,7 @@ class DnsFilter:
             if best["action"] == "block":
                 d.action, d.reason = "block", best.get("reason") or f"Trang này bị chặn (luật do {best.get('set_by', who)} đặt)."
             return d
-        cat = category_of(host, self.table)
+        cat = category_of(host, self.table, policy.get("category_overrides") or None)
         d.category = cat
         mode = policy.get("categories", {}).get(cat, "allow")
         d.rule = f"category:{cat}"

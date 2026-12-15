@@ -19,7 +19,7 @@ Nhóm cần bổ sung: những chỗ đã đọc hiểu và sửa, lỗi AI gây
 | Phần | Công cụ | Việc AI làm | Kiểm chứng |
 |---|---|---|---|
 | Rà soát đối chiếu đề bài, `docs/nop-bai/DANH_GIA_DO_AN.md` | Claude | Đọc đề + mã, lập ma trận đáp ứng, liệt kê lỗi | Chạy lại toàn bộ test |
-| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: nay là 158 test (xem bản 1.2), gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
+| Vá: ACL/thư mục `public`, pin tùy chọn, DoH giữ kết nối + firewall chế độ DoH, watchdog DNS, tạm nghỉ dừng lọc DNS, kiểm tra chính sách, migration, TOTP UI, script cài/gỡ | Claude | Sinh mã + test (`test_hardening.py`, `test_e2e_live.py`) | **Đã chạy trên Linux**: nay là 180 test (xem bản 1.2), gồm e2e thật (HTTPS ghim chứng chỉ + agent + WebSocket + DNS UDP). **CHƯA chạy trên Windows**: `install_windows.ps1`, dịch vụ, Tray, firewall, `netenforce` – xem `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
 | README, hướng dẫn cài đặt, Codespaces/VS Code | Claude | Soạn tài liệu | Nhóm làm theo từng bước trên máy thật |
 
 ## Bản 1.2 (tài khoản trẻ, xóa hồ sơ/thiết bị, bộ cài `.exe`, link điện thoại)
@@ -72,3 +72,13 @@ Nhóm cần bổ sung: những chỗ đã đọc hiểu và sửa, lỗi AI gây
 |---|---|---|---|
 | `AutoUpstream` (DoH → DNS gốc → công cộng), chọn luật tường lửa theo đường upstream, đọc DNS gốc, chẩn đoán chi tiết | Claude | Đọc ảnh chẩn đoán của nhóm, tìm nguyên nhân, thiết kế + viết mã + test (`TestAutoUpstream`, `TestNetGuardAutoUpstream`) | Logic kiểm bằng test + mock trên Linux; **chưa chạy trên Windows thật** (nhất là việc DoH tới 1.1.1.1 thất bại ở mạng của nhóm do nguyên nhân gì) |
 | `run_server.bat tunnel` / `OGK_TUNNEL=1` (Cloudflare Quick Tunnel) | Claude | Viết script, tài liệu; phát hiện và sửa lỗi `pipefail` bằng `cloudflared` giả | **Chưa chạy với `cloudflared` thật** |
+
+## Bản 1.3.0 (cầu dao lọc web, gỡ cài đặt không cần máy chủ, danh sách theo nhóm)
+
+> Sự cố mất Internet ở v1.2.9 do **thiết kế của AI/nhóm** (không có cầu dao, hỏi DNS tuần tự, tường lửa chưa kiểm chứng). Nhóm đã tự phát hiện và báo lỗi qua ảnh chẩn đoán.
+
+| Phần | Công cụ | Việc AI làm | Kiểm chứng |
+|---|---|---|---|
+| Cầu dao, upstream song song, certifi, tường lửa tùy chọn | Claude | Phân tích kết quả chẩn đoán của nhóm, thiết kế, viết mã + test | Test + mock trên Linux, UDP song song kiểm bằng ổ cắm thật cục bộ; **chưa chạy trên Windows thật** (cần mục A4/A6 của `04_KIEM_THU_WINDOWS.md`) |
+| Mục Uninstall của Windows, `cleanup_machine`, `GO_SACH_MAY.bat`, tunnel ẩn | Claude | Viết mã/script/tài liệu | Test FakeRunner; **chưa chạy trên Windows** |
+| Danh sách theo nhóm (dashboard + policy + DnsFilter + API) | Claude | Thiết kế, mã JS/Python, test | Test + jsdom (`tests/ui/ui_smoke.js`); chưa bấm trên điện thoại thật |

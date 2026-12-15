@@ -1,8 +1,20 @@
 """Truy vấn DNS phía trên: UDP (có fallback TCP) hoặc DoH do chính agent thực hiện.
 DoH cho phép firewall chặn MỌI cổng 53 ra ngoài (kể cả khi trẻ/ứng dụng tự đặt 8.8.8.8) mà bộ lọc của agent vẫn phân giải được."""
 from __future__ import annotations
-import http.client, socket, ssl, struct, threading, time
+import http.client, select, socket, ssl, struct, threading, time
 from urllib.parse import urlparse
+
+
+def ca_context() -> ssl.SSLContext:
+    """TLS xác thực bằng kho chứng chỉ của Windows CỘNG bộ chứng chỉ `certifi` đóng gói kèm chương trình.
+    Sự cố thật: dịch vụ (SYSTEM) trên máy thiếu chứng chỉ gốc báo 'unable to get local issuer certificate' nên DoH và mọi kết nối TLS tới CA không có trong kho đều hỏng."""
+    ctx = ssl.create_default_context(); ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    try:
+        import certifi
+        ctx.load_verify_locations(cafile=certifi.where())
+    except Exception:
+        pass
+    return ctx
 
 
 def split_server(s: str) -> tuple[str, int]:
@@ -12,26 +24,46 @@ def split_server(s: str) -> tuple[str, int]:
 
 
 class UdpUpstream:
-    def __init__(self, servers: list[str], timeout: float = 2.0):
-        self.servers, self.timeout = servers, timeout
+    """DNS UDP (fallback TCP khi bị cắt). Hỏi nhiều máy chủ KIỂU 'HEDGED': gửi cho máy chủ đầu, nếu sau `hedge` giây chưa có đáp thì gửi thêm máy chủ kế tiếp
+    (vẫn giữ các ổ cắm trước), lấy đáp ÁN ĐẾN TRƯỚC. Bản cũ hỏi tuần tự, mỗi máy chủ chờ 2 s: một DNS chậm/chết làm MỌI tra cứu quá hạn (mất Internet).
+    Máy chủ trả lời gần nhất được ưu tiên ở lần sau (`last_ok`)."""
+    def __init__(self, servers: list[str], timeout: float = 2.5, hedge: float = 0.4, prefer: tuple[str, int] | None = None):
+        self.servers, self.timeout, self.hedge = servers, timeout, hedge
+        self.last_ok: tuple[str, int] | None = prefer
 
     def query(self, raw: bytes) -> bytes:
-        last = None
-        for s in self.servers:
-            host, port = split_server(s)
-            try:
-                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-                    sock.settimeout(self.timeout)
-                    sock.sendto(raw, (host, port))
-                    data, _ = sock.recvfrom(4096)
-                if data[:2] != raw[:2]:
+        targets = [split_server(s) for s in self.servers]
+        if self.last_ok in targets:
+            targets.remove(self.last_ok); targets.insert(0, self.last_ok)
+        socks: dict[socket.socket, tuple[str, int]] = {}
+        t0 = time.monotonic(); deadline = t0 + self.timeout; idx = 0; next_send = t0; last_err = None
+        try:
+            while True:
+                now = time.monotonic()
+                if now >= deadline: break
+                if idx < len(targets) and now >= next_send:
+                    host, port = targets[idx]; idx += 1; next_send = now + self.hedge
+                    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setblocking(False)
+                    try:
+                        s.sendto(raw, (host, port)); socks[s] = (host, port)
+                    except OSError as e:
+                        s.close(); last_err = e; next_send = now                 # không gửi được: thử máy chủ kế tiếp ngay
                     continue
-                if data[2] & 0x02:   # TC => thử TCP
-                    return self._tcp(host, port, raw)
-                return data
-            except OSError as e:
-                last = e
-        raise TimeoutError(f"upstream không phản hồi: {last}")
+                wake = deadline if idx >= len(targets) else min(deadline, next_send)
+                if not socks:
+                    time.sleep(max(0.0, min(wake - now, 0.05))); continue
+                ready, _, _ = select.select(list(socks), [], [], max(0.0, wake - now))
+                for s in ready:
+                    try: data, _ = s.recvfrom(4096)
+                    except OSError as e: last_err = e; continue
+                    if data[:2] != raw[:2]: continue
+                    if data[2] & 0x02:                                           # TC => thử TCP
+                        return self._tcp(*socks[s], raw)
+                    self.last_ok = socks[s]
+                    return data
+        finally:
+            for s in socks: s.close()
+        raise TimeoutError(f"upstream không phản hồi ({', '.join(h for h, _ in targets)}): {last_err or 'hết thời gian chờ'}")
 
     def _tcp(self, host: str, port: int, raw: bytes) -> bytes:
         with socket.create_connection((host, port), timeout=self.timeout) as s:
@@ -68,8 +100,7 @@ class DohUpstream:
                 try: c.close()
                 except Exception: pass
             if self.scheme == "https":
-                ctx = ssl.create_default_context(); ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-                c = http.client.HTTPSConnection(self.host, self.port, timeout=self.timeout, context=ctx)
+                c = http.client.HTTPSConnection(self.host, self.port, timeout=self.timeout, context=ca_context())
             else:   # chỉ để thử nghiệm cục bộ
                 c = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)
             self._local.c = c
@@ -104,6 +135,7 @@ class AutoUpstream:
         self.doh_retry_sec, self._clock, self._doh_down_until = doh_retry_sec, clock, 0.0
         self.active: str | None = None
         self.errors = {"doh": "", "udp": ""}
+        self._prefer: tuple[str, int] | None = None
 
     def udp_servers(self) -> list[str]:
         seen, out = set(), []
@@ -120,7 +152,8 @@ class AutoUpstream:
             except Exception as e:
                 self.errors["doh"] = f"{type(e).__name__}: {e}"; self._doh_down_until = now + self.doh_retry_sec
         try:
-            data = UdpUpstream(self.udp_servers()).query(raw); self.active = "udp"; self.errors["udp"] = ""
+            u = UdpUpstream(self.udp_servers(), prefer=self._prefer)
+            data = u.query(raw); self._prefer = getattr(u, "last_ok", None); self.active = "udp"; self.errors["udp"] = ""
             return data
         except Exception as e:
             self.errors["udp"] = f"{type(e).__name__}: {e}"; self.active = None

@@ -18,6 +18,39 @@ def fake_answer(raw: bytes, ip: str = "93.184.216.34") -> bytes:
     return P._header(q, 0, 1) + q.raw + P.rr(b"\xc0\x0c", P.A, 60, socket.inet_aton(ip))
 
 
+class TestCategoryOverrides(unittest.TestCase):
+    """Phụ huynh xem/chỉnh danh sách theo nhóm: chuyển tên miền sang nhóm khác hoặc thêm tên miền mới vào một nhóm (policy.category_overrides)."""
+    def setUp(self):
+        self.flt = DnsFilter(load_classification()); self.pol = default_policy(1)          # 6–11: social = chặn
+
+    def test_default_facebook_is_social_and_blocked(self):
+        d = self.flt.decide("m.facebook.com", self.pol); self.assertEqual((d.action, d.category), ("block", "social"))
+
+    def test_moving_a_domain_to_another_group_changes_the_decision(self):
+        self.pol["category_overrides"] = {"facebook.com": "education"}; self.pol["categories"]["education"] = "allow"
+        d = self.flt.decide("m.facebook.com", self.pol); self.assertEqual((d.action, d.category), ("forward", "education"))      # tên miền con theo tên miền cha
+
+    def test_adding_a_new_domain_to_a_group(self):
+        self.assertEqual(self.flt.decide("zing.vn", self.pol).category, "unclassified")
+        self.pol["category_overrides"] = {"zing.vn": "social"}
+        d = self.flt.decide("news.zing.vn", self.pol); self.assertEqual((d.action, d.category), ("block", "social"))
+
+    def test_parent_domain_rule_still_beats_group_override(self):
+        self.pol["category_overrides"] = {"vietjack.com": "education"}; self.pol["domain_rules"] = [{"domain": "vietjack.com", "action": "block"}]
+        self.assertEqual(self.flt.decide("vietjack.com", self.pol).action, "block")
+
+    def test_longest_override_wins(self):
+        self.pol["category_overrides"] = {"example.com": "games", "learn.example.com": "education"}
+        self.assertEqual(self.flt.decide("a.learn.example.com", self.pol).category, "education")
+
+    def test_validation(self):
+        p = default_policy(1); self.assertEqual(validate_policy(p), [])
+        for bad in ({"x": "social"}, {"ok.com": "khong-co"}, {"Có Dấu.com": "social"}, ["a.com"], {f"d{i}.com": "social" for i in range(501)}):
+            q = dict(p); q["category_overrides"] = bad; self.assertTrue(validate_policy(q), repr(bad)[:40])
+        q = dict(p); q["category_overrides"] = {"zing.vn": "games", "m.vietjack.com": "education"}; self.assertEqual(validate_policy(q), [])
+        q = default_policy(1); del q["category_overrides"]; self.assertEqual(validate_policy(q), [])                                  # chính sách cũ không có khóa này vẫn hợp lệ
+
+
 class TestPolicyValidation(unittest.TestCase):
     def test_bad_numeric_fields_rejected(self):
         p = default_policy(1)
@@ -40,6 +73,48 @@ class TestParentPause(unittest.TestCase):
         self.assertEqual(flt.decide("facebook.com", enf.policy_for_dns()).action, "forward")   # đang tạm nghỉ
         run(clk, enf, 16 * 60, step=5)
         self.assertEqual(flt.decide("facebook.com", enf.policy_for_dns()).action, "block")     # hết 15 phút: lọc lại
+
+
+class TestHedgedUdp(unittest.TestCase):
+    """Sự cố thật: hỏi UDP TUẦN TỰ, mỗi DNS chờ 2 s => một DNS chậm/chết làm mọi tra cứu quá hạn và máy mất Internet."""
+    def _server(self, answer=True):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("127.0.0.1", 0)); s.settimeout(3)
+        def serve():
+            try: data, addr = s.recvfrom(4096)
+            except OSError: return
+            if answer: s.sendto(fake_answer(data), addr)
+        threading.Thread(target=serve, daemon=True).start(); self.addCleanup(s.close)
+        return f"127.0.0.1:{s.getsockname()[1]}"
+
+    def test_silent_first_server_does_not_delay_the_answer_by_its_timeout(self):
+        dead, alive = self._server(answer=False), self._server()
+        u = UdpUpstream([dead, alive], timeout=2.5, hedge=0.3)
+        t0 = time.monotonic(); rcode, ans = P.parse_answers(u.query(P.build_query(9, "example.com", P.A)))
+        self.assertEqual(rcode, 0); self.assertLess(time.monotonic() - t0, 1.0)             # tuần tự cũ: >= 2.0 s
+        self.assertEqual(u.last_ok, ("127.0.0.1", int(alive.split(":")[1])))
+
+    def test_responder_is_preferred_next_time(self):
+        a, b = self._server(), self._server(); u = UdpUpstream([a, b], hedge=0.3); u.last_ok = ("127.0.0.1", int(b.split(":")[1]))
+        order = []
+        real = socket.socket.sendto
+        with mock.patch.object(socket.socket, "sendto", lambda self, data, addr: (order.append(addr[1]), real(self, data, addr))[1]):
+            u.query(P.build_query(9, "example.com", P.A))
+        self.assertEqual(order[0], int(b.split(":")[1]))
+
+    def test_all_silent_raises_timeout_quickly(self):
+        u = UdpUpstream([self._server(False), self._server(False)], timeout=0.8, hedge=0.2)
+        t0 = time.monotonic()
+        with self.assertRaises(TimeoutError): u.query(P.build_query(9, "example.com", P.A))
+        self.assertLess(time.monotonic() - t0, 1.5)
+
+
+class TestCaContext(unittest.TestCase):
+    def test_ca_context_includes_certifi_and_tls12(self):
+        import ssl
+        from ogk_agent.upstream import ca_context
+        c = ca_context(); self.assertGreaterEqual(c.minimum_version, ssl.TLSVersion.TLSv1_2)
+        self.assertTrue(c.verify_mode == ssl.CERT_REQUIRED and c.check_hostname)
+        self.assertGreater(c.cert_store_stats()["x509_ca"], 50)                              # có bộ chứng chỉ gốc (certifi) kể cả khi kho hệ thống trống
 
 
 class TestDnsProxyBind(unittest.TestCase):
@@ -119,7 +194,8 @@ class TestAutoUpstream(unittest.TestCase):
         a = U.AutoUpstream("https://1.1.1.1/dns-query", ["192.168.1.1"], doh_retry_sec=60, doh=self.FakeDoh(doh_fail), clock=lambda: t["t"])
         calls = []
         class FakeUdp:
-            def __init__(self, servers): self.servers = servers
+            last_ok = None
+            def __init__(self, servers, prefer=None): self.servers = servers
             def query(self_, raw):
                 calls.append(list(self_.servers))
                 if not udp_answers: raise TimeoutError("no answer")

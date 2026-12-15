@@ -1,11 +1,11 @@
-Chạy lúc: 2026-12-13 15:59:26  |  Python 3.12.11  |  Linux 6.8.0-1070-azure
+Chạy lúc: 2026-12-15 13:07:41  |  Python 3.12.11  |  Linux 6.8.0-1070-azure
 ============================= test session starts ==============================
 platform linux -- Python 3.12.11, pytest-9.2.0, pluggy-1.7.0 -- /workspaces/NewMMT/.venv/bin/python
 cachedir: .pytest_cache
 rootdir: /workspaces/NewMMT
 configfile: pytest.ini
 plugins: anyio-4.16.0
-collecting ... collected 158 items
+collecting ... collected 180 items
 
 tests/test_accounts.py::TestKidAccount::test_account_validation_lockout_reset_and_delete PASSED
 tests/test_accounts.py::TestKidAccount::test_kid_can_request_more_time_and_parent_sees_it PASSED
@@ -22,6 +22,8 @@ tests/test_accounts.py::TestPairingCodeExpiry::test_pairing_code_response_has_de
 tests/test_accounts.py::TestScriptsAreConsoleSafe::test_console_scripts_are_pure_ascii PASSED
 tests/test_accounts.py::TestResetPassword::test_kid_reset PASSED
 tests/test_accounts.py::TestResetPassword::test_parent_reset_clears_lockout_sessions_and_2fa PASSED
+tests/test_accounts.py::TestClassificationApi::test_list_is_for_parents_only_and_covers_all_groups PASSED
+tests/test_accounts.py::TestClassificationApi::test_overrides_roundtrip_through_policy_and_invalid_is_rejected PASSED
 tests/test_accounts.py::TestPages::test_pages_and_static_assets_are_served PASSED
 tests/test_accounts.py::TestMigrationFromOldSchema::test_adds_deleted_at_to_existing_children_table PASSED
 tests/test_e2e_live.py::LiveSystem::test_01_enrolled_agent_sends_heartbeat PASSED
@@ -37,10 +39,20 @@ tests/test_e2e_live.py::LiveSystem::test_08_events_reach_server_and_schema_is_mi
 tests/test_e2e_live.py::LiveSystem::test_09_wrong_pin_is_refused PASSED
 tests/test_e2e_live.py::LiveSystem::test_10_parent_pause_suspends_dns_filter PASSED
 tests/test_e2e_live.py::LiveSystem::test_11_removing_device_makes_agent_release_itself PASSED
-[ĐO] {"policy_apply_sec": 0.11, "lock_command_sec": 0.29}
+[ĐO] {"policy_apply_sec": 0.11, "lock_command_sec": 0.5}
 
+tests/test_hardening.py::TestCategoryOverrides::test_adding_a_new_domain_to_a_group PASSED
+tests/test_hardening.py::TestCategoryOverrides::test_default_facebook_is_social_and_blocked PASSED
+tests/test_hardening.py::TestCategoryOverrides::test_longest_override_wins PASSED
+tests/test_hardening.py::TestCategoryOverrides::test_moving_a_domain_to_another_group_changes_the_decision PASSED
+tests/test_hardening.py::TestCategoryOverrides::test_parent_domain_rule_still_beats_group_override PASSED
+tests/test_hardening.py::TestCategoryOverrides::test_validation PASSED
 tests/test_hardening.py::TestPolicyValidation::test_bad_numeric_fields_rejected PASSED
 tests/test_hardening.py::TestParentPause::test_pause_command_also_suspends_dns_filter PASSED
+tests/test_hardening.py::TestHedgedUdp::test_all_silent_raises_timeout_quickly PASSED
+tests/test_hardening.py::TestHedgedUdp::test_responder_is_preferred_next_time PASSED
+tests/test_hardening.py::TestHedgedUdp::test_silent_first_server_does_not_delay_the_answer_by_its_timeout PASSED
+tests/test_hardening.py::TestCaContext::test_ca_context_includes_certifi_and_tls12 PASSED
 tests/test_hardening.py::TestDnsProxyBind::test_bind_failure_is_reported_and_retried_until_port_is_free PASSED
 tests/test_hardening.py::TestDnsProxyBind::test_normal_bind PASSED
 tests/test_hardening.py::TestUpstream::test_doh_upstream_reuses_connection PASSED
@@ -74,19 +86,26 @@ tests/test_integration_agent.py::S5_ClockTamper::test_rewind_3_hours_does_not_gr
 tests/test_integration_agent.py::S6_OfflineModes::test_fail_open_after_n_days_and_fail_closed PASSED
 tests/test_integration_agent.py::S6_OfflineModes::test_offline_events_buffered_then_synced_once PASSED
 tests/test_integration_agent.py::S7_ParentCommands::test_lock_addtime_unlock PASSED
+tests/test_netguard.py::TestNetGuard::test_a_single_blip_resets_the_streak PASSED
+tests/test_netguard.py::TestNetGuard::test_after_switching_dns_if_internet_is_unreachable_circuit_breaker_restores_dns PASSED
+tests/test_netguard.py::TestNetGuard::test_breaker_backs_off_then_retries_and_recovers PASSED
 tests/test_netguard.py::TestNetGuard::test_disabled_when_released_or_not_enforcing PASSED
 tests/test_netguard.py::TestNetGuard::test_dns_changed_by_dhcp_is_reset_and_reported PASSED
 tests/test_netguard.py::TestNetGuard::test_dns_untouched_when_proxy_cannot_resolve PASSED
 tests/test_netguard.py::TestNetGuard::test_dns_untouched_when_proxy_not_listening_and_error_is_visible PASSED
-tests/test_netguard.py::TestNetGuard::test_firewall_that_breaks_the_proxy_is_rolled_back PASSED
-tests/test_netguard.py::TestNetGuard::test_happy_path_applies_everything_in_order_and_is_idempotent PASSED
+tests/test_netguard.py::TestNetGuard::test_happy_path_switches_dns_flushes_cache_and_skips_firewall_by_default PASSED
 tests/test_netguard.py::TestNetGuard::test_powershell_failure_is_recorded_not_raised PASSED
+tests/test_netguard.py::TestNetGuard::test_proxy_thread_dying_trips_the_breaker_immediately PASSED
+tests/test_netguard.py::TestNetGuard::test_runtime_health_failure_twice_trips_the_breaker_once_is_tolerated PASSED
+tests/test_netguard.py::TestNetGuard::test_transient_resolver_delay_after_switch_does_not_trip_the_breaker PASSED
+tests/test_netguard.py::TestOptionalFirewall::test_firewall_installed_only_when_opted_in_and_checked_afterwards PASSED
+tests/test_netguard.py::TestOptionalFirewall::test_firewall_that_breaks_the_proxy_is_rolled_back_but_dns_filter_stays PASSED
 tests/test_netguard.py::TestNetGuardAutoUpstream::test_failure_message_includes_upstream_reasons PASSED
-tests/test_netguard.py::TestNetGuardAutoUpstream::test_firewall_allows_the_udp_servers_when_doh_is_down PASSED
-tests/test_netguard.py::TestNetGuardAutoUpstream::test_firewall_is_doh_strict_only_when_doh_really_works PASSED
+tests/test_netguard.py::TestNetGuardAutoUpstream::test_firewall_mode_follows_the_working_upstream_path PASSED
 tests/test_netguard.py::TestNetGuardAutoUpstream::test_runtime_builds_auto_upstream_with_saved_system_dns PASSED
-tests/test_netguard.py::TestNetGuardAutoUpstream::test_strict_firewall_is_relaxed_when_doh_dies_so_child_keeps_internet PASSED
+tests/test_netguard.py::TestNetGuardAutoUpstream::test_strict_firewall_relaxed_when_doh_dies PASSED
 tests/test_netguard.py::TestNetGuardAutoUpstream::test_system_dns_is_captured_and_saved_before_dns_switch PASSED
+tests/test_netguard.py::TestNetGuardAutoUpstream::test_udp_mode_firewall_allows_every_udp_server PASSED
 tests/test_safety.py::TestAdminExemption::test_enforcement_resumes_when_a_standard_user_logs_in PASSED
 tests/test_safety.py::TestAdminExemption::test_exempt_session_is_never_locked_nor_counted_nor_killed PASSED
 tests/test_safety.py::TestAdminExemption::test_same_policy_locks_a_standard_account PASSED
@@ -120,6 +139,7 @@ tests/test_server_security.py::TestSecurity::test_totp_rfc6238_vector PASSED
 tests/test_server_security.py::TestNetEnforce::test_firewall_complement_keeps_upstream_only PASSED
 tests/test_server_security.py::TestPinning::test_pin_compare PASSED
 tests/test_setup_core.py::TestInstall::test_diagnose_reports_each_layer PASSED
+tests/test_setup_core.py::TestInstall::test_firewall_is_opt_in_and_registers_windows_uninstall_entry PASSED
 tests/test_setup_core.py::TestInstall::test_full_install_leaves_network_work_to_the_service_and_never_blocks PASSED
 tests/test_setup_core.py::TestInstall::test_headless_cli_passes_observe_only PASSED
 tests/test_setup_core.py::TestInstall::test_install_removes_stale_stop_file PASSED
@@ -130,9 +150,11 @@ tests/test_setup_core.py::TestInstall::test_read_server_json PASSED
 tests/test_setup_core.py::TestInstall::test_validation_errors_are_vietnamese PASSED
 tests/test_setup_core.py::TestInstall::test_wait_network_reports_progress_and_returns_ok PASSED
 tests/test_setup_core.py::TestInstall::test_wait_network_times_out_without_raising PASSED
+tests/test_setup_core.py::TestUninstallAndRelease::test_cleanup_machine_needs_no_server_and_removes_everything PASSED
 tests/test_setup_core.py::TestUninstallAndRelease::test_force_uninstall_restores_system_and_marks_released PASSED
 tests/test_setup_core.py::TestUninstallAndRelease::test_release_system_is_noop_on_linux PASSED
 tests/test_setup_core.py::TestUninstallAndRelease::test_uninstall_wrong_parent_password_is_refused PASSED
+tests/test_setup_core.py::TestUninstallAndRelease::test_unreachable_server_raises_distinct_error_so_gui_can_offer_admin_removal PASSED
 tests/test_setup_core.py::TestLauncher::test_headless_install_reports_error_in_log_and_exit_code PASSED
 tests/test_setup_core.py::TestLauncher::test_headless_install_uses_server_json_defaults PASSED
 tests/test_setup_core.py::TestLauncher::test_tray_command_differs_between_script_and_exe PASSED
@@ -168,4 +190,4 @@ tests/test_unit.py::TestStatusAndKidPages::test_kidpages_escape_untrusted_text P
 tests/test_unit.py::TestStatusAndKidPages::test_kidpages_ring_unlimited_and_warn PASSED
 tests/test_unit.py::TestStatusAndKidPages::test_status_reports_group_usage PASSED
 
-============================= 158 passed in 32.12s =============================
+============================= 180 passed in 34.66s =============================

@@ -104,6 +104,17 @@ echo x > C:\ProgramData\OpenGuardKids\STOP
 ```
 Hai dòng đầu trả DNS và tường lửa về mặc định ngay lập tức; dòng cuối làm dịch vụ tự nhả. Gỡ hẳn: `C:\ProgramData\OpenGuardKids\app\OGKSetup.exe uninstall --force`.
 
+## Vì sao v1.3.0 không còn làm mất Internet
+Sự cố đã gặp (không vào được bất kỳ web nào sau khi bật lọc web) có ba nguyên nhân, đều đã xử lý:
+| Nguyên nhân | Xử lý |
+|---|---|
+| DoH hỏng vì thiếu chứng chỉ gốc (`unable to get local issuer certificate`) | Đóng gói bộ chứng chỉ **certifi** cùng chương trình (cộng với kho của Windows) |
+| Hỏi DNS **tuần tự**, mỗi máy chủ chờ 2 giây ⇒ một DNS chậm làm mọi tra cứu quá hạn | Hỏi **song song** (gửi trễ dần 0,4 s), lấy đáp án đến trước, nhớ máy chủ nhanh nhất |
+| Không có đường lùi khi bộ lọc hỏng | **Cầu dao tự động**: sau khi đổi DNS, nếu không ra Internet được hoặc proxy hỏng 2 lần liên tiếp ⇒ **trả DNS về như cũ**, tạm tắt lọc web, thử lại sau 5→10→20→30 phút và ghi sự kiện `filter_degraded` |
+| Tường lửa chặn DNS ngoài (chưa kiểm chứng trên Windows) | Chuyển thành **tùy chọn nâng cao, mặc định TẮT** (ô “Nâng cao: thêm tường lửa…” / `-Firewall`) |
+
+Nghĩa là: **khi có sự cố, ưu tiên giữ Internet cho trẻ hơn là lọc web** (lọc web tạm dừng và báo trong **Kiểm tra bộ lọc web**: dòng *Cầu dao an toàn*).
+
 ## Bảng chọn nhanh
 | Muốn thử | Chọn |
 |---|---|

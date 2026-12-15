@@ -19,6 +19,7 @@ DEFAULTS = {"server_url": "", "pin_sha256": "", "device_id": 0, "child_id": 0, "
             "dns_port": 53, "local_port": 47600, "heartbeat_sec": 60, "pythonw": "",
             "enforce_network": False, "released": False,
             "system_dns": [],         # DNS gốc của máy (router/DHCP) đọc trước khi đổi DNS; dùng làm upstream dự phòng (chế độ auto)
+            "enforce_firewall": False,   # nâng cao: luật tường lửa chặn DNS ngoài (mặc định TẮT: chưa kiểm chứng đủ, từng gây mất Internet)
             "observe_only": False,    # chế độ thử: không khóa máy, không đóng ứng dụng (do bộ cài đặt khi chọn "Chế độ thử")
             "enforce_admins": False}  # True (chỉ để thử): áp dụng luật cả với tài khoản quản trị – mặc định miễn trừ để không tự khóa mình   # True do install_windows.ps1 đặt: bật watchdog giữ DNS = 127.0.0.1
 

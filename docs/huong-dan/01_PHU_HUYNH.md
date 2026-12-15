@@ -118,7 +118,7 @@ Mở hồ sơ của con. Thanh menu có các mục sau:
 |---|---|
 | **Tổng quan** | Xem nhanh hôm nay con đã dùng bao lâu, máy đang bật hay khóa |
 | **Ứng dụng & Khung giờ** | Đặt **số phút mỗi ngày** (ngày thường / cuối tuần), **giờ được dùng máy**, giới hạn riêng cho trò chơi… |
-| **Lọc web** | Chọn **loại trang** cho vào hay chặn; thêm trang cụ thể |
+| **Lọc web** | Chọn **loại trang** cho vào hay chặn; **xem và chỉnh danh sách trang theo nhóm** (chuyển một trang sang nhóm khác, thêm trang mới vào nhóm); thêm luật cho trang cụ thể |
 | **Báo cáo** | Xem con dùng gì; **Xuất CSV** hoặc **In / lưu PDF** |
 | **Yêu cầu từ con** | Duyệt hoặc từ chối khi con xin thêm giờ / báo chặn nhầm |
 | **Điều khiển từ xa** | Khóa ngay, mở khóa, cộng giờ, cho nghỉ |
@@ -134,6 +134,10 @@ Mở hồ sơ của con. Thanh menu có các mục sau:
    - *Thời khóa biểu*: bấm hoặc kéo các ô để chọn giờ **được** dùng máy (mỗi ô 30 phút). Nút **Giờ học 6:00–21:00** chọn nhanh cả khung ban ngày.
    - *Ngân sách theo nhóm*: ví dụ trò chơi tối đa 45 phút/ngày.
 3. **Lọc web**: mỗi nhóm (học tập, giải trí, mạng xã hội, trò chơi…) chọn **cho phép**, **chặn** hoặc **giới hạn thời gian**. Ô **Thử một tên miền** giúp kiểm tra một trang cụ thể sẽ bị chặn hay không.
+   - **Xem danh sách theo nhóm:** kéo xuống thẻ **“Danh sách trang theo nhóm”**, chọn một nhóm trong danh sách thả xuống để thấy các trang thuộc nhóm đó (có ô tìm kiếm). Mỗi trang ghi **Mặc định** hay **Do bạn thêm**.
+   - **Chuyển trang sang nhóm khác:** ở dòng của trang, chọn **“Chuyển nhóm…”** → nhóm mới (ví dụ chuyển `zing.vn` sang *Trò chơi* để tính vào ngân sách 45 phút). Muốn quay lại: bấm **Hoàn tác**.
+   - **Thêm trang vào nhóm:** nhập tên trang (ví dụ `vietjack.com`), chọn nhóm, bấm **Thêm vào nhóm**.
+   - Trang con (như `m.facebook.com`) theo nhóm của trang cha. **Nhớ bấm “Lưu thay đổi”** ở cuối trang để áp dụng lên máy của con. Luật riêng cho một trang (Cho phép/Chặn) vẫn được ưu tiên hơn nhóm.
 
 Luật có hiệu lực trên máy con trong **vòng 1 phút**.
 
@@ -164,6 +168,7 @@ Ngay trên máy của con, con cũng bấm **biểu tượng OGK** ở góc ph�
 
 | Muốn | Làm |
 |---|---|
+| **Gỡ từ Windows** | *Settings → Apps → Installed apps → OpenGuard Kids → Uninstall* (nhập mật khẩu phụ huynh; nếu máy chủ không còn, chọn gỡ bằng quyền quản trị Windows) |
 | **Gỡ một máy** (con không còn dùng máy đó) | Hồ sơ → **Thiết bị** → **Gỡ máy này**. Máy của con tự trả về bình thường trong vài giây nếu đang bật và có mạng; nếu đang tắt thì làm ngay khi mở máy. |
 | **Xóa dữ liệu sử dụng** của con (giữ hồ sơ, luật) | **Thiết bị** → **Xóa toàn bộ dữ liệu của con tôi** |
 | **Xóa hẳn hồ sơ** của con | **Thiết bị** → **Xóa hồ sơ này** → xác nhận → nhập lại mật khẩu. Xóa vĩnh viễn, không khôi phục được. Các máy của hồ sơ đó tự được gỡ. |
@@ -194,6 +199,7 @@ Dữ liệu sử dụng tự xóa sau **90 ngày**.
 | **Con bị chặn nhầm trang học** | Xem mục *Dùng hằng ngày* (Luật tên miền riêng) hoặc duyệt yêu cầu của con. |
 | **Máy bị khóa / quay về màn hình đăng nhập liên tục, không vào được** | Xem **[Gỡ khẩn cấp](05_GO_KHAN_CAP.md)** (vào Safe Mode, tắt dịch vụ). Thường xảy ra khi cài trên tài khoản quản trị bằng bản cũ (trước v1.2.6) ngoài khung giờ cho phép. |
 | **Đã chặn facebook.com (hoặc trang khác) nhưng vẫn vào được** | 1) Nếu bạn đã tích ô **“Không bật lọc web”** thì không chặn gì → cài lại không tích ô đó. 2) Đóng **hẳn** trình duyệt rồi mở lại; thử cửa sổ ẩn danh; xóa bộ nhớ DNS: Start → gõ `cmd` → chuột phải **Run as administrator** → gõ `ipconfig /flushdns` (xem `06_THU_LOC_WEB_AN_TOAN.md`). 3) Mở `OGKSetup.exe` (khi đã cài sẽ hiện màn hình quản lý) → bấm **Kiểm tra bộ lọc web**: mục nào ghi **LOI** là chỗ cần sửa (ví dụ *DNS proxy không mở được cổng 53 vì chương trình khác chiếm*). 4) Chụp cửa sổ kết quả gửi người hỗ trợ. |
+| **Mất Internet sau khi bật lọc web / đã xóa tay chương trình** | Từ v1.3.0 chương trình tự trả DNS về như cũ khi lọc web gặp sự cố. Nếu vẫn mất mạng: chạy **`GO_SACH_MAY.bat`** (trong bộ cài, chuột phải *Run as administrator* nếu cần) — xem `05_GO_KHAN_CAP.md` |
 | **Mất mạng trên máy con sau khi cài** | Gỡ máy trên trang quản lý, hoặc gỡ cài đặt ngay tại máy (mục trên). Cần hỗ trợ: gửi cho người quản trị tệp `C:\ProgramData\OpenGuardKids\agent.log`. |
 
 **Cần nói chuyện với ai đó về việc con dùng mạng?** Tổng đài quốc gia bảo vệ trẻ em: **111** (miễn phí, 24/7).

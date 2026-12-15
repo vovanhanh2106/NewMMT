@@ -14,7 +14,8 @@ def pinned_context(pin: str = "pin") -> ssl.SSLContext:
     """pin khác rỗng  -> CA tự ký trong lab: bỏ xác thực CA, thay bằng ghim SHA-256 của chứng chỉ (kiểm ở PinnedHTTPSConnection).
     pin rỗng        -> máy chủ có chứng chỉ CA thật (Codespaces, Cloudflare Tunnel, Let's Encrypt…): xác thực bình thường."""
     if not pin:
-        ctx = ssl.create_default_context()
+        from .upstream import ca_context
+        return ca_context()                                   # kho Windows + certifi, TLS >= 1.2
     else:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname = False

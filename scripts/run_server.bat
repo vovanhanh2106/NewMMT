@@ -40,7 +40,7 @@ powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol=[Net
 if errorlevel 1 goto cffail
 :havecf
 del "%TEMP%\ogk-tunnel.log" >nul 2>&1
-start "OGK tunnel - dong cua so nay la tat link" /min cmd /c ""%CF%" tunnel --no-autoupdate --url http://127.0.0.1:8000 > "%TEMP%\ogk-tunnel.log" 2>&1"
+powershell -NoProfile -Command "Start-Process -FilePath '%CF%' -ArgumentList 'tunnel','--no-autoupdate','--url','http://127.0.0.1:8000','--logfile','%TEMP%\ogk-tunnel.log' -WindowStyle Hidden"
 echo Dang tao link Cloudflare, doi toi da 40 giay...
 set TUNNELURL=
 for /f "usebackq delims=" %%u in (`powershell -NoProfile -Command "$u=''; for($i=0;$i -lt 40 -and -not $u;$i++){Start-Sleep 1; if(Test-Path $env:TEMP\ogk-tunnel.log){$m=[regex]::Match((Get-Content $env:TEMP\ogk-tunnel.log -Raw),'https://[a-z0-9-]+\.trycloudflare\.com'); if($m.Success){$u=$m.Value}}}; $u"`) do set TUNNELURL=%%u
@@ -66,10 +66,12 @@ echo  LINK DASHBOARD: %LINK%
 if /i "%~1"=="lan" echo  Dien thoai phai cung Wi-Fi (khong dung 4G, khong dung Wi-Fi khach). Thu mo link tren CHINH may nay truoc.
 if /i "%~1"=="lan" echo  Khong vao duoc tu dien thoai: xem docs\huong-dan\02_LAY_LINK.md muc 'Dien thoai khong mo duoc link'
 if /i "%~1"=="tunnel" echo  Link CONG KHAI qua Cloudflare: ai co link cung mo duoc trang dang nhap. Hay DOI MAT KHAU demo.
-if /i "%~1"=="tunnel" echo  Link DOI moi lan chay: sau khi doi, tai lai bo cai; may tre da cai bang link cu se khong dong bo duoc.
+if /i "%~1"=="tunnel" echo  Duong ham Cloudflare chay ngam (khong co cua so) va TU TAT khi ban dong may chu nay.
+echo  Link DOI moi lan chay: sau khi doi, tai lai bo cai; may tre da cai bang link cu se khong dong bo duoc.
 echo  Tai khoan demo: xem phan dau cua terminal (phu huynh va tre)
 if exist installer\dist\OGKSetup-win64.zip (echo  Bo cai cho may tre: ban .exe - OGKSetup.exe) else (echo  Bo cai cho may tre: ban script - CAI_DAT.bat. Muon ban .exe: scripts\fetch_installer.bat)
 echo ===========================================================
 if /i "%~1"=="tunnel" (start "" %LINK%/login) else (start "" http://127.0.0.1:8000/login)
 uvicorn ogk_server.main:app --app-dir server --host %HOSTBIND% --port 8000 %UVOPTS%
+if /i "%~1"=="tunnel" taskkill /F /IM cloudflared.exe >nul 2>&1
 pause

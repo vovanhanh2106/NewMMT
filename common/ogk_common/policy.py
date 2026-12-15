@@ -1,5 +1,6 @@
 """Chính sách: lược đồ, lịch tuần 7x48, chữ ký HMAC (F4), mặc định theo độ tuổi 6–11 (F2)."""
 from __future__ import annotations
+import re
 import hashlib, hmac, json
 from typing import Any
 
@@ -38,7 +39,7 @@ def default_policy(child_id: int, age_band: str = "6-11", set_by: str = "Mặc �
         "schedule": [_sched(12, 42)] * 5 + [_sched(12, 44)] * 2,   # T2–T6 06:00–21:00, T7–CN 06:00–22:00
         "idle_timeout_sec": 300, "warn_minutes": [10, 5, 1], "grace_sec": 60,
         "groups": groups, "categories": cats,
-        "app_mode": "denylist", "app_rules": [], "domain_rules": [],
+        "app_mode": "denylist", "app_rules": [], "domain_rules": [], "category_overrides": {},
         "safesearch": True, "fail_mode": "fail_open", "offline_max_days": 7,
         "paused_until": 0, "set_by": set_by,
     }
@@ -65,6 +66,14 @@ def validate_policy(p: dict) -> list[str]:
     for r in p.get("domain_rules", []):
         if r.get("action") not in ("allow", "block") or not r.get("domain"):
             errs.append("domain_rules có mục không hợp lệ")
+    ov = p.get("category_overrides", {})
+    if not isinstance(ov, dict) or len(ov) > 500:
+        errs.append("category_overrides phải là danh sách ≤ 500 mục")
+    else:
+        for d, c in ov.items():
+            if not (isinstance(d, str) and re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,251}\.[a-z0-9-]{2,63}", d)) or c not in CATEGORIES:
+                errs.append(f"category_overrides[{str(d)[:40]}] không hợp lệ")
+                break
     for r in p.get("app_rules", []):
         if r.get("action") not in ("allow", "block") or not (r.get("name") or r.get("sha256")):
             errs.append("app_rules có mục không hợp lệ")

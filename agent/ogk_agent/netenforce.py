@@ -64,6 +64,12 @@ def system_dns_servers() -> list[str]:
     return out
 
 
+def flush_dns_cache() -> None:
+    """ipconfig /flushdns: xóa bộ nhớ đệm DNS của Windows để tên miền đã bị chặn không còn được trả từ cache và để kiểm tra kết nối KHÔNG bị cache che."""
+    try: subprocess.run(["ipconfig", "/flushdns"], capture_output=True, timeout=15, creationflags=0x08000000 if os.name == "nt" else 0)
+    except (OSError, subprocess.SubprocessError): pass
+
+
 def restore_dns() -> None:
     ps("Get-NetAdapter | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue }")
 

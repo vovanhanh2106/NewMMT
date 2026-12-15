@@ -32,12 +32,26 @@ reg delete HKLM\Software\Microsoft\Windows\CurrentVersion\Run /v OpenGuardKidsTr
 
 **3. Khởi động lại bình thường**: Start → Power → **Restart** (hoặc gõ `shutdown /r /t 0`). Máy vào Windows như cũ.
 
+## Máy mất Internet / đã xóa tay mà còn “dấu vết” → chạy `GO_SACH_MAY.bat`
+Nếu bạn đã kết thúc tiến trình hoặc xóa thư mục `C:\\ProgramData\\OpenGuardKids` bằng tay (hoặc máy chủ không còn nên không gỡ được bằng mật khẩu phụ huynh), có thể còn sót: **DNS máy vẫn trỏ về `127.0.0.1`** (nên mất Internet), luật tường lửa `OGK-Block-DNS`, dịch vụ `OpenGuardKids`, mục tự khởi động, chính sách trình duyệt khóa “Secure DNS”, lối tắt trên màn hình.
+
+Cách dọn **một lần bằng một tệp**: bấm đúp **`scripts\go_sach_may.bat`** (có sẵn trong kho; cũng nằm trong bộ cài tải từ dashboard với tên **`GO_SACH_MAY.bat`**). Tệp tự xin quyền quản trị, làm 4 bước (trả DNS/tường lửa/chính sách trình duyệt → gỡ dịch vụ và kết thúc tiến trình → gỡ mục tự khởi động/gỡ cài đặt/lối tắt → xóa cache DNS và dữ liệu) rồi báo **XONG**. Tệp này chỉ cần **quyền quản trị Windows** (tài khoản thường của trẻ không chạy được), không cần mật khẩu phụ huynh hay máy chủ.
+
+**Kiểm tra máy đã sạch** (PowerShell thường):
+```
+Get-DnsClientServerAddress -AddressFamily IPv4 | Format-Table InterfaceAlias, ServerAddresses   # không được còn 127.0.0.1
+Get-Service OpenGuardKids -ErrorAction SilentlyContinue                                          # không được có kết quả
+Get-NetFirewallRule -DisplayName OGK-Block-DNS -ErrorAction SilentlyContinue                     # không được có kết quả
+Test-Path C:\ProgramData\OpenGuardKids                                                          # phải là False
+```
+
 ## Gỡ hẳn sau khi vào lại được
 - Đã cài bằng **OGKSetup.exe**: mở cmd quản trị, chạy
   `C:\ProgramData\OpenGuardKids\app\OGKSetup.exe uninstall --force`
   (kết quả ghi ở `%TEMP%\ogk-install.log`).
 - Đã cài bằng **script**: PowerShell quản trị, chạy `.\agent\uninstall_windows.ps1 -Force` trong thư mục bộ cài.
 - Hoặc gỡ qua trang quản lý: **Thiết bị → Gỡ máy này**.
+- **Từ Windows (từ v1.3.0):** *Settings → Apps → Installed apps → OpenGuard Kids → Uninstall* (hoặc Control Panel → Programs). Mở màn hình quản lý: nhập mật khẩu phụ huynh; nếu **máy chủ không còn**, chương trình hỏi *“Gỡ bằng quyền quản trị Windows?”* → **Yes**. Hoặc nút **“Máy chủ không còn? Dọn máy…”**.
 
 ## Lối thoát khẩn cấp có sẵn (từ v1.2.6)
 Nếu còn vào được cmd quản trị dù chỉ vài giây (hoặc đang ở Safe Mode), tạo tệp **`STOP`** để chương trình tự nhả mọi cưỡng chế khi chạy lại:

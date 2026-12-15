@@ -1,6 +1,7 @@
 """API cục bộ 127.0.0.1:47600 cho Tray & trang cho trẻ. Chặn DNS-rebinding (kiểm tra Host) và yêu cầu token cục bộ."""
 from __future__ import annotations
 import json, logging, os, secrets, threading
+from . import config as C
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from . import kidpages
@@ -46,7 +47,7 @@ class LocalApi:
             def do_GET(self):
                 if not self._ok(): return self._send(403, {"error": "forbidden"})
                 p = urlparse(self.path).path; rt = api.rt
-                if p == "/api/status": return self._send(200, {**rt.enforcer.status(), "network": rt.net_state, "dns_proxy": {"listening": rt.dns.listening, "error": rt.dns.error, "port": rt.dns.port},
+                if p == "/api/status": return self._send(200, {**rt.enforcer.status(), "network": rt.net_state, "enforce_firewall": bool(C.load_config().get("enforce_firewall")), "dns_proxy": {"listening": rt.dns.listening, "error": rt.dns.error, "port": rt.dns.port},
                     "upstream": rt.upstream.describe() if hasattr(rt.upstream, "describe") else {"mode": rt.cfg.get("upstream_mode")}})
                 if p == "/": return self._send(200, kidpages.home(rt.enforcer.status(), rt.local_requests(), "", rt.audit()), "text/html")
                 if p == "/what": return self._send(200, kidpages.what(), "text/html")

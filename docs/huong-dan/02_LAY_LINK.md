@@ -123,12 +123,12 @@ Dùng khi điện thoại không vào được link mạng nội bộ (tường 
 ```
 scripts\run_server.bat tunnel          (Linux/macOS: OGK_TUNNEL=1 bash scripts/run_server.sh)
 ```
-Lần đầu script **tự tải `cloudflared`** (~30 MB, vào `tools\bin\`) rồi mở một cửa sổ nhỏ chạy đường hầm. Sau tối đa 40 giây terminal in **`LINK DASHBOARD: https://<ba-từ-ngẫu-nhiên>.trycloudflare.com`** — mở link đó trên **bất kỳ thiết bị nào** (kể cả 4G).
+Lần đầu script **tự tải `cloudflared`** (~30 MB, vào `tools\bin\`) rồi chạy đường hầm **ngầm, không có cửa sổ** (tự tắt khi bạn đóng cửa sổ máy chủ; nếu cần tắt tay: `taskkill /F /IM cloudflared.exe`). Sau tối đa 40 giây terminal in **`LINK DASHBOARD: https://<ba-từ-ngẫu-nhiên>.trycloudflare.com`** — mở link đó trên **bất kỳ thiết bị nào** (kể cả 4G).
 
 | Lưu ý | Chi tiết |
 |---|---|
 | **Công khai** | Ai có link đều thấy trang đăng nhập. Script tự **tắt đăng ký tài khoản mới** và dùng cookie HTTPS an toàn. Hãy **đổi mật khẩu demo** (đặt `OGK_SEED_PASSWORD`, `OGK_SEED_KID_PASSWORD` trước lần chạy seed đầu) |
-| **Link đổi mỗi lần chạy** | Đóng terminal/cửa sổ tunnel là link hết hạn; lần sau là link khác. **Tải lại bộ cài** từ dashboard; máy trẻ đã cài bằng link cũ sẽ **không đồng bộ được** nữa (vẫn tuân theo luật đã lưu, xem ngoại tuyến). Phù hợp để **thử/demo**, không phải để dùng lâu dài |
+| **Link đổi mỗi lần chạy** | Đóng cửa sổ máy chủ là link hết hạn; lần sau là link khác. **Tải lại bộ cài** từ dashboard; máy trẻ đã cài bằng link cũ sẽ **không đồng bộ được** nữa (vẫn tuân theo luật đã lưu, xem ngoại tuyến). Phù hợp để **thử/demo**, không phải để dùng lâu dài |
 | Bộ cài dùng link nào | Bộ cài tải về chứa đúng link Cloudflare đang chạy (`OGK_PUBLIC_URL`), nên máy trẻ ở mạng khác vẫn ghép được; không cần ghim chứng chỉ vì chứng chỉ HTTPS là thật |
 | Không lấy được link | Mạng chặn Cloudflare → xem `%TEMP%\ogk-tunnel.log`; hoặc tải `cloudflared-windows-amd64.exe` thủ công từ trang phát hành của Cloudflare, đổi tên thành `cloudflared.exe` và đặt vào `tools\bin\` |
 | Muốn link cố định | Cần tài khoản Cloudflare + tên miền (named tunnel): ngoài phạm vi tài liệu này |

@@ -20,7 +20,7 @@ Tài liệu chia theo **người đọc**. Các tệp ở gốc `docs/` là tệ
 ## Kỹ thuật và bảo mật (đề bài yêu cầu đúng đường dẫn)
 | Tài liệu | Nội dung |
 |---|---|
-| [`THREATMODEL.md`](THREATMODEL.md) | Mô hình đe dọa STRIDE (21 dòng) và checklist ASVS |
+| [`THREATMODEL.md`](THREATMODEL.md) | Mô hình đe dọa STRIDE (22 dòng) và checklist ASVS |
 | [`PRIVACY.md`](PRIVACY.md) | Bảng dữ liệu – mục đích – thời hạn lưu – người xem |
 | [`BaoCaoKyThuatMang.md`](BaoCaoKyThuatMang.md) | Phụ lục kỹ thuật mạng M1–M6 (xuất PDF thành `BaoCaoKyThuatMang.pdf` khi nộp) |
 | [`AI_USAGE.md`](AI_USAGE.md) | Khai báo dùng công cụ AI |

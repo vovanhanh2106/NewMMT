@@ -173,12 +173,13 @@ class TestScriptsAreConsoleSafe(unittest.TestCase):
     def test_console_scripts_are_pure_ascii(self):
         """Console Windows (cmd, font raster) hiển thị tiếng Việt có dấu bị vỡ: các script chạy trong console phải thuần ASCII."""
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for rel in ("agent/install_windows.ps1", "agent/uninstall_windows.ps1", "scripts/run_server.bat", "scripts/setup.bat", "scripts/run_tests.bat", "scripts/fetch_installer.bat", "scripts/run_server_lan.bat", "scripts/mo_cong_8000.bat", "scripts/dong_cong_8000.bat", "scripts/agent_dev.bat", "tools/dns_query.py"):
+        for rel in ("agent/install_windows.ps1", "agent/uninstall_windows.ps1", "scripts/run_server.bat", "scripts/setup.bat", "scripts/run_tests.bat", "scripts/fetch_installer.bat", "scripts/run_server_lan.bat", "scripts/mo_cong_8000.bat", "scripts/dong_cong_8000.bat", "scripts/agent_dev.bat", "tools/dns_query.py", "scripts/go_sach_may.bat"):
             text = open(os.path.join(root, rel), encoding="utf-8-sig").read()
             bad = sorted({c for c in text if ord(c) > 127})
             self.assertEqual(bad, [], f"{rel} có ký tự không phải ASCII: {bad[:5]}")
         from pathlib import Path
-        from ogk_server.installer_pack import build_zip
+        from ogk_server.installer_pack import CLEANUP_BAT, build_zip
+        self.assertEqual(open(os.path.join(root, "scripts", "go_sach_may.bat"), encoding="utf-8", newline="").read().replace("\r\n", "\n"), CLEANUP_BAT)   # bản trong repo = bản trong zip
         data, _ = build_zip(Path(self.__class__.__module__), Path(root), "http://x:8000", "")
         self.assertTrue(all(ord(c) < 128 for c in zipfile.ZipFile(io.BytesIO(data)).read("OpenGuardKids-Setup/CAI_DAT.bat").decode()))
 
@@ -210,6 +211,23 @@ class TestResetPassword(Base):
             R.reset(db, "BeAnMoi2027", kid="be.an")
         self.assertEqual(self.kid_login(pw="BeAn2026Demo")[2].status_code, 401)
         self.assertEqual(self.kid_login(pw="BeAnMoi2027")[2].status_code, 200)
+
+
+class TestClassificationApi(Base):
+    def test_list_is_for_parents_only_and_covers_all_groups(self):
+        self.assertEqual(TestClient(self.app).get("/api/classification").status_code, 401)
+        a, ha = self.parent(); r = a.get("/api/classification"); self.assertEqual(r.status_code, 200); body = r.json()
+        self.assertEqual(set(body["categories"]), {"education", "entertainment", "social", "games", "inappropriate", "unclassified"})
+        self.assertGreaterEqual(body["total"], 200); self.assertIn("facebook.com", body["categories"]["social"]); self.assertIn("vietjack.com", body["categories"]["education"])
+        cid = self.child(a, ha); a.put(f"/api/children/{cid}/account", json={"username": "be.an", "password": "BeAn2026Demo"}, headers=ha)
+        k, hk, _ = self.kid_login(); self.assertEqual(k.get("/api/classification").status_code, 403)                                  # trẻ không xem/chỉnh được
+
+    def test_overrides_roundtrip_through_policy_and_invalid_is_rejected(self):
+        a, ha = self.parent(); cid = self.child(a, ha)
+        pol = a.get(f"/api/children/{cid}/policy").json(); pol["category_overrides"] = {"zing.vn": "games", "facebook.com": "education"}
+        self.assertEqual(a.put(f"/api/children/{cid}/policy", json=pol, headers=ha).status_code, 200)
+        self.assertEqual(a.get(f"/api/children/{cid}/policy").json()["category_overrides"], {"zing.vn": "games", "facebook.com": "education"})
+        pol["category_overrides"] = {"zing.vn": "khong-co"}; self.assertGreaterEqual(a.put(f"/api/children/{cid}/policy", json=pol, headers=ha).status_code, 400)
 
 
 class TestPages(Base):

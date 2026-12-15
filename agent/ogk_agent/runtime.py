@@ -1,6 +1,6 @@
 """AgentRuntime: lắp ráp mọi thành phần và chạy các luồng (tick 1 s, đồng bộ 60 s, WebSocket, DNS proxy, API cục bộ)."""
 from __future__ import annotations
-import logging, os, threading, time
+import logging, os, socket, threading, time
 from . import config as C
 from .app_control import HashCache
 from .dnsfilter import DnsFilter
@@ -46,7 +46,7 @@ class AgentRuntime:
         self.enforcer.observe_only = bool(self.cfg.get("observe_only"))
         self._releasing = False
         self.net_state = {"enabled": bool(self.cfg.get("enforce_network")) and os.name == "nt", "phase": "idle", "proxy": False, "browser": False,
-                          "dns": False, "firewall": False, "fw_mode": "", "error": "", "updated": 0.0}
+                          "dns": False, "firewall": False, "fw_mode": "", "fail_streak": 0, "error": "", "updated": 0.0}
         self._tray_fail = 0
         self._tray_since = time.monotonic()
         self._load_cached_policy()
@@ -78,6 +78,9 @@ class AgentRuntime:
             log.error("Từ chối chính sách cũ hơn (chống rollback)"); return False
         self.store.set("policy_env", env)
         self.enforcer.set_policy(env["policy"])
+        if os.name == "nt" and self.net_state.get("dns"):          # luật chặn mới có hiệu lực ngay: xóa cache DNS của Windows
+            from . import netenforce as N
+            threading.Thread(target=N.flush_dns_cache, daemon=True, name="ogk-flush").start()
         return True
 
     # ---------- đồng bộ ----------
@@ -219,52 +222,108 @@ class AgentRuntime:
         self.net_state["fw_mode"] = mode
         return detail
 
+    def _system_resolver_ok(self, name: str = "example.com", timeout: float = 6.0) -> bool:
+        """Hệ điều hành (qua DNS máy = 127.0.0.1 -> proxy -> upstream) có phân giải được không? Gọi sau khi xả cache DNS để kết quả không bị cache che."""
+        res: list[bool] = []
+        def work():
+            try: socket.getaddrinfo(name, 80, type=socket.SOCK_STREAM); res.append(True)
+            except OSError: res.append(False)
+        t = threading.Thread(target=work, daemon=True); t.start(); t.join(timeout)
+        return bool(res and res[0])
+
+    resolver_gap = 1.5          # giây giữa các lần thử lại kiểm tra Internet (Windows cần vài giây để dùng cấu hình DNS mới)
+
+    def _internet_ok(self, attempts: int = 3) -> bool:
+        """Sau khi đổi DNS máy: proxy trả lời VÀ hệ điều hành phân giải được. Thử tối đa `attempts` lần để tránh cầu dao ngắt nhầm vì độ trễ áp dụng cấu hình."""
+        for i in range(attempts):
+            if self._health_ok() and self._system_resolver_ok(): return True
+            if i < attempts - 1 and self.stop.wait(self.resolver_gap): return False
+        return False
+
+    def _health_ok(self) -> bool:
+        """Sức khỏe bộ lọc khi DNS máy ĐÃ trỏ vào proxy: proxy trả lời truy vấn thật qua upstream."""
+        return self._dns_selfcheck(6.0)
+
+    def _fail_open(self, reason: str) -> None:
+        """CẦU DAO: bộ lọc hỏng khi DNS máy đang trỏ vào nó => máy MẤT INTERNET. Ưu tiên giữ Internet: trả DNS về như cũ, gỡ luật tường lửa, tạm dừng lọc web
+        (thử lại sau một khoảng nghỉ tăng dần) và ghi sự kiện cho phụ huynh. Sự cố thật: DNS proxy hỏng nên không truy cập được web nào."""
+        from . import netenforce as N
+        st = self.net_state
+        log.error("CẦU DAO: tạm tắt lọc web để giữ Internet – %s", reason)
+        for fn in (N.remove_dns_firewall, N.restore_dns, N.flush_dns_cache):
+            try: fn()
+            except Exception: log.exception("fail-open %s", getattr(fn, "__name__", fn))
+        wait = min(1800, st.get("_backoff", 300))
+        st.update(dns=False, firewall=False, fw_mode="", proxy=False, phase="degraded", fail_streak=0, _backoff=min(1800, wait * 2), _retry_at=time.monotonic() + wait,
+                  error=f"Bộ lọc web TẠM TẮT để không mất Internet ({reason}). Sẽ thử lại sau {int(wait // 60)} phút.", updated=time.time())
+        self.enforcer.emit("quota_warning", "filter_degraded")
+
     def _net_guard_step(self) -> None:
-        """Một vòng: proxy sẵn sàng -> (đọc DNS gốc) -> truy vấn thử -> chính sách trình duyệt -> DNS máy = 127.0.0.1 -> luật tường lửa theo đường upstream
-        đang chạy; mỗi bước được KIỂM LẠI và lỗi được ghi vào net_state (hiện ở /api/status và công cụ 'Kiểm tra bộ lọc web').
-        Nếu DoH chết giữa chừng khi tường lửa đang chặn cổng 53, tự NỚI tường lửa sang chế độ udp để trẻ không mất mạng."""
+        """Một vòng canh mạng. Khi DNS máy chưa đổi: proxy sẵn sàng -> (đọc DNS gốc) -> truy vấn thử -> chính sách trình duyệt -> DNS máy = 127.0.0.1 -> xả cache ->
+        kiểm tra ra Internet được (nếu không: CẦU DAO). Khi DNS máy đã đổi: mỗi vòng kiểm sức khỏe; hỏng 2 lần liên tiếp => CẦU DAO.
+        Tường lửa chỉ khi bật `enforce_firewall` (tùy chọn nâng cao)."""
         from . import netenforce as N
         st = self.net_state
         if self.released or not C.load_config().get("enforce_network"):
             st.update(enabled=False, phase="off"); return
+        if time.monotonic() < st.get("_retry_at", 0):
+            st["phase"] = "degraded"; return                                                       # đang nghỉ sau khi cầu dao ngắt
         st.update(enabled=True, phase="working")
         def fail(msg: str):
             up = self.upstream.describe() if isinstance(self.upstream, AutoUpstream) else {}
             why = "; ".join(f"{k}: {v}" for k, v in (up.get("errors") or {}).items() if v)
             st.update(phase="error", error=msg + (f" [{why}]" if why else ""), updated=time.time()); log.error("lọc web: %s", st["error"])
         try:
-            if not self.dns.listening:
-                return fail(self.dns.error or "DNS proxy chưa chạy.")
-            if not st["dns"]:
+            if st["dns"]:
+                if not self.dns.listening:
+                    return self._fail_open(self.dns.error or "DNS proxy ngừng hoạt động")
+                if self._health_ok():
+                    st["fail_streak"] = 0
+                else:
+                    st["fail_streak"] = st.get("fail_streak", 0) + 1
+                    if st.get("fw_mode") == "doh" and st["firewall"]:                              # DoH chết khi tường lửa chặn cổng 53: nới trước
+                        log.warning("DoH không dùng được nhưng tường lửa đang chặn cổng 53 – nới sang chế độ udp để giữ kết nối Internet")
+                        self._apply_firewall("udp")
+                        if self._health_ok(): st["fail_streak"] = 0
+                    if st["fail_streak"] >= 2:
+                        return self._fail_open("DNS proxy không phân giải được tên miền nào qua upstream")
+                    if st["fail_streak"]:
+                        return fail("Kiểm tra sức khỏe bộ lọc thất bại, sẽ kiểm tra lại")
+            else:
+                if not self.dns.listening:
+                    return fail(self.dns.error or "DNS proxy chưa chạy.")
                 self._capture_system_dns()                                                         # chỉ khi DNS máy CHƯA bị ta đổi
-            ok = self._dns_selfcheck(15.0)
-            if not ok and st["firewall"] and st.get("fw_mode") == "doh":
-                log.warning("DoH không dùng được nhưng tường lửa đang chặn cổng 53 – nới sang chế độ udp để giữ kết nối Internet")
-                self._apply_firewall("udp"); ok = self._dns_selfcheck(10.0)
-            if not ok:
-                st["proxy"] = False
-                return fail("DNS proxy không phân giải được tên miền nào qua upstream nên CHƯA đổi DNS của máy (để không làm mất mạng).")
-            st["proxy"] = True
+                if not self._dns_selfcheck(15.0):
+                    st["proxy"] = False
+                    return fail("DNS proxy không phân giải được tên miền nào qua upstream nên CHƯA đổi DNS của máy (để không làm mất mạng).")
+                st["proxy"] = True
             if not st["browser"]:
                 try: N.set_browser_doh_policies(); st["browser"] = True
                 except Exception as e: log.warning("chính sách trình duyệt: %s", e)               # không chí mạng
-            was_ok = st["dns"]
             if not N.dns_is_loopback():
+                was_ok = st["dns"]
                 N.set_dns_to_loopback()
-                if was_ok:
-                    self.enforcer.emit("quota_warning", "dns_changed"); log.warning("DNS bị đổi khỏi 127.0.0.1 – đã đặt lại")
                 if not N.dns_is_loopback():
                     st["dns"] = False
                     return fail("Không đặt được DNS của card mạng về 127.0.0.1.")
+                st["dns"] = True
+                if was_ok:
+                    self.enforcer.emit("quota_warning", "dns_changed"); log.warning("DNS bị đổi khỏi 127.0.0.1 – đã đặt lại")
+                N.flush_dns_cache()                                                                # xóa cache cũ: chặn có hiệu lực ngay, kiểm tra không bị cache che
+                if not self._internet_ok():
+                    return self._fail_open("sau khi đổi DNS máy không ra Internet được")          # KHÔNG để máy mất mạng
             st["dns"] = True
-            want = self._want_fw_mode()
-            if not N.firewall_installed() or st.get("fw_mode") != want:
-                self._apply_firewall(want)
-                if not self._dns_selfcheck(10.0):                                                   # luật làm hỏng chính DNS proxy => gỡ ngay
-                    N.remove_dns_firewall(); st["firewall"] = False; st["fw_mode"] = ""
-                    return fail("Luật tường lửa làm DNS proxy ngừng hoạt động nên đã được gỡ (DNS vẫn lọc, nhưng ứng dụng tự đặt DNS riêng vẫn lọt).")
-            st["firewall"] = True
-            st.update(phase="ok", error="", updated=time.time())
+            if self.cfg.get("enforce_firewall") or C.load_config().get("enforce_firewall"):
+                want = self._want_fw_mode()
+                if not N.firewall_installed() or st.get("fw_mode") != want:
+                    self._apply_firewall(want)
+                    if not self._health_ok():                                                      # luật làm hỏng chính DNS proxy => gỡ ngay
+                        N.remove_dns_firewall(); st["firewall"] = False; st["fw_mode"] = ""
+                        return fail("Luật tường lửa làm DNS proxy ngừng hoạt động nên đã được gỡ (DNS vẫn lọc, nhưng ứng dụng tự đặt DNS riêng vẫn lọt).")
+                st["firewall"] = True
+            else:
+                st["firewall"] = False
+            st.update(phase="ok", error="", _backoff=300, updated=time.time())
         except Exception as e:
             fail(f"{type(e).__name__}: {e}")
 
@@ -273,7 +332,7 @@ class AgentRuntime:
         while not self.stop.wait(interval):
             try: self._net_guard_step()
             except Exception: log.exception("net guard")
-            interval = 60 if self.net_state["phase"] == "ok" else 10
+            interval = 15 if self.net_state["phase"] == "ok" else 10                       # khi ổn vẫn kiểm sức khỏe mỗi 15 s (cầu dao)
 
     # ---------- chạy ----------
     def run(self):

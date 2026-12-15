@@ -18,6 +18,8 @@ log = logging.getLogger("ogk.setup")
 SERVICE = "OpenGuardKids"
 RUN_KEY = r"HKLM\Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_VALUE = "OpenGuardKidsTray"
+UNINSTALL_KEY = r"HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenGuardKids"
+FW_RULE = "OGK-Block-DNS"
 EXE_NAME = "OGKSetup.exe"
 SID_SYSTEM, SID_ADMINS, SID_USERS = "*S-1-5-18", "*S-1-5-32-544", "*S-1-5-32-545"
 SHORTCUT_NAME = "Hôm nay em đã dùng gì.lnk"
@@ -26,6 +28,10 @@ CODE_ALPHABET = set("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
 
 class SetupError(Exception):
     """Lỗi có thông điệp tiếng Việt hiển thị thẳng cho phụ huynh."""
+
+
+class ServerUnreachable(SetupError):
+    """Máy chủ không phản hồi khi gỡ cài đặt => giao diện đề nghị gỡ bằng quyền quản trị Windows (cleanup_machine)."""
 
 
 class Runner:
@@ -120,7 +126,7 @@ def _shortcuts(r: Runner, exe: Path) -> None:
         r.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], check=False)
 
 
-def install(server: str, pin: str, code: str, *, dns_mode: str = "auto", skip_network: bool = False, observe_only: bool | None = None, runner: Runner | None = None,
+def install(server: str, pin: str, code: str, *, dns_mode: str = "auto", skip_network: bool = False, observe_only: bool | None = None, firewall: bool = False, runner: Runner | None = None,
             progress: Callable[[str], None] = lambda m: None, src_dir: Path | None = None, enroll: Callable = None) -> None:
     """Cài đặt đầy đủ. Ném SetupError (thông điệp tiếng Việt) nếu có bước thất bại."""
     r = runner or Runner(); enroll = enroll or enroll_device
@@ -148,6 +154,7 @@ def install(server: str, pin: str, code: str, *, dns_mode: str = "auto", skip_ne
     r.run(["icacls", str(app_dir()), "/grant", f"{SID_USERS}:(OI)(CI)RX"], check=False)       # Tray (người dùng) chạy được, KHÔNG sửa được
     exe = installed_exe()
     cfg = C.load_config(); cfg["upstream_mode"] = dns_mode; cfg["enforce_network"] = not skip_network
+    cfg["enforce_firewall"] = bool(firewall) and not skip_network      # nâng cao, mặc định TẮT (xem THREATMODEL T21)
     # Hai lựa chọn ĐỘC LẬP: observe_only = không khóa máy/không đóng ứng dụng; skip_network = không bật lọc web (DNS/tường lửa).
     # observe_only=None (mặc định, tương thích cũ): theo skip_network. Tổ hợp an toàn để thử lọc web ban đêm: observe_only=True, skip_network=False.
     cfg["observe_only"] = skip_network if observe_only is None else bool(observe_only)
@@ -160,6 +167,7 @@ def install(server: str, pin: str, code: str, *, dns_mode: str = "auto", skip_ne
     r.run(["sc.exe", "failure", SERVICE, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/30000"], check=False)   # tự dựng lại khi bị tắt
     progress("6/8 Đăng ký biểu tượng khay + lối tắt cho con…")
     r.run(["reg.exe", "add", RUN_KEY, "/v", RUN_VALUE, "/t", "REG_SZ", "/d", f'"{exe}" tray', "/f"])
+    register_uninstall_entry(r, exe)                      # hiện trong Settings > Apps > Installed apps, gỡ được bằng trình gỡ của Windows
     _shortcuts(r, exe)
     progress("7/8 Khởi động dịch vụ…")
     r.run(["sc.exe", "start", SERVICE])
@@ -186,8 +194,9 @@ def describe_network(st: dict | None) -> str:
     if st is None: return "Đang chờ dịch vụ khởi động…"
     px, net = st.get("dns_proxy") or {}, st.get("network") or {}
     if not px.get("listening"): return "DNS proxy chưa chạy: " + (px.get("error") or "đang khởi động…")
+    if net.get("phase") == "degraded": return "⚠ " + (net.get("error") or "Bộ lọc web tạm tắt để giữ Internet.")
     if net.get("error"): return "Chưa bật xong: " + net["error"] + " (dịch vụ sẽ tự thử lại)"
-    todo = [n for n, k in (("DNS máy", "dns"), ("tường lửa", "firewall")) if not net.get(k)]
+    todo = [n for n, k in (("DNS máy", "dns"), ("tường lửa", "firewall")) if not net.get(k) and (k == "dns" or st.get("enforce_firewall"))]
     return "Đang bật " + " và ".join(todo) + "…" if todo else "Đang kiểm tra…"
 
 
@@ -200,7 +209,7 @@ def wait_network(progress: Callable[[str], None] = lambda m: None, timeout: floa
     while True:
         st = status_fn(); net = (st or {}).get("network") or {}
         if net.get("phase") == "ok":
-            progress("   ✓ Lọc web đã bật: DNS của máy = 127.0.0.1 và tường lửa đã chặn DNS ngoài.")
+            progress("   ✓ Lọc web đã bật: DNS của máy = 127.0.0.1" + (" và tường lửa đã chặn DNS ngoài." if net.get("firewall") else "."))
             return {"ok": True, "error": ""}
         msg = describe_network(st)
         if msg != last: progress("   " + msg); last = msg
@@ -225,7 +234,12 @@ def diagnose(runner: Runner | None = None) -> list[dict]:
         px, net = st.get("dns_proxy") or {}, st.get("network") or {}
         add(f"DNS proxy lắng nghe 127.0.0.1:{px.get('port', 53)}", bool(px.get("listening")), px.get("error", ""))
         add("Máy đã chuyển DNS sang 127.0.0.1", bool(net.get("dns")), net.get("error", "") if not net.get("dns") else "")
-        add("Tường lửa chặn DNS ngoài (4 luật)", bool(net.get("firewall")), "" if net.get("firewall") else net.get("error", ""))
+        if cfg.get("enforce_firewall"):
+            add("Tường lửa chặn DNS ngoài (4 luật, tùy chọn nâng cao)", bool(net.get("firewall")), "" if net.get("firewall") else net.get("error", ""))
+        else:
+            add("Tường lửa chặn DNS ngoài (tùy chọn nâng cao)", True, "ĐANG TẮT (mặc định, để không có nguy cơ làm mất Internet)")
+        if net.get("phase") == "degraded":
+            add("Cầu dao an toàn", False, net.get("error", ""))
         add("Chính sách trình duyệt (tắt DNS-over-HTTPS)", bool(net.get("browser")), "Đóng và mở lại trình duyệt để có hiệu lực")
         up = st.get("upstream") or {}
         if up:
@@ -257,6 +271,16 @@ def format_diag(items: list[dict]) -> str:
     return "\n".join(f"[{'OK ' if i['ok'] else 'LOI'}] {i['name']}" + (f"\n        {i['detail']}" if i["detail"] else "") for i in items)
 
 
+def register_uninstall_entry(r: Runner, exe: Path) -> None:
+    """Đăng ký 'OpenGuard Kids' trong danh sách ứng dụng đã cài của Windows. Nút Uninstall chạy OGKSetup.exe: màn hình quản lý (có gỡ bằng mật khẩu phụ huynh,
+    hoặc bằng quyền quản trị Windows khi máy chủ không còn). Trước đây không có mục này nên người dùng phải kết thúc tiến trình và xóa tay."""
+    from . import __version__
+    for name, typ, val in (("DisplayName", "REG_SZ", "OpenGuard Kids"), ("Publisher", "REG_SZ", "OpenGuard Kids (đồ án Mạng máy tính)"), ("DisplayVersion", "REG_SZ", __version__),
+                           ("InstallLocation", "REG_SZ", str(exe.parent)), ("DisplayIcon", "REG_SZ", f"{exe},0"), ("UninstallString", "REG_SZ", f'"{exe}"'),
+                           ("NoModify", "REG_DWORD", "1"), ("NoRepair", "REG_DWORD", "1")):
+        r.run(["reg.exe", "add", UNINSTALL_KEY, "/v", name, "/t", typ, "/d", val, "/f"], check=False)
+
+
 def release_system(runner: Runner | None = None) -> None:
     """Trả máy về bình thường: DNS, tường lửa, chính sách trình duyệt, tự khởi động, lối tắt. Dùng khi gỡ cài đặt và khi bị gỡ từ xa."""
     if os.name != "nt" and runner is None:
@@ -268,6 +292,7 @@ def release_system(runner: Runner | None = None) -> None:
     except Exception as e:
         log.warning("khôi phục mạng: %s", e)
     r.run(["reg.exe", "delete", RUN_KEY, "/v", RUN_VALUE, "/f"], check=False)
+    r.run(["reg.exe", "delete", UNINSTALL_KEY, "/f"], check=False)
     r.run(["sc.exe", "config", SERVICE, "start=", "disabled"], check=False)
     for f in (rf"C:\Users\Public\Desktop\{SHORTCUT_NAME}", rf"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\OpenGuard Kids\{SHORTCUT_NAME}"):
         try: os.remove(f)
@@ -286,7 +311,7 @@ def uninstall(email: str, password: str, *, force: bool = False, remove_data: bo
         progress("Xác thực phụ huynh với máy chủ…")
         try: ApiClient(cfg["server_url"], cfg["pin_sha256"], sec).uninstall_auth(email, password)
         except ApiError as e: raise SetupError("Email hoặc mật khẩu phụ huynh không đúng." if e.status in (401, 403) else f"Máy chủ từ chối: {e}")
-        except Exception as e: raise SetupError(f"Không kết nối được máy chủ ({e}). Nếu máy chủ không còn, chọn 'Gỡ khi máy chủ không còn'.")
+        except Exception as e: raise ServerUnreachable(f"Không kết nối được máy chủ ({e}). Nếu máy chủ không còn, có thể gỡ bằng quyền quản trị Windows.")
     else:
         with open(C.home() / "agent.log", "a", encoding="utf-8") as f:
             f.write(f"{time.strftime('%F %T')} gỡ cài đặt cưỡng bức bởi {getpass.getuser()}\n")
@@ -297,7 +322,34 @@ def uninstall(email: str, password: str, *, force: bool = False, remove_data: bo
     r.run(["taskkill", "/F", "/FI", f"PID ne {os.getpid()}", "/IM", EXE_NAME], check=False)
     cfg = C.load_config(); cfg.update(released=True, enforce_network=False, device_id=0); C.save_config(cfg)
     if remove_data:
-        shutil.rmtree(C.home(), ignore_errors=True)
+        _remove_data_dir(r)
+
+
+def _remove_data_dir(r: Runner) -> None:
+    """Xóa C:\\ProgramData\\OpenGuardKids. Tệp đang chạy (OGKSetup.exe trong app\\) không tự xóa được: xóa phần còn lại ngay, rồi để một lệnh cmd chạy ngầm xóa nốt sau khi chương trình thoát."""
+    data = C.home()
+    shutil.rmtree(data, ignore_errors=True)
+    if data.exists() and os.name == "nt":
+        subprocess.Popen(["cmd", "/c", f'ping -n 4 127.0.0.1 >nul & rmdir /s /q "{data}"'], creationflags=0x08000008, close_fds=True)   # DETACHED_PROCESS | CREATE_NO_WINDOW
+
+
+def cleanup_machine(runner: Runner | None = None, progress: Callable[[str], None] = lambda m: None) -> None:
+    """DỌN SẠCH MÁY khi máy chủ không còn hoặc đã xóa tay: chỉ cần quyền quản trị Windows (KHÔNG cần mật khẩu phụ huynh; trẻ dùng tài khoản thường không làm được).
+    Trả DNS/tường lửa/chính sách trình duyệt, gỡ dịch vụ + mục Run + mục gỡ cài đặt + lối tắt, kết thúc tiến trình, xóa dữ liệu."""
+    r = runner or Runner()
+    if os.name == "nt" and not is_admin():
+        raise SetupError("Cần quyền quản trị Windows để dọn máy.")
+    progress("Trả DNS, tường lửa và chính sách trình duyệt…")
+    release_system(r)
+    r.run(["netsh", "advfirewall", "firewall", "delete", "rule", f"name={FW_RULE}"], check=False)
+    progress("Gỡ dịch vụ và kết thúc tiến trình…")
+    r.run(["sc.exe", "stop", SERVICE], check=False); r.run(["sc.exe", "delete", SERVICE], check=False)
+    r.run(["taskkill", "/F", "/FI", f"PID ne {os.getpid()}", "/IM", EXE_NAME], check=False)
+    try:
+        with open(C.home() / "agent.log", "a", encoding="utf-8") as f: f.write(f"{time.strftime('%F %T')} dọn máy bởi {getpass.getuser()}\n")
+    except OSError: pass
+    progress("Xóa dữ liệu…")
+    _remove_data_dir(r)
 
 
 def open_child_page(page: str = "") -> bool:

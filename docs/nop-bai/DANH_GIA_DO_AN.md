@@ -32,7 +32,7 @@
 | Cài đặt "trong 15 phút trên máy sạch" | ⚠️→✅ **đơn giản hóa (v1.2)** | Zip do máy chủ trả về + `OGKSetup.exe` có ô nhập mã ghép; không cần Python trên máy trẻ. *Bản dựng `.exe` do GitHub Actions thực hiện – chưa chạy thử trên Windows* |
 | NT1–NT6 Minh bạch, ghép đôi có đồng ý, không ẩn, tắt/gỡ hợp pháp, quyền riêng tư, đường dây 111 | ✅ | `PRIVACY.md`, `PRIVACY_TRE_EM.md`, Tray luôn hiển thị |
 | Migration + seed | ⚠️→✅ **đã bổ sung** | Bản gốc chỉ `create_all`. 1.1: `migrations.py`, `migrate.py`, `seed.py` chạy lặp lại được |
-| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **158 test** (bản gốc 61) + kiểm thử giao diện jsdom |
+| ≥ 15 test đơn vị, ≥ 5 tích hợp | ✅ vượt | **180 test** (bản gốc 61) + kiểm thử giao diện jsdom |
 | Mô hình đe dọa ≥ 8 dòng, có kẻ tấn công là trẻ + stalkerware | ✅ | `THREATMODEL.md` (13 dòng) |
 | Báo cáo kỹ thuật mạng (M1–M6) | ⚠️ khung + phân tích có sẵn, **số liệu [ĐIỀN] do nhóm đo** | `BaoCaoKyThuatMang.md`, `tools/`, `docs/huong-dan/04_KIEM_THU_WINDOWS.md` |
 | `BaoCao.docx` 20–30 trang, video ≤ 10 phút, ảnh chụp test, bảng đóng góp | ❌ **chưa có – việc của nhóm** | Khung gợi ý: `docs/nop-bai/BAO_CAO_DE_CUONG.md` |
@@ -96,6 +96,18 @@
 | Chẩn đoán gắn nhãn “LỖI” cho chế độ chỉ quan sát và đánh dấu OK cho `SERVFAIL` | Nhãn/logic hiển thị chưa chính xác | Viết lại: chế độ hiển thị trung tính; truy vấn thử chỉ OK khi thật sự phân giải được |
 | Điện thoại gõ `http://127.0.0.1:8000` | Nhầm địa chỉ: `127.0.0.1` là chính thiết bị | Hướng dẫn bổ sung (hàng 0 bảng xử lý link) + **link HTTPS công khai qua Cloudflare** (`run_server.* tunnel`) |
 | Hỏi “chạy `ipconfig /flushdns` ở đâu” | Thiếu hướng dẫn cho người không chuyên | Mục riêng trong `06_THU_LOC_WEB_AN_TOAN.md` |
+
+## 3a-sexies. Sự cố mất Internet khi thử v1.2.9 (v1.3.0)
+
+| Triệu chứng (nhóm báo) | Nguyên nhân | Xử lý |
+|---|---|---|
+| Sau khi bật lọc web **không vào được web nào** (Windows báo “tường lửa”); phải kết thúc tiến trình và xóa tay | (1) DoH hỏng vì `unable to get local issuer certificate` (thiếu chứng chỉ gốc); (2) UDP upstream hỏi **tuần tự**, mỗi DNS 2 s ⇒ mọi tra cứu quá hạn; (3) **không có cầu dao**: DNS máy đã trỏ vào proxy hỏng thì mất mạng; (4) tường lửa chặn DNS chưa kiểm chứng. **Đây là lỗi thiết kế của chúng tôi, không phải thao tác của nhóm** | certifi đóng gói; hỏi UDP **song song**; **cầu dao tự động** trả DNS về như cũ; tường lửa thành **tùy chọn nâng cao mặc định TẮT**; sau khi đổi DNS có xả cache + kiểm ra Internet; test `test_netguard.py` (20), `TestHedgedUdp` |
+| **Không gỡ được** khi đóng máy chủ; không có trong gỡ cài đặt của Windows | Gỡ bắt buộc xác thực với máy chủ; chưa đăng ký mục Uninstall | Đăng ký mục **Uninstall** trong Windows; khi máy chủ không phản hồi đề nghị **gỡ bằng quyền quản trị Windows**; `GO_SACH_MAY.bat`; `OGKSetup.exe cleanup` |
+| Cửa sổ cmd đen “OGK tunnel” | `start /min` cho cloudflared | Chạy ẩn và tự tắt khi đóng máy chủ |
+| Dashboard thiếu chỗ xem/chỉnh **danh sách theo nhóm** | Chỉ có chế độ cho/chặn theo nhóm, không thấy thành viên | Thẻ **Danh sách trang theo nhóm** (xem, tìm, chuyển nhóm, thêm trang; lưu `category_overrides`, kiểm tra hợp lệ ở server và agent) + `GET /api/classification` |
+| (phát hiện thêm) | Trang Thiết bị tự làm mới 2,5 s sau khi ghép xong dù đã chuyển trang | Chỉ làm mới khi còn ở trang Thiết bị |
+
+Bài học: **một bộ lọc không bao giờ được làm mất kết nối của người dùng**; phải có cầu dao và đường gỡ không phụ thuộc máy chủ.
 
 ## 3b. Lựa chọn thiết kế cho đợt nâng cấp 1.2 (đối chiếu với đề)
 

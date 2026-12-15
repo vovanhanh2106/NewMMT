@@ -65,7 +65,7 @@ Chưa có `.exe`? Dashboard vẫn cho tải **bản dùng script** (`CAI_DAT.bat
 
 ### A5. Chạy kiểm thử
 ```bash
-bash scripts/run_tests.sh      # 158 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
+bash scripts/run_tests.sh      # 180 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
 bash scripts/ui_smoke.sh       # kiểm tra giao diện bằng jsdom (không cần trình duyệt)
 ```
 
@@ -112,7 +112,9 @@ Chạy được, với các lưu ý:
 - Sau khi bật lọc web, DNS của máy là `127.0.0.1` (dịch vụ OGK). Nếu dịch vụ dừng, máy **mất DNS** cho tới khi gỡ/nhả (xem `05_GO_KHAN_CAP.md`).
 
 ### C2c. Lọc web không hoạt động / cài đặt “treo ở 8/8”
-**Kiến trúc từ v1.2.7:** bộ cài chỉ đặt cấu hình rồi **theo dõi**; chính **dịch vụ (SYSTEM)** bật lọc web ở nền theo từng bước có kiểm tra: ① DNS proxy mở được `127.0.0.1:53` → ② truy vấn thử qua proxy thành công → ③ chính sách trình duyệt tắt DoH → ④ DNS của card mạng = `127.0.0.1` → ⑤ 4 luật tường lửa → ⑥ truy vấn thử lại (luật làm hỏng proxy thì **tự gỡ**). Lỗi ở bước nào được ghi vào trạng thái và thử lại mỗi 10 giây; xong thì kiểm lại mỗi 60 giây (DHCP/mạng mới đổi DNS thì đặt lại).
+**Cầu dao an toàn (v1.3.0):** dịch vụ chỉ đổi DNS máy khi proxy phân giải được; sau khi đổi, kiểm tra ra Internet (3 lần, cách 1,5 s); khi DNS máy đã trỏ vào proxy thì cứ 15 s kiểm sức khỏe, hỏng 2 lần liên tiếp ⇒ **trả DNS về như cũ** và tạm tắt lọc web (nghỉ 5 phút, gấp đôi mỗi lần, tối đa 30 phút), sự kiện `filter_degraded`. **Tường lửa chặn DNS ngoài là tùy chọn nâng cao, mặc định TẮT** (`enforce_firewall`; cài với ô *Nâng cao* hoặc `-Firewall`), vì chưa kiểm chứng trên Windows và từng gây mất Internet. TLS dùng kho chứng chỉ Windows **và certifi** (đóng gói trong `.exe`).
+
+**Kiến trúc từ v1.2.7:** bộ cài chỉ đặt cấu hình rồi **theo dõi**; chính **dịch vụ (SYSTEM)** bật lọc web ở nền theo từng bước có kiểm tra: ① DNS proxy mở được `127.0.0.1:53` → ② truy vấn thử qua proxy thành công → ③ chính sách trình duyệt tắt DoH → ④ DNS của card mạng = `127.0.0.1` rồi xóa cache DNS → ⑤ kiểm tra ra Internet (nếu không: **cầu dao**) → ⑥ (chỉ khi bật tùy chọn nâng cao) 4 luật tường lửa, kiểm lại, luật làm hỏng proxy thì **tự gỡ**. Lỗi ở bước nào được ghi vào trạng thái và thử lại mỗi 10 giây; xong thì kiểm lại mỗi 60 giây (DHCP/mạng mới đổi DNS thì đặt lại).
 
 **Chẩn đoán:** mở `OGKSetup.exe` → **Kiểm tra bộ lọc web** (hoặc `python -m ogk_agent diag`, hoặc `OGKSetup.exe diag` ghi `%TEMP%\ogk-diag.txt`). Các dòng và ý nghĩa:
 

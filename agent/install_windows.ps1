@@ -10,6 +10,7 @@ param(
   [Parameter(Mandatory)][string]$Code,
   [string]$Pin = "",
   [ValidateSet("auto", "doh", "udp")][string]$DnsMode = "auto",   # auto: thu DoH, tu lui ve DNS goc cua may (khuyen nghi) | doh: chi DoH | udp: DNS thuong
+  [switch]$Firewall,                                      # NANG CAO: them luat tuong lua chan DNS ngoai (mac dinh TAT vi co the gay loi mang)
   [switch]$ObserveOnly,                                   # KHONG khoa may / KHONG dong ung dung nhung VAN loc web (che do an toan de thu ban dem)
   [switch]$SkipNetwork                                    # CHE DO THU: chi cai dich vu + Tray; KHONG doi DNS/tuong lua, KHONG khoa may, KHONG dong ung dung
 )
@@ -72,6 +73,7 @@ try {
     Run $py $enroll
     Run $py @("-m", "ogk_agent", "config", "set", "upstream_mode", $DnsMode)
     if (-not $SkipNetwork) { Run $py @("-m", "ogk_agent", "config", "set", "enforce_network", "true") }
+    if ($Firewall -and -not $SkipNetwork) { Run $py @("-m", "ogk_agent", "config", "set", "enforce_firewall", "true") }
     if ($SkipNetwork -or $ObserveOnly) { Run $py @("-m", "ogk_agent", "config", "set", "observe_only", "true") }      # che do thu: khong khoa may, khong dong ung dung
   } finally { Pop-Location }
 
@@ -91,10 +93,10 @@ try {
     for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
       Start-Sleep -Seconds 2
       $dnsOk = [bool](Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.ServerAddresses -contains "127.0.0.1" })
-      $fwOk = @(Get-NetFirewallRule -DisplayName "OGK-Block-DNS" -ErrorAction SilentlyContinue).Count -ge 4
+      $fwOk = (-not $Firewall) -or (@(Get-NetFirewallRule -DisplayName "OGK-Block-DNS" -ErrorAction SilentlyContinue).Count -ge 4)
       if ($dnsOk -and $fwOk) { $ok = $true }
     }
-    if ($ok) { Write-Host "Da bat loc web: DNS cua may = 127.0.0.1 va co luat tuong lua chan DNS ngoai. Hay DONG va MO LAI trinh duyet." -ForegroundColor Green }
+    if ($ok) { Write-Host "Da bat loc web: DNS cua may = 127.0.0.1. Hay DONG va MO LAI trinh duyet (va chay ipconfig /flushdns bang quyen quan tri)."  -ForegroundColor Green }
     else { Write-Warning ("Loc web chua bat xong sau 2 phut. Dich vu se tu thu lai. Chay lenh nay de xem nguyen nhan: " + $py + " -m ogk_agent diag") }
   }
   Write-Host "`nDA CAI DAT XONG." -ForegroundColor Green

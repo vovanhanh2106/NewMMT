@@ -45,7 +45,8 @@ class App(tk.Tk):
         self.code.trace_add("write", lambda *_: self.code.set("".join(ch for ch in self.code.get().upper() if ch.isalnum())[:8]))
         self.agree = tk.BooleanVar(); ttk.Checkbutton(self.body, text="Tôi là phụ huynh/người giám hộ, đã báo cho con biết và đồng ý cài đặt.", variable=self.agree, command=self.refresh_btn).pack(anchor="w", pady=4)
         self.observe = tk.BooleanVar(); ttk.Checkbutton(self.body, text="Chỉ quan sát: KHÔNG khóa máy, KHÔNG đóng ứng dụng (nên tích khi thử, nhất là buổi tối)", variable=self.observe).pack(anchor="w", pady=2)
-        self.nofilter = tk.BooleanVar(); ttk.Checkbutton(self.body, text="Không bật lọc web (không đổi DNS/tường lửa)", variable=self.nofilter).pack(anchor="w", pady=2)
+        self.nofilter = tk.BooleanVar(); ttk.Checkbutton(self.body, text="Không bật lọc web (không đổi DNS máy)", variable=self.nofilter).pack(anchor="w", pady=2)
+        self.fw = tk.BooleanVar(); ttk.Checkbutton(self.body, text="Nâng cao: thêm tường lửa chặn DNS ngoài (có thể gây lỗi mạng, thường KHÔNG cần)", variable=self.fw).pack(anchor="w", pady=2)
         self.btn = ttk.Button(self.body, text="Cài đặt", command=self.do_install, state="disabled"); self.btn.pack(pady=12, ipadx=24, ipady=6)
         self.code.trace_add("write", lambda *_: self.refresh_btn())
         self.bar = ttk.Progressbar(self.body, mode="indeterminate"); self.status = self.label("", fg="#1b5e20")
@@ -64,7 +65,7 @@ class App(tk.Tk):
         self.btn.config(state="disabled"); self.bar.pack(fill="x", pady=4); self.bar.start(12)
         def work():
             try:
-                res = SC.install(self.srv["server_url"], self.srv.get("pin", ""), self.code.get(), skip_network=self.nofilter.get(), observe_only=self.observe.get(), progress=self.append) or {}
+                res = SC.install(self.srv["server_url"], self.srv.get("pin", ""), self.code.get(), skip_network=self.nofilter.get(), observe_only=self.observe.get(), firewall=self.fw.get(), progress=self.append) or {}
                 self.after(0, lambda: self.done_ok(res.get("network")))
             except SC.SetupError as e:
                 self.after(0, lambda: self.fail(str(e)))
@@ -80,8 +81,8 @@ class App(tk.Tk):
         self.bar.stop(); self.bar.pack_forget()
         extra = ""
         if net is not None:
-            extra = ("\n\n✓ Đã bật lọc web (DNS + tường lửa). Hãy ĐÓNG VÀ MỞ LẠI trình duyệt." if net.get("ok") else
-                     "\n\n⚠ Lọc web CHƯA bật xong: " + str(net.get("error")) + "\nDịch vụ sẽ tự thử lại. Mở lại OGKSetup.exe và bấm 'Kiểm tra bộ lọc web' để xem chi tiết.")
+            extra = ("\n\n✓ Đã bật lọc web. Hãy ĐÓNG VÀ MỞ LẠI trình duyệt (và chạy ipconfig /flushdns bằng quyền quản trị nếu cần)." if net.get("ok") else
+                     "\n\n⚠ Lọc web CHƯA bật xong: " + str(net.get("error")) + "\nMáy của bạn KHÔNG bị mất Internet: dịch vụ chỉ đổi DNS khi chắc chắn hoạt động, và tự khôi phục nếu có sự cố. Mở lại OGKSetup.exe và bấm 'Kiểm tra bộ lọc web' để xem chi tiết.")
         messagebox.showinfo("Cài đặt xong", "Đã cài đặt và ghép đôi thành công." + extra + "\n\nSau khoảng 1 phút, biểu tượng OGK sẽ hiện ở khay hệ thống (góc phải thanh tác vụ). Con bấm vào đó, hoặc vào lối tắt 'Hôm nay em đã dùng gì' trên màn hình, để xem chương trình ghi nhận gì.\n\nLƯU Ý AN TOÀN: tài khoản Windows có quyền QUẢN TRỊ được miễn khóa máy/đóng ứng dụng (để bố mẹ không tự khóa mình). Hãy cho con dùng một TÀI KHOẢN THƯỜNG.\nBị khóa không vào được máy? Xem docs/huong-dan/05_GO_KHAN_CAP.md (Safe Mode).")
         self.show_manage()
 
@@ -97,7 +98,8 @@ class App(tk.Tk):
         self.email, self.pw = tk.StringVar(), tk.StringVar()
         ttk.Entry(self.body, textvariable=self.email, font=FONT).pack(fill="x", pady=2); ttk.Entry(self.body, textvariable=self.pw, show="•", font=FONT).pack(fill="x", pady=2)
         tk.Label(self.body, text="(ô trên: email · ô dưới: mật khẩu)", font=("Segoe UI", 9), fg="#777").pack(anchor="w")
-        ttk.Button(self.body, text="Gỡ cài đặt", command=self.do_uninstall).pack(pady=10, ipadx=12, ipady=4)
+        ttk.Button(self.body, text="Gỡ cài đặt", command=self.do_uninstall).pack(pady=6, ipadx=12, ipady=4)
+        ttk.Button(self.body, text="Máy chủ không còn? Dọn máy bằng quyền quản trị Windows", command=lambda: messagebox.askyesno("Dọn máy", "Trả DNS/tường lửa, gỡ dịch vụ và xóa dữ liệu mà KHÔNG cần mật khẩu phụ huynh (chỉ làm được với quyền quản trị Windows). Tiếp tục?") and self.do_cleanup()).pack(pady=2, ipadx=12, ipady=2)
         self.status = self.label("", fg="#1b5e20")
 
     def do_diag(self):
@@ -113,10 +115,21 @@ class App(tk.Tk):
     def do_uninstall(self):
         if not messagebox.askyesno("Gỡ cài đặt", "Máy sẽ không còn được quản lý. Tiếp tục?"): return
         try:
-            SC.uninstall(self.email.get().strip(), self.pw.get(), progress=lambda m: self.status.config(text=m))
+            SC.uninstall(self.email.get().strip(), self.pw.get(), remove_data=True, progress=lambda m: self.status.config(text=m))
+        except SC.ServerUnreachable as e:
+            if messagebox.askyesno("Máy chủ không phản hồi", str(e) + "\n\nGỡ bằng QUYỀN QUẢN TRỊ WINDOWS (không cần mật khẩu phụ huynh)? Việc này được ghi vào nhật ký trên máy."):
+                self.do_cleanup()
+            return
         except SC.SetupError as e:
             messagebox.showerror("Không gỡ được", str(e)); return
         messagebox.showinfo("Đã gỡ", "Đã gỡ cài đặt. Máy đã trở về bình thường."); self.destroy()
+
+    def do_cleanup(self):
+        """Dọn sạch máy khi máy chủ không còn (chỉ cần quyền quản trị Windows)."""
+        try: SC.cleanup_machine(progress=lambda m: self.status.config(text=m))
+        except SC.SetupError as e:
+            messagebox.showerror("Không dọn được", str(e)); return
+        messagebox.showinfo("Đã dọn sạch", "Đã trả DNS/tường lửa, gỡ dịch vụ và xóa dữ liệu. Máy đã trở về bình thường."); self.destroy()
 
 
 def main() -> int:

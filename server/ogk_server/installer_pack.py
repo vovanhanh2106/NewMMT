@@ -35,6 +35,40 @@ def _iter_files(root: Path):
             yield p
 
 
+CLEANUP_BAT = r"""@echo off
+rem GO SACH OpenGuard Kids: dung khi may chu khong con, da xoa tay, hoac may bi mat mang. Tu xin quyen quan tri.
+net session >nul 2>&1
+if errorlevel 1 goto elevate
+goto run
+:elevate
+echo Dang xin quyen quan tri...
+powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+exit /b
+:run
+echo === 1/4 Tra DNS, tuong lua va chinh sach trinh duyet ===
+powershell -NoProfile -Command "Get-NetAdapter | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue }"
+powershell -NoProfile -Command "Remove-NetFirewallRule -DisplayName 'OGK-Block-DNS' -ErrorAction SilentlyContinue"
+netsh advfirewall firewall delete rule name="OGK-Block-DNS" >nul 2>&1
+reg delete "HKLM\Software\Policies\Google\Chrome" /v DnsOverHttpsMode /f >nul 2>&1
+reg delete "HKLM\Software\Policies\Microsoft\Edge" /v DnsOverHttpsMode /f >nul 2>&1
+echo === 2/4 Go dich vu va ket thuc tien trinh ===
+sc stop OpenGuardKids >nul 2>&1
+sc delete OpenGuardKids >nul 2>&1
+taskkill /F /IM OGKSetup.exe >nul 2>&1
+echo === 3/4 Go muc tu khoi dong, muc go cai dat, loi tat ===
+reg delete "HKLM\Software\Microsoft\Windows\CurrentVersion\Run" /v OpenGuardKidsTray /f >nul 2>&1
+reg delete "HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenGuardKids" /f >nul 2>&1
+powershell -NoProfile -Command "Get-ChildItem 'C:\Users\Public\Desktop' -Filter '*nay em*' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue"
+rmdir /s /q "C:\ProgramData\Microsoft\Windows\Start Menu\Programs\OpenGuard Kids" >nul 2>&1
+echo === 4/4 Xoa bo nho dem DNS va du lieu ===
+ipconfig /flushdns >nul 2>&1
+rmdir /s /q "C:\ProgramData\OpenGuardKids" >nul 2>&1
+echo.
+echo === XONG. Neu van mat mang: khoi dong lai may. Kiem tra DNS: ipconfig /all ===
+pause
+"""
+
+
 HUONG_DAN = """OpenGuard Kids - cai dat tren may cua tre
 ==========================================
 1. Giai nen file zip nay (chuot phai > Extract All).
@@ -43,7 +77,8 @@ HUONG_DAN = """OpenGuard Kids - cai dat tren may cua tre
 4. Doi khoang 1 phut: bieu tuong OGK hien o khay he thong (goc phai thanh tac vu).
 
 Quan trong: chi cai khi con ban biet va dong y. Phan mem khong an minh, khong doc tin nhan, khong chup man hinh.
-Go cai dat: mo lai chuong trinh, chon 'Go cai dat' va nhap mat khau phu huynh.
+Go cai dat: Settings > Apps > OpenGuard Kids > Uninstall, hoac mo lai chuong trinh va nhap mat khau phu huynh.
+May chu khong con / bi ket mang: bam dup GO_SACH_MAY.bat (can quyen quan tri Windows).
 """
 
 
@@ -60,6 +95,7 @@ def build_zip(installer_dir: Path, repo_root: Path, server_url: str, pin: str, v
         with zipfile.ZipFile(buf, "a", zipfile.ZIP_DEFLATED) as z:
             z.writestr(folder + "ogk-server.json", cfg)
             z.writestr(folder + "HUONG_DAN.txt", HUONG_DAN.format(launcher="OGKSetup.exe"))
+            z.writestr(folder + "GO_SACH_MAY.bat", CLEANUP_BAT.replace("\n", "\r\n"))
         return buf.getvalue(), "exe"
 
     top = "OpenGuardKids-Setup/"
@@ -85,6 +121,7 @@ def build_zip(installer_dir: Path, repo_root: Path, server_url: str, pin: str, v
                 z.write(f, top + f.relative_to(repo_root).as_posix())
         z.writestr(top + "ogk-server.json", cfg)
         z.writestr(top + "CAI_DAT.bat", bat)
+        z.writestr(top + "GO_SACH_MAY.bat", CLEANUP_BAT.replace("\n", "\r\n"))
         z.writestr(top + "HUONG_DAN.txt", HUONG_DAN.format(launcher="CAI_DAT.bat") +
                    "\nBan nay can Python 3.11+ (python.org, tick 'Add python.exe to PATH'). Python cai 'chi cho toi' cung duoc: script tu sao chep sang thu muc duoc bao ve.\n"
                    "Khong co Python? Dung ban OGKSetup.exe (khong can Python): xem trang Thiet bi tren trang quan ly.\n")

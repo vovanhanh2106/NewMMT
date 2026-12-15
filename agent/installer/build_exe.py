@@ -26,7 +26,7 @@ def main() -> int:
     import PyInstaller.__main__ as PI
     work = ROOT / "build" / "pyinstaller"; shutil.rmtree(work, ignore_errors=True)
     args = ["--noconfirm", "--clean", "--onedir", "--windowed", "--name", "OGKSetup", "--icon", str(ROOT / "agent" / "installer" / "ogk.ico"),
-            "--paths", str(ROOT / "agent"), "--paths", str(ROOT / "common"), "--collect-data", "ogk_common", "--collect-submodules", "ogk_agent",
+            "--paths", str(ROOT / "agent"), "--paths", str(ROOT / "common"), "--collect-data", "ogk_common", "--collect-data", "certifi", "--collect-submodules", "ogk_agent",
             "--distpath", str(work / "dist"), "--workpath", str(work / "tmp"), "--specpath", str(work)]
     for h in HIDDEN: args += ["--hidden-import", h]
     PI.run(args + [str(ROOT / "agent" / "installer" / "ogk_launcher.py")])

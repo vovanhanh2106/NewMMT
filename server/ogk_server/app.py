@@ -97,7 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         task.cancel()
 
-    app = FastAPI(title="OpenGuard Kids Server", version="1.2.9", lifespan=lifespan, docs_url="/api/docs" if cfg.dev else None, redoc_url=None, openapi_url="/api/openapi.json" if cfg.dev else None)
+    app = FastAPI(title="OpenGuard Kids Server", version="1.3.0", lifespan=lifespan, docs_url="/api/docs" if cfg.dev else None, redoc_url=None, openapi_url="/api/openapi.json" if cfg.dev else None)
     app.state.SF, app.state.cipher, app.state.manager, app.state.cfg = SF, cipher, manager, cfg
     templates = Jinja2Templates(directory=os.path.join(cfg.dashboard_dir, "templates"))
     app.mount("/static", StaticFiles(directory=os.path.join(cfg.dashboard_dir, "static")), name="static")
@@ -519,6 +519,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         audit(db, d.child_id, f"parent:{p.email}", ip_of(request), "command", f"{body.kind} {body.minutes if body.kind in ('add_time', 'pause') else ''}".strip()); db.commit()
         pushed = await manager.send(d.id, {"type": "command", "id": cm.id, "kind": cm.kind, "minutes": cm.minutes})
         return {"id": cm.id, "pushed": pushed}
+
+    @app.get("/api/classification")
+    async def classification_list(p=Depends(current_parent)):
+        """Danh sách tên miền theo nhóm (bảng phân loại mặc định) để phụ huynh XEM và chỉnh (chuyển nhóm / thêm tên miền) trên dashboard."""
+        cats: dict[str, list[str]] = {c: [] for c in ("education", "entertainment", "social", "games", "inappropriate", "unclassified")}
+        for d, c in sorted(class_table.items()):
+            cats.setdefault(c, []).append(d)
+        return {"categories": cats, "total": len(class_table)}
 
     @app.get("/api/classify")
     async def classify(domain: str, p=Depends(current_parent)):

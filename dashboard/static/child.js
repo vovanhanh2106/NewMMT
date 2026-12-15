@@ -127,16 +127,49 @@
     const test = async () => {
       try { const r = await OGK.api("GET", "/api/classify?domain=" + encodeURIComponent(tIn.value)); let block, why;
         const rule = P.domain_rules.filter(x => r.domain === x.domain || r.domain.endsWith("." + x.domain)).sort((a, b) => b.domain.length - a.domain.length)[0];
-        if (rule) { block = rule.action === "block"; why = "luật riêng của phụ huynh"; } else { const m = P.categories[r.category]; block = m === "block"; why = "nhóm “" + CAT[r.category][0] + "”" + (m.startsWith("budget:") ? " – tính vào ngân sách, chặn khi hết giờ" : ""); }
+        const ov = Object.entries(P.category_overrides || {}).filter(([d]) => r.domain === d || r.domain.endsWith("." + d)).sort((a, b) => b[0].length - a[0].length)[0], cat = ov ? ov[1] : r.category;
+        if (rule) { block = rule.action === "block"; why = "luật riêng của phụ huynh"; } else { const m = P.categories[cat]; block = m === "block"; why = "nhóm “" + CAT[cat][0] + "”" + (ov ? " (do bạn chỉnh)" : "") + (m.startsWith("budget:") ? " – tính vào ngân sách, chặn khi hết giờ" : ""); }
         res.replaceChildren(E("span", { class: "chip " + (block ? "bad" : "ok") }, block ? "⛔ Bị chặn" : "✓ Cho phép"), "  " + r.domain + " – " + why);
       } catch (e) { res.textContent = e.message; }
     };
     tIn.addEventListener("keydown", e => e.key === "Enter" && test());
+
+    // ---- Danh sách trang theo nhóm: XEM các tên miền thuộc từng nhóm, CHUYỂN nhóm, THÊM tên miền vào nhóm (lưu trong chính sách: category_overrides) ----
+    P.category_overrides = P.category_overrides || {};
+    const CLS = await OGK.api("GET", "/api/classification"), builtin = {};
+    for (const [c, ds] of Object.entries(CLS.categories)) for (const d of ds) builtin[d] = c;
+    let cur = "social", q = "";
+    const eff = d => P.category_overrides[d] || builtin[d];
+    const members = c => { const set = new Set(); for (const d of Object.keys(builtin)) if (eff(d) === c) set.add(d); for (const [d, v] of Object.entries(P.category_overrides)) if (v === c) set.add(d); return [...set].sort(); };
+    const move = (d, to) => { if (builtin[d] === to) delete P.category_overrides[d]; else P.category_overrides[d] = to; drawCls(); };
+    const tabs = E("select", { class: "auto", "aria-label": "Chọn nhóm để xem" }), listEl = E("div", { class: "list", style: "margin-top:10px;max-height:420px;overflow:auto" }), info = E("p", { class: "sub", style: "margin:8px 0 0" });
+    const find = E("input", { type: "search", placeholder: "Tìm tên miền trong nhóm…", "aria-label": "Tìm tên miền" }); find.addEventListener("input", () => { q = find.value.trim().toLowerCase(); drawCls(); });
+    tabs.addEventListener("change", () => { cur = tabs.value; drawCls(); });
+    const addIn = E("input", { type: "text", placeholder: "tên-trang.com", "aria-label": "Tên miền cần thêm vào nhóm" }), addCat = E("select", { class: "auto", "aria-label": "Nhóm" }, Object.entries(CAT).map(([k, [n]]) => E("option", { value: k }, n)));
+    function drawCls() {
+      tabs.replaceChildren(...Object.entries(CAT).map(([k, [n, ic]]) => E("option", { value: k, selected: k === cur }, ic + " " + n + " (" + members(k).length + ")")));
+      const rows = members(cur).filter(d => !q || d.includes(q));
+      listEl.replaceChildren(...(rows.length ? rows.map(d => {
+        const custom = d in P.category_overrides, orig = builtin[d];
+        const sel = E("select", { class: "auto", "aria-label": "Chuyển " + d + " sang nhóm khác", onchange: e => { if (e.target.value) move(d, e.target.value); } }, E("option", { value: "" }, "Chuyển nhóm…"), ...Object.entries(CAT).filter(([k]) => k !== cur).map(([k, [n]]) => E("option", { value: k }, n)));
+        return E("div", { class: "item" }, E("div", { class: "body" }, E("div", { class: "t" }, d), E("div", { class: "d" }, custom ? (orig ? "Bạn đã chuyển từ nhóm “" + CAT[orig][0] + "”" : "Do bạn thêm") : "Mặc định")), sel,
+          custom ? E("button", { class: "btn soft sm", onclick: () => { delete P.category_overrides[d]; drawCls(); } }, orig ? "Hoàn tác" : "Xóa") : null);
+      }) : [E("p", { class: "empty" }, members(cur).length ? "Không có tên miền khớp." : "Nhóm này chưa có tên miền nào.")]));
+      const n = Object.keys(P.category_overrides).length;
+      info.textContent = "Bảng mặc định có " + CLS.total + " tên miền; bạn đã chỉnh " + n + ". Tên miền con (vd. m.facebook.com) theo nhóm của tên miền cha. Nhớ bấm “Lưu thay đổi” bên dưới.";
+    }
+    drawCls();
+    const clsCard = card(E("h3", {}, "Danh sách trang theo nhóm"), E("p", { class: "sub", style: "margin:0 0 10px" }, "Xem các trang thuộc từng nhóm và chỉnh lại cho phù hợp với con: chuyển trang sang nhóm khác, hoặc thêm trang mới vào một nhóm."),
+      E("div", { class: "row" }, tabs, E("div", { class: "sp" }, find)), listEl, info,
+      E("div", { class: "row", style: "margin-top:12px" }, E("div", { class: "sp" }, addIn), addCat, E("button", { class: "btn soft", onclick: () => {
+        const d = addIn.value.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0]; if (!/^[a-z0-9][a-z0-9.-]*\.[a-z0-9-]{2,}$/.test(d)) { OGK.toast("Hãy nhập tên miền, ví dụ vietjack.com"); return; }
+        cur = addCat.value; move(d, cur); addIn.value = ""; } }, "Thêm vào nhóm")));
     return E("div", {}, head("Lọc web", "Chặn theo nhóm tên miền ngay ở bước phân giải DNS. Không đọc nội dung trang, không lưu địa chỉ đầy đủ."),
       E("div", { class: "grid2" },
         card(E("h3", {}, "Nhóm trang web"), cats, E("label", { class: "f inline", style: "margin:14px 0 0" }, E("span", { class: "switch" }, E("input", { type: "checkbox", checked: P.safesearch, onchange: e => { P.safesearch = e.target.checked; } }), E("span")), "Ép SafeSearch (Google, Bing, YouTube, DuckDuckGo)")),
         E("div", {}, card(E("h3", {}, "Thử một tên miền"), E("div", { class: "row" }, E("div", { class: "sp" }, tIn), E("button", { class: "btn", onclick: test }, "Kiểm tra")), res),
           card(E("h3", {}, "Luật tên miền riêng"), E("div", { class: "row" }, E("div", { class: "sp" }, dIn), dAct, E("button", { class: "btn soft", onclick: () => { const d = dIn.value.trim().toLowerCase(); if (!d) return; P.domain_rules.push({ domain: d, action: dAct.value }); dIn.value = ""; draw(); } }, "Thêm")), E("table", { style: "margin-top:10px" }, tbody)))),
+      clsCard,
       E("div", { class: "row c" }, E("button", { class: "btn", onclick: async () => { msg.textContent = ""; try { await savePolicy(P, "Đã lưu luật lọc web"); } catch (e) { msg.textContent = e.message; } } }, "Lưu thay đổi")), msg);
   }
 
@@ -227,7 +260,7 @@
       poll = setInterval(async () => {                                                  // máy của con đã ghép xong chưa?
         if (!document.body.contains(box)) { stop(); return; }
         try { const c = (await OGK.api("GET", "/api/children")).find(x => x.id === S.kid.id);
-          if (c && c.devices.length > known) { stop(); box.replaceChildren(E("p", { class: "msg ok", role: "status", style: "margin:0" }, "✅ Đã ghép đôi: " + c.devices[c.devices.length - 1].hostname + ". Mã đã được dùng.")); setTimeout(() => show("devices"), 2500); } } catch (e) {}
+          if (c && c.devices.length > known) { stop(); box.replaceChildren(E("p", { class: "msg ok", role: "status", style: "margin:0" }, "✅ Đã ghép đôi: " + c.devices[c.devices.length - 1].hostname + ". Mã đã được dùng.")); setTimeout(() => { if (S.page === "devices") show("devices"); }, 2500); } } catch (e) {}
       }, 4000);
     }
     box.append(create); return box;

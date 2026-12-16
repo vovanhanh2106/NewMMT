@@ -9,6 +9,16 @@ New-Item -ItemType Directory -Force $data | Out-Null
 # ACL: chỉ SYSTEM + Administrators được ghi; Users chỉ đọc (Tray cần đọc local_token)
 icacls $data /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" "Users:(OI)(CI)RX" | Out-Null
 
+# [CHOT CHAN DA TAI KHOAN] Luon ep Python ve thu muc dung chung C:\Python311 de moi tai khoan (Admin & Tre em) deu chay duoc
+$realPyBase = (& $py -c "import sys; print(sys.base_prefix)")
+if ($realPyBase -like "C:\Users\*") {
+    $sharedPy = "C:\Python311"
+    if (-not (Test-Path "$sharedPy\python.exe")) {
+        robocopy $realPyBase $sharedPy /E /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+    }
+    icacls $sharedPy /grant "BUILTIN\Users:(OI)(CI)RX" /T /Q | Out-Null
+    $py = "$sharedPy\python.exe"
+}
 python -m venv "$data\venv"
 $pip = "$data\venv\Scripts\pip.exe"
 $py  = "$data\venv\Scripts\python.exe"

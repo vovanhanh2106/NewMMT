@@ -19,7 +19,7 @@
         E("ul", {}, lis),
         E("div", { class: "kid-actions" }, E("a", { href: "/children/" + c.id, class: "btn" }, "Mở bảng điều khiển"),
           c.pending_requests ? E("span", { class: "chip warn" }, c.pending_requests + " yêu cầu chờ") : "",
-          E("button", { class: "btn line sm", style: "margin-left:auto", onclick: () => OGK.deleteChild(c.id, c.name, load) }, "Xóa hồ sơ"))));
+          E("button", { class: "btn line sm", onclick: () => OGK.deleteChild(c.id, c.name, load) }, "Xóa hồ sơ"))));
     }
   }
   document.getElementById("addchild").addEventListener("click", async () => {

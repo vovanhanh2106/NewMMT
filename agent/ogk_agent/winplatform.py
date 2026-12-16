@@ -1,4 +1,4 @@
-﻿"""Tích hợp Windows: phiên đăng nhập, trạng thái khóa/rảnh, khởi chạy Tray (NT1)."""
+"""Tích hợp Windows: phiên đăng nhập, trạng thái khóa/rảnh, khởi chạy Tray (NT1)."""
 import ctypes, logging, sys, time
 
 log = logging.getLogger("ogk.win")
@@ -108,7 +108,7 @@ def spawn_tray() -> bool:
         win32process.CreateProcessAsUser(
             token,
             None,
-            f'"{sys.executable}" -m ogk_agent.tray',
+            f'"C:\\ProgramData\\OpenGuardKids\\venv\\Scripts\\pythonw.exe" -m ogk_agent tray',
             None,
             None,
             False,

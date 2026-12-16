@@ -109,7 +109,7 @@
         E("div", { class: "scroll" }, grid),
         E("div", { class: "row c", style: "margin-top:12px" }, E("button", { class: "btn soft sm", onclick: preset((d, s) => s >= 12 && s < 42) }, "Giờ học 6:00–21:00"), E("button", { class: "btn soft sm", onclick: preset(() => true) }, "Cho phép tất cả"), E("button", { class: "btn soft sm", onclick: preset(() => false) }, "Khóa tất cả"))),
       card(E("h3", {}, "Luật ứng dụng"), E("label", { class: "f" }, "Chế độ", modeSel),
-        E("div", { class: "row" }, E("label", { class: "f sp" }, "Tên tệp", nIn), E("label", { class: "f sp" }, "SHA-256 (chống đổi tên)", hIn), E("label", { class: "f" }, "Nhóm", gSel), E("label", { class: "f" }, "Hành động", aSel), E("button", { class: "btn soft", style: "margin-bottom:12px", onclick: addRule }, "Thêm")),
+        E("div", { class: "row" }, E("label", { class: "f sp" }, "Tên tệp", nIn), E("label", { class: "f sp" }, "Mã SHA-256", hIn), E("label", { class: "f" }, "Nhóm", gSel), E("label", { class: "f" }, "Hành động", aSel), E("button", { class: "btn soft", style: "margin-bottom:12px", onclick: addRule }, "Thêm")),
         E("table", {}, tbody)),
       E("div", { class: "row c" }, E("button", { class: "btn", onclick: async () => { msg.textContent = ""; try { await savePolicy(P, "Đã lưu hạn mức và khung giờ"); show("apps"); } catch (e) { msg.textContent = e.message; } } }, "Lưu thay đổi")), msg);
   }

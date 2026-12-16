@@ -1,4 +1,20 @@
 @echo off
+chcp 65001 >nul
+netsh advfirewall firewall show rule name="OpenGuardKids Server 8443" >nul 2>&1
+if %errorlevel% neq 0 (
+    netsh advfirewall firewall add rule name="OpenGuardKids Server 8443" dir=in action=allow protocol=TCP localport=8443 >nul 2>&1
+)
+echo ========================================================
+for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /i "IPv4" ^| findstr /v "127.0.0.1" ^| findstr /v "192.168.56."') do (
+    for /f "tokens=* delims= " %%b in ("%%a") do (
+        echo   [Link cho dien thoai Wi-Fi]: https://%%b:8443
+    )
+)
+echo ========================================================
+where cloudflared >nul 2>&1
+if %errorlevel% equ 0 (
+    start "OpenGuard Tunnel (4G/5G)" cmd /k "cloudflared tunnel --url https://localhost:8443 --no-tls-verify"
+)
 title OpenGuard Kids - May chu Phu huynh (HTTPS :8443)
 
 cd /d "%~dp0"

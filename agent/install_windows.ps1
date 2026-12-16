@@ -1,5 +1,3 @@
-# OpenGuard Kids – cài đặt agent (chạy bằng PowerShell "Run as Administrator").
-# Điều kiện: Windows 10/11 x64, Python 3.11+, tài khoản của trẻ KHÔNG thuộc nhóm Administrators.
 param([Parameter(Mandatory)][string]$Server, [Parameter(Mandatory)][string]$Pin, [Parameter(Mandatory)][string]$Code)
 $ErrorActionPreference = "Stop"
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole("Administrators")) { throw "Cần quyền Administrator" }
@@ -9,17 +7,31 @@ New-Item -ItemType Directory -Force $data | Out-Null
 # ACL: chỉ SYSTEM + Administrators được ghi; Users chỉ đọc (Tray cần đọc local_token)
 icacls $data /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" "Users:(OI)(CI)RX" | Out-Null
 
-# [CHOT CHAN DA TAI KHOAN] Luon ep Python ve thu muc dung chung C:\Python311 de moi tai khoan (Admin & Tre em) deu chay duoc
-$realPyBase = (& $py -c "import sys; print(sys.base_prefix)")
+# Tìm Python hệ thống (ưu tiên Python đã cài dùng chung ngoài C:\)
+$sysPy = Get-ChildItem "C:\Python*\python.exe", "C:\Program Files\Python*\python.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+if (-not $sysPy) {
+    $cmd = Get-Command python -ErrorAction SilentlyContinue
+    if ($cmd) { $sysPy = $cmd.Source }
+}
+if (-not $sysPy) { throw "Không tìm thấy Python trên máy. Hãy cài Python 3.10+ trước." }
+
+# Nếu Python nằm trong thư mục cá nhân C:\Users\..., copy sang thư mục dùng chung ngoài C:\ để mọi tài khoản (Admin & Bé) đều chạy được
+$realPyBase = (& $sysPy -c "import sys; print(sys.base_prefix)")
 if ($realPyBase -like "C:\Users\*") {
-    $sharedPy = "C:\Python311"
+    $folderName = Split-Path $realPyBase -Leaf
+    $sharedPy = "C:\$folderName"
     if (-not (Test-Path "$sharedPy\python.exe")) {
         robocopy $realPyBase $sharedPy /E /NFL /NDL /NJH /NJS /NC /NS | Out-Null
     }
     icacls $sharedPy /grant "BUILTIN\Users:(OI)(CI)RX" /T /Q | Out-Null
-    $py = "$sharedPy\python.exe"
+    $sysPy = "$sharedPy\python.exe"
 }
-python -m venv "$data\venv"
+
+# Tạo mới venv từ bộ Python dùng chung ở trên
+if (Test-Path "$data\venv") { Remove-Item "$data\venv" -Recurse -Force }
+& $sysPy -m venv "$data\venv"
+icacls "$data\venv" /grant "BUILTIN\Users:(OI)(CI)RX" /T /Q | Out-Null
+
 $pip = "$data\venv\Scripts\pip.exe"
 $py  = "$data\venv\Scripts\python.exe"
 $sitePackages = "$data\venv\Lib\site-packages"
@@ -76,6 +88,6 @@ schtasks.exe /Run /TN "OpenGuardKidsCore" | Out-Null
 Start-Sleep -Seconds 2
 Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run" -Name "OpenGuardKidsTray" -Value "`"$data\venv\Scripts\pythonw.exe`" -m ogk_agent tray"
 
-# Tu dong ep DNS ve 127.0.0.1, tat DoH/QUIC va xoa cache ngay sau khi cai dat
+# Tự động ép DNS về 127.0.0.1, tắt DoH/QUIC và xóa cache ngay sau khi cài đặt
 & $py -c "from ogk_agent import netenforce; netenforce.set_dns_to_loopback(); netenforce.set_browser_doh_policies()"
 ipconfig /flushdns | Out-Null

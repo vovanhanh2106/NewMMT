@@ -10,6 +10,7 @@ from .local_api import LocalApi
 from .store import Store
 from .sync import ApiClient, ApiError, ws_loop
 from .timeguard import TimeGuard
+from .release import release_machine
 from .upstream import UdpUpstream, DohUpstream
 from .winplatform import ServicePlatform, TrayBridge, has_interactive_user, spawn_tray
 from ogk_common.classify import load_classification
@@ -38,6 +39,7 @@ class AgentRuntime:
         self.sync_now = threading.Event()
         self.acked: list[int] = []
         self._tray_fail = 0
+        self._released = False
         self._tray_since = time.monotonic()
         self._load_cached_policy()
 
@@ -88,7 +90,20 @@ class AgentRuntime:
             self.client.post_events(bid, rows)
             self.store.ack_batch(bid)
 
+    def release(self, reason: str) -> None:
+        """Hồ sơ của máy này đã bị phụ huynh xóa: ngừng áp dụng luật, tự tháo khỏi máy, báo cho con rồi dừng."""
+        if self._released: return
+        self._released = True
+        log.warning("Hồ sơ đã bị xóa trên máy chủ (%s) – tháo agent khỏi máy", reason)
+        self.platform.notify("Hồ sơ của em đã được xóa", "Bố/Mẹ đã xóa hồ sơ của em khỏi hệ thống. Chương trình sẽ ngừng áp dụng luật và tự gỡ khỏi máy này.", "info")
+        self.enforcer.released = True; self.enforcer.policy = None; self.enforcer.state = "released"; self.client = None
+        problems = release_machine(self.store)
+        if problems: log.warning("Một số bước tháo máy chưa làm được: %s", problems)
+        t = threading.Timer(10.0, self.stop.set); t.daemon = True; t.start()     # chờ vài giây để Tray kịp báo cho con
+        
     def handle_message(self, m: dict):
+        if m.get("type") == "command" and m.get("kind") == "release":
+            self.release("lệnh từ máy chủ"); return {"type": "ack", "id": m.get("id", 0)}
         if m.get("type") == "command":
             self.enforcer.apply_command(m["kind"], int(m.get("minutes") or 15))
             self.acked.append(m["id"])
@@ -100,6 +115,9 @@ class AgentRuntime:
     def _sync_loop(self):
         while not self.stop.is_set():
             try: self.sync_once()
+            except ApiError as ex:
+                if ex.status == 410: self.release("máy chủ báo hồ sơ đã bị xóa"); return
+                log.info("đồng bộ lỗi: %s", ex)
             except Exception as ex: log.info("đồng bộ lỗi (ngoại tuyến?): %s", ex)
             self.sync_now.wait(self.cfg["heartbeat_sec"]); self.sync_now.clear()
 
@@ -138,30 +156,6 @@ class AgentRuntime:
                 log.error("Không hiển thị được biểu tượng khay – agent tự dừng (NT1)")
                 self.stop.set()
 
-    # ---------- chạy ----------
-    # def run(self):
-    #     try:
-    #         from . import netenforce
-    #         netenforce.set_dns_to_loopback()
-    #         netenforce.set_browser_doh_policies()
-    #     except Exception:
-    #         pass
-    #     with open(C.home() / "local_token", "w") as f: f.write(self.local.token); import subprocess; subprocess.run(["icacls", str(C.home() / "local_token"), "/grant", "BUILTIN\\Users:R"], capture_output=True)
-    #     self.local.start(); self.dns.start()
-    #     threading.Thread(target=self._sync_loop, daemon=True, name="ogk-sync").start()
-    #     if self.client:
-    #         threading.Thread(target=ws_loop, args=(self.client, self.handle_message, self.stop), daemon=True, name="ogk-ws").start()
-    #     self.platform.notify("OpenGuard Kids đang chạy", "Chương trình giúp em dùng máy an toàn. Em bấm vào biểu tượng để xem nó ghi gì nhé.", "info")
-    #     n = 0
-    #     while not self.stop.is_set():
-    #         t0 = time.monotonic()
-    #         try:
-    #             self.enforcer.tick()
-    #             n += 1
-    #             if n % 5 == 0: self._tray_watchdog()
-    #         except Exception: log.exception("tick")
-    #         self.stop.wait(max(0.0, 1.0 - (time.monotonic() - t0)))
-    #     self.dns.stop(); self.local.stop()
     def run(self):
         with open(C.home() / "local_token", "w") as f: f.write(self.local.token); import subprocess; subprocess.run(["icacls", str(C.home() / "local_token"), "/grant", "BUILTIN\\Users:R"], capture_output=True)
         try:

@@ -30,6 +30,7 @@ class Tray:
         self.notices: list[dict] = []
         self.status: dict = {}
         self.lock = threading.Lock()
+        self.released = False
 
     def _call(self, method, path, body=None):
         if not self.token:
@@ -52,6 +53,8 @@ class Tray:
                 self.status = self._call("GET", "/api/status")
             except Exception:
                 self.token = ""
+                if (C.home() / "released").exists():          # agent đã tự tháo khỏi máy vì hồ sơ bị xóa
+                    self.released = True; return
             time.sleep(2)
 
     def run(self):
@@ -79,6 +82,12 @@ class Tray:
         threading.Thread(target=self.poll, daemon=True).start()
 
         def pump():
+            if self.released:
+                from tkinter import messagebox
+                messagebox.showinfo("OpenGuard Kids", "Bố/Mẹ đã xóa hồ sơ của em. Chương trình đã ngừng áp dụng luật và gỡ khỏi máy này.")
+                try: icon.stop()
+                except Exception: pass
+                root.destroy(); return
             with self.lock:
                 items, self.notices = self.notices, []
             for n in items:

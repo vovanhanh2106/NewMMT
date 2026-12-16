@@ -58,3 +58,24 @@ def set_browser_doh_policies() -> None:
         with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_SET_VALUE) as k:
             winreg.SetValueEx(k, "DnsOverHttpsMode", 0, winreg.REG_SZ, "off")
             winreg.SetValueEx(k, "QuicAllowed", 0, winreg.REG_DWORD, 0)
+
+def remove_browser_doh_policies() -> None:
+    import winreg
+    for key in (r"SOFTWARE\Policies\Google\Chrome", r"SOFTWARE\Policies\Microsoft\Edge"):
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_SET_VALUE) as k:
+                winreg.DeleteValue(k, "DnsOverHttpsMode")
+        except FileNotFoundError:
+            pass
+
+
+def remove_autostart() -> None:
+    """Gỡ dịch vụ / Scheduled Task / khóa chạy Tray cùng máy (dịch vụ sẽ biến mất sau khi tiến trình này thoát)."""
+    import winreg
+    subprocess.run(["sc.exe", "delete", "OpenGuardKids"], capture_output=True, timeout=30)
+    subprocess.run(["schtasks.exe", "/Delete", "/TN", "OpenGuardKids", "/F"], capture_output=True, timeout=30)
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_SET_VALUE) as k:
+            winreg.DeleteValue(k, "OpenGuardKidsTray")
+    except FileNotFoundError:
+        pass

@@ -15,7 +15,7 @@ from ogk_common.events import validate_event
 from ogk_common.policy import default_policy, sign_envelope, validate_policy
 from . import security as S
 from .db import (AuditLog, Base, Child, ChildRequest, Command, DailyUsage, Device, Event, IngestBatch, PairingCode,
-                 Parent, PolicyRec, RefreshToken, SessionRec, ensure_schema, make_engine, make_session_factory, now)
+                 Parent, PolicyRec, RefreshToken, ReleasedDevice, SessionRec, ensure_schema, make_engine, make_session_factory, now)
 from .reports import build_report
 
 RETENTION_DAYS = 90
@@ -54,7 +54,8 @@ def purge_old(SF, retention_days: int = RETENTION_DAYS) -> dict:
         n = {"events": db.execute(delete(Event).where(Event.ts < cutoff)).rowcount,
              "usage": db.execute(delete(DailyUsage).where(DailyUsage.day < day_cut)).rowcount,
              "requests": db.execute(delete(ChildRequest).where(ChildRequest.created_at < cutoff)).rowcount,
-             "batches": db.execute(delete(IngestBatch).where(IngestBatch.received_at < t - 7 * 86400)).rowcount}
+             "batches": db.execute(delete(IngestBatch).where(IngestBatch.received_at < t - 7 * 86400)).rowcount,
+             "released": db.execute(delete(ReleasedDevice).where(ReleasedDevice.released_at < cutoff)).rowcount}
         db.execute(delete(SessionRec).where(SessionRec.expires_at < t))
         db.execute(delete(PairingCode).where(PairingCode.expires_at < t - 86400))
         db.execute(delete(RefreshToken).where(RefreshToken.expires_at < t))
@@ -145,6 +146,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         p = S.verify_token(secret, h[7:]) if h.startswith("Bearer ") else None
         if not p or p.get("k") != "a": raise HTTPException(401, "Token không hợp lệ")
         d = db.get(Device, p["d"])
+        if not d and db.scalars(select(ReleasedDevice.id).where(ReleasedDevice.device_id == p["d"])).first():
+            raise HTTPException(410, "Hồ sơ của thiết bị này đã bị xóa")                # agent sẽ tự tháo khỏi máy
         if not d or d.revoked: raise HTTPException(401, "Thiết bị đã bị thu hồi")
         return d
 
@@ -273,6 +276,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         c = own_child(db, p, child_id)
         dev_ids = [d.id for d in c.devices]
         if dev_ids:                                                     # xóa các bảng có khóa ngoại tới thiết bị trước
+            for i in dev_ids: db.add(ReleasedDevice(device_id=i, token_hash=None))                 # dấu vết theo mã thiết bị (token truy cập còn hạn)
+            for h in db.scalars(select(RefreshToken.token_hash).where(RefreshToken.device_id.in_(dev_ids))).all():
+                db.add(ReleasedDevice(device_id=0, token_hash=h))                                  # dấu vết theo refresh token
+            db.flush()
             db.execute(delete(RefreshToken).where(RefreshToken.device_id.in_(dev_ids)))
             db.execute(delete(Command).where(Command.device_id.in_(dev_ids)))
             db.execute(delete(IngestBatch).where(IngestBatch.device_id.in_(dev_ids)))
@@ -283,8 +290,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         db.delete(c)                                                    # cascade xóa các thiết bị của hồ sơ này
         audit(db, None, f"parent:{p.email}", ip_of(request), "child_deleted", f"Xóa hồ sơ trẻ #{child_id} và toàn bộ dữ liệu liên quan")
         db.commit()
-        for i in dev_ids:                                               # nếu agent đang online, bảo nó xóa bộ đệm cục bộ
-            await manager.send(i, {"type": "command", "id": 0, "kind": "purge_data"})
+        for i in dev_ids:                                               # agent đang online: tự tháo khỏi máy ngay; offline: nhận 410 ở lần kết nối sau
+            await manager.send(i, {"type": "command", "id": 0, "kind": "release"})
         return {"ok": True, "devices": len(dev_ids)}
 
     @app.post("/api/children/{child_id}/pairing-code")
@@ -414,6 +421,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def refresh(request: Request, body: dict = Body(...), db=Depends(get_db)):
         rate(request, "refresh", 30, 600)
         rt = db.scalars(select(RefreshToken).where(RefreshToken.token_hash == S.sha256_hex(str(body.get("refresh_token", ""))))).first()
+        if not rt and db.scalars(select(ReleasedDevice.id).where(ReleasedDevice.token_hash == S.sha256_hex(str(body.get("refresh_token", ""))))).first():
+            raise HTTPException(410, "Hồ sơ của thiết bị này đã bị xóa")
         if not rt or rt.revoked or rt.expires_at < now(): raise HTTPException(401, "Refresh token không hợp lệ")
         dev = db.get(Device, rt.device_id)
         if not dev or dev.revoked: raise HTTPException(401, "Thiết bị đã bị thu hồi")

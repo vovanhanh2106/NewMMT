@@ -60,4 +60,5 @@ class LocalApi:
         threading.Thread(target=self.httpd.serve_forever, daemon=True, name="ogk-local").start()
 
     def stop(self):
-        if self.httpd: self.httpd.shutdown()
+        if self.httpd:
+            self.httpd.shutdown(); self.httpd.server_close()  

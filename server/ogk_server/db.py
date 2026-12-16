@@ -154,6 +154,15 @@ class Command(Base):
     acked_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
+class ReleasedDevice(Base):
+    """Dấu vết thiết bị của hồ sơ đã bị xóa: để agent (kể cả khi offline lâu) biết mình cần tự tháo khỏi máy trẻ khi kết nối lại."""
+    __tablename__ = "released_devices"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    device_id: Mapped[int] = mapped_column(Integer, index=True)
+    token_hash: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)     # băm refresh token cũ của thiết bị
+    released_at: Mapped[int] = mapped_column(BigInteger, default=now)
+
+
 def make_engine(url: str):
     kw = {"connect_args": {"check_same_thread": False}} if url.startswith("sqlite") else {}
     eng = create_engine(url, **kw)

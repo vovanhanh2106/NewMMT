@@ -80,3 +80,10 @@ class Store:
             self.db.execute("DELETE FROM events"); self.db.execute("DELETE FROM usage")
             self.db.execute("DELETE FROM kv WHERE k LIKE 'notice:%' OR k LIKE 'req:%'")
             self.db.commit()
+
+    def wipe_all(self) -> None:
+        """Xóa SẠCH mọi thứ (kể cả chính sách đã lưu) – dùng khi hồ sơ bị phụ huynh xóa và agent tự tháo khỏi máy."""
+        with self.lock:
+            for t in ("events", "usage", "kv"):
+                self.db.execute(f"DELETE FROM {t}")
+            self.db.commit()

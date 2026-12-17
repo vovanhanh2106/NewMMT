@@ -57,7 +57,7 @@ def is_system_path(exe: str | None) -> bool:
 
 def decide_app(proc: ProcInfo, sha: str | None, policy: dict, exhausted_groups: set[str] | frozenset = frozenset()) -> AppDecision:
     name = proc.name.lower()
-    if name in PROTECTED or is_system_path(proc.exe):
+    if name in PROTECTED:
         return AppDecision("allow")
     who = policy.get("set_by", "Bố/Mẹ")
     matched = None
@@ -74,6 +74,8 @@ def decide_app(proc: ProcInfo, sha: str | None, policy: dict, exhausted_groups: 
         if g and g in exhausted_groups:
             return AppDecision("block", f"Đã hết thời gian cho nhóm '{g}' hôm nay.", g, matched)
         return AppDecision("allow", group=g, rule=matched)
+    if is_system_path(proc.exe):
+        return AppDecision("allow")
     if policy.get("app_mode") == "allowlist":
         return AppDecision("block", f"Ứng dụng này chưa được {who} cho phép.")
     return AppDecision("allow")

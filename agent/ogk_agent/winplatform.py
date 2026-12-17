@@ -1,5 +1,7 @@
 """Tích hợp Windows: phiên đăng nhập, trạng thái khóa/rảnh, khởi chạy Tray (NT1)."""
 import ctypes, logging, sys, time
+from .app_control import ProcInfo
+import psutil
 
 log = logging.getLogger("ogk.win")
 
@@ -44,6 +46,36 @@ class TrayBridge:
 
 
 class ServicePlatform:
+    def list_processes(self) -> list[ProcInfo]:
+        out: list[ProcInfo] = []
+        for proc in psutil.process_iter(["pid", "name", "exe"]):
+            try:
+                info = proc.info
+                if info.get("pid") and info.get("name"):
+                    out.append(
+                        ProcInfo(
+                            pid=int(info["pid"]),
+                            name=info["name"],
+                            exe=info.get("exe") or "",
+                        )
+                    )
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+                continue
+        return out
+
+    def kill(self, pid: int) -> bool:
+        try:
+            proc = psutil.Process(pid)
+            proc.terminate()
+            try:
+                proc.wait(timeout=2.0)
+            except psutil.TimeoutExpired:
+                proc.kill()
+            return True
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess) as e:
+            log.warning("Không thể tắt PID %s: %s", pid, e)
+            return False
+        
     def __init__(self, bridge: TrayBridge):
         self.bridge = bridge
 

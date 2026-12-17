@@ -1,4 +1,4 @@
-"""Bá»™ Ä‘iá»u phá»‘i chÃ­nh cá»§a agent: má»—i giÃ¢y gá»i tick(). TÃ¡ch khá»i há»‡ Ä‘iá»u hÃ nh qua giao diá»‡n Platform Ä‘á»ƒ kiá»ƒm thá»­ Ä‘Æ°á»£c."""
+
 from __future__ import annotations
 import logging, time
 from typing import Protocol
@@ -27,6 +27,9 @@ class Enforcer:
         self.hashes = hashcache or HashCache()
         self.policy: dict | None = None
         self.last_sync_ts: float | None = None
+# Thêm dòng này: nạp các mã SHA-256 đã từng bị chặn (bền vững qua lần khởi động lại)
+        raw_bh = store.get("blocked_hashes", {}) or {}
+        self.learned_blocked_hashes: dict[str, str] = raw_bh if isinstance(raw_bh, dict) else {}
         self.exhausted: frozenset[str] = frozenset()
         self.state, self.reason, self.remaining = "init", "", None
         self.grace_until: float | None = None
@@ -49,6 +52,15 @@ class Enforcer:
         if synced:
             self.last_sync_ts = self.tg.now()
             self.degraded = False
+        active_blocked_names = {
+            r["name"].lower()
+            for r in policy.get("app_rules", [])
+            if r.get("action") == "block" and r.get("name")
+        }
+        cleaned = {k: v for k, v in self.learned_blocked_hashes.items() if k in active_blocked_names}
+        if len(cleaned) != len(self.learned_blocked_hashes):
+            self.learned_blocked_hashes = cleaned
+            self.store.set("blocked_hashes", self.learned_blocked_hashes)
 
     def mark_synced(self) -> None:
         self.last_sync_ts = self.tg.now()
@@ -60,7 +72,7 @@ class Enforcer:
             ev["policy_id"] = f"v{self.policy.get('version', 0)}"
         errs = validate_event({k: v for k, v in ev.items() if k != "policy_id"} | ({"policy_id": ev["policy_id"]} if "policy_id" in ev else {}))
         if errs:
-            log.warning("bá» sá»± kiá»‡n khÃ´ng há»£p lá»‡ %s: %s", ev, errs)
+            log.warning("sự kiện không hợp lệ %s: %s", ev, errs)
             return
         self.store.enqueue_event(ev)
 
@@ -130,7 +142,7 @@ class Enforcer:
         now = self.tg.now()
         for skew in self.tg.pop_tamper():
             self.emit("quota_warning", "clock_changed", abs(skew))
-            self.notify("Äá»“ng há»“ mÃ¡y bá»‹ chá»‰nh", "MÃ¡y ghi nháº­n Ä‘á»“ng há»“ bá»‹ thay Ä‘á»•i; thá»i gian dÃ¹ng váº«n Ä‘Æ°á»£c tÃ­nh Ä‘Ãºng.", "info")
+            self.notify("Máy ghi nhận đồng hồ bị thay đổi; thời gian dùng vẫn được tính đúng.", "info")
         dt = 0.0 if self._last_now is None else min(max(now - self._last_now, 0.0), self.MAX_DT)
         self._last_now = now
         pol = self.policy
@@ -143,7 +155,7 @@ class Enforcer:
         if self._fail_mode_check(now):
             if not self.degraded:
                 self.degraded = True
-                self.notify("Máº¥t liÃªn láº¡c vá»›i mÃ¡y chá»§ lÃ¢u ngÃ y", "Luáº­t táº¡m thá»i " + ("Ä‘Æ°á»£c ná»›i lá»ng." if pol.get("fail_mode") == "fail_open" else "khÃ³a mÃ¡y cho Ä‘áº¿n khi káº¿t ná»‘i láº¡i."), "info")
+                self.notify("Mất liên lạc với máy chủ lâu ngày", "Luật tạm thời " + ("được nới lỏng." if pol.get("fail_mode") == "fail_open" else "khóa máy cho đến khi kết nối lại."), "info")
             if pol.get("fail_mode") == "fail_open":
                 self.state = "degraded_open"
                 return {"state": self.state, "killed": killed}
@@ -158,10 +170,20 @@ class Enforcer:
         groups_running: set[str] = set()
         seen: set[int] = set()
         if not paused:
+            known_hashes = set(self.learned_blocked_hashes.values())
             for p in (procs or []):
                 sha = self.hashes.get(p.exe)
                 dec: AppDecision = decide_app(p, sha, pol, self.exhausted)
+                if dec.action != "block" and sha and sha.lower() in known_hashes:
+                    if p.name.lower() not in PROTECTED:
+                        dec = AppDecision("block", "Ứng dụng này đã bị chặn (phát hiện qua mã SHA-256 dù đã đổi tên).")
                 if dec.action == "block":
+                    if sha and dec.rule and dec.rule.get("name"):
+                        rname = dec.rule["name"].lower()
+                        if self.learned_blocked_hashes.get(rname) != sha.lower():
+                            self.learned_blocked_hashes[rname] = sha.lower()
+                            known_hashes.add(sha.lower())
+                            self.store.set("blocked_hashes", self.learned_blocked_hashes)
                     if self.plat.kill(p.pid):
                         killed.append(p.name)
                         if now - self._notice_at.get(p.name, 0) > 30:
@@ -180,7 +202,7 @@ class Enforcer:
             name, t0 = self._running.pop(pid)
             self.emit("app_stop", name, int(now - t0))
 
-        # 2) cá»™ng dá»“n thá»i gian (khÃ´ng tÃ­nh khi khÃ³a mÃ¡y / khÃ´ng thao tÃ¡c quÃ¡ idle_timeout / Ä‘ang bá»‹ khÃ³a)
+        
         active = (not self.plat.session_locked()) and self.plat.idle_seconds() < pol.get("idle_timeout_sec", 300) and self.state not in ("locked", "grace")
         if active and not paused and dt > 0:
             self.store.usage_add(day, "_total", dt)
@@ -189,7 +211,7 @@ class Enforcer:
         ex = {g for g, cfg in pol.get("groups", {}).items() if cfg.get("limit_min") is not None and self.store.usage_get(day, g) >= cfg["limit_min"] * 60}
         self.exhausted = frozenset(ex)
 
-        # 3) Ä‘Ã¡nh giÃ¡ thá»i gian
+       
         v = evaluate_time(pol, now, self.store.usage_get(day, "_total"), self.store.usage_get(day, "_bonus"),
                           self.force_lock, self.override_until, self.paused_until)
         prev = self.state
@@ -197,7 +219,7 @@ class Enforcer:
         if v.state == "expired":
             if self.grace_until is None and prev in ("ok", "warn") and v.reason in ("quota", "schedule") and pol.get("grace_sec", 60) > 0:
                 self.grace_until = now + pol["grace_sec"]
-                self.notify("Sáº¯p khÃ³a mÃ¡y", f"{v.text} MÃ¡y sáº½ khÃ³a sau {pol['grace_sec']} giÃ¢y, em hÃ£y lÆ°u bÃ i nhÃ©. Cáº§n giÃºp Ä‘á»¡: gá»i 111.", "grace")
+                self.notify("Sắp khóa máy", f"{v.text} Máy sắp khóa sau {pol['grace_sec']} giây, em hãy lưu bài nhé. Cần giúp đỡ: gọi 111.", "grace")
             if self.grace_until is not None and now < self.grace_until:
                 self.state = "grace"
             else:

@@ -19,8 +19,9 @@ if [ "${OGK_TUNNEL:-0}" = "1" ] && [ -z "${CODESPACE_NAME:-}" ]; then
     if [ ! -x "$CF" ]; then case "$(uname -m)" in aarch64|arm64) A=arm64;; *) A=amd64;; esac
       curl -fsSL -o "$CF" "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$A" && chmod +x "$CF" || { echo "Không tải được cloudflared"; exit 1; }; fi
   fi
-  "$CF" tunnel --no-autoupdate --url http://127.0.0.1:8000 > /tmp/ogk-tunnel.log 2>&1 & TPID=$!
-  URL=""; for i in $(seq 1 40); do URL="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/ogk-tunnel.log 2>/dev/null | head -1 || true)"; [ -n "$URL" ] && break; sleep 1; done
+  # HTTP/2 (TCP 443) thay vì QUIC (UDP 7844, hay bị chặn) + IPv4; chỉ coi là xong khi có "Registered tunnel connection"
+  "$CF" tunnel --no-autoupdate --protocol http2 --edge-ip-version 4 --url http://127.0.0.1:8000 > /tmp/ogk-tunnel.log 2>&1 & TPID=$!
+  URL=""; for i in $(seq 1 60); do URL="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/ogk-tunnel.log 2>/dev/null | head -1 || true)"; if [ -n "$URL" ] && grep -q 'Registered tunnel connection' /tmp/ogk-tunnel.log 2>/dev/null; then break; fi; sleep 1; done
   [ -n "$URL" ] || { echo "Không lấy được link Cloudflare (xem /tmp/ogk-tunnel.log)"; kill $TPID 2>/dev/null; exit 1; }
   VIS="Link CÔNG KHAI qua Cloudflare (ai có link cũng mở được trang đăng nhập – hãy đổi mật khẩu demo). Link đổi mỗi lần chạy: tải lại bộ cài."
   export OGK_ALLOW_REGISTRATION="${OGK_ALLOW_REGISTRATION:-0}" OGK_PUBLIC_URL="$URL"; unset OGK_DEV
@@ -34,7 +35,7 @@ elif [ -n "${CODESPACE_NAME:-}" ] && [ "${OGK_LOCAL:-0}" != "1" ]; then
 else
   IP="$(hostname -I 2>/dev/null | awk '{print $1}')"; URL="http://${IP:-127.0.0.1}:8000"; VIS="(chạy cục bộ, không có HTTPS)"
 fi
-[ -f installer/dist/OGKSetup-win64.zip ] && EXE="CÓ (bản .exe)" || EXE="CHƯA có .exe -> bash scripts/fetch_installer.sh (xem docs/huong-dan/03_CAI_DAT_KY_THUAT.md mục F)"
+[ -f installer/dist/OGKSetup-win64.zip ] && EXE="CÓ (bản .exe)" || EXE="CHƯA có .exe -> bash scripts/luu_bo_cai_vao_repo.sh (xem README mục 7)"
 echo "==========================================================="
 echo " LINK DASHBOARD (mở bằng điện thoại / máy khác):"
 echo "   $URL"

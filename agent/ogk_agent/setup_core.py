@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import config as C
+from ogk_common.policy import HEALTH_HOST
 
 log = logging.getLogger("ogk.setup")
 SERVICE = "OpenGuardKids"
@@ -102,7 +103,7 @@ def wait_dns_ready(port: int = 53, timeout: float = 25.0, attempt: float = 2.0) 
     while time.monotonic() - t0 < timeout:
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-                s.settimeout(attempt); s.sendto(P.build_query(4242, "example.com", P.A), ("127.0.0.1", port))
+                s.settimeout(attempt); s.sendto(P.build_query(4242, HEALTH_HOST, P.A), ("127.0.0.1", port))
                 data, _ = s.recvfrom(4096)
                 if (data[3] & 0x0F) in (0, 3): return True
         except OSError:
@@ -246,15 +247,37 @@ def diagnose(runner: Runner | None = None) -> list[dict]:
             e = up.get("errors") or {}
             add(f"Upstream DNS đang dùng: {up.get('active') or 'CHƯA có đường nào hoạt động'} (chế độ {up.get('mode')})", bool(up.get("active")),
                 " | ".join(x for x in (("DoH: " + e["doh"]) if e.get("doh") else "", ("UDP: " + e["udp"]) if e.get("udp") else "", "DNS gốc của máy: " + ", ".join(up.get("system_servers") or ["(chưa đọc được)"])) if x))
-        fb, ex = _probe("facebook.com", int(px.get("port", 53))), _probe("example.com", int(px.get("port", 53)))
+        port = int(px.get("port", 53))
+        fb, ok_host = _probe("facebook.com", port), _probe(HEALTH_HOST, port)
         add("Lọc web theo luật hiện tại: facebook.com", "lỗi" not in fb and "không trả lời" not in fb, fb)
-        add("Phân giải DNS thông thường: example.com", "CHO PHÉP" in ex, ex)
+        add(f"Phân giải DNS thông thường: {HEALTH_HOST}", "CHO PHÉP" in ok_host, ok_host)
+        add("DNS proxy cũng nghe ở IPv6 [::1]", True, "CÓ" if px.get("listening6") else "KHÔNG (máy tắt IPv6 hoặc cổng bị chiếm) – chỉ lọc được DNS IPv4")
+        # Phép thử THẬT qua hệ điều hành (đúng đường đi của trình duyệt). Nếu proxy báo BỊ CHẶN mà Windows vẫn trả địa chỉ => Windows đang bỏ qua bộ lọc
+        # (DNS IPv6 do router cấp, cache DNS, card mạng chưa đổi DNS…). Đây là phép thử mà trước đây thiếu: proxy tự trả lời đúng nhưng trình duyệt không đi qua proxy.
+        if "BỊ CHẶN" in fb:
+            ips = _os_resolve("facebook.com")
+            add("Windows có tôn trọng bộ lọc không (facebook.com phải KHÔNG phân giải được)", not ips,
+                "đúng: Windows không phân giải được" if not ips else "SAI: Windows vẫn phân giải ra " + ", ".join(ips[:3]) + " => bộ lọc bị bỏ qua. Chạy ipconfig /flushdns, đóng mở lại trình duyệt, kiểm tra mục 'DNS của từng card mạng' bên dưới (phải chỉ có 127.0.0.1 / ::1).")
+        if os.name == "nt":
+            try:
+                from . import netenforce as N
+                add("DNS của từng card mạng (phải là 127.0.0.1 và ::1)", True, " | ".join(N.list_dns_servers()) or "(không đọc được)")
+            except Exception as e:
+                add("DNS của từng card mạng", True, f"không đọc được: {e}")
         add("Trạng thái cưỡng chế", True, f"{st.get('state')} (tài khoản quản trị đang đăng nhập => 'exempt': không khóa máy nhưng VẪN lọc web)")
     if os.name == "nt":
         n = r.run(["netstat", "-ano", "-p", "UDP"], check=False)
         lines = [l.strip() for l in (n.stdout or "").splitlines() if ":53 " in l]
         add("Ai đang giữ cổng 53/UDP", True, " | ".join(lines[:4]) or "(không thấy)")
     return out
+
+
+def _os_resolve(name: str) -> list[str]:
+    """Hỏi hệ điều hành (cùng đường đi với trình duyệt) tên miền `name`. Trả [] nếu không phân giải được."""
+    try:
+        return sorted({a[4][0] for a in socket.getaddrinfo(name, 443, type=socket.SOCK_STREAM)})
+    except OSError:
+        return []
 
 
 def _probe(name: str, port: int) -> str:
@@ -297,6 +320,8 @@ def release_system(runner: Runner | None = None) -> None:
     for f in (rf"C:\Users\Public\Desktop\{SHORTCUT_NAME}", rf"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\OpenGuard Kids\{SHORTCUT_NAME}"):
         try: os.remove(f)
         except OSError: pass
+    try: os.rmdir(r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\OpenGuard Kids")      # thư mục Start Menu còn trống: xóa luôn, không để lại mục rỗng
+    except OSError: pass
 
 
 def uninstall(email: str, password: str, *, force: bool = False, remove_data: bool = False, runner: Runner | None = None,
@@ -325,12 +350,26 @@ def uninstall(email: str, password: str, *, force: bool = False, remove_data: bo
         _remove_data_dir(r)
 
 
-def _remove_data_dir(r: Runner) -> None:
-    """Xóa C:\\ProgramData\\OpenGuardKids. Tệp đang chạy (OGKSetup.exe trong app\\) không tự xóa được: xóa phần còn lại ngay, rồi để một lệnh cmd chạy ngầm xóa nốt sau khi chương trình thoát."""
+def _remove_data_dir(r: Runner, immediate: bool = True, kill_tray: bool = False) -> None:
+    """Xóa C:\\ProgramData\\OpenGuardKids. Tệp đang chạy (OGKSetup.exe trong app\\) không tự xóa được: xóa phần còn lại ngay, rồi để một tệp .cmd chạy ngầm
+    THỬ LẠI (tối đa ~2 phút) cho tới khi xóa hết sau khi chương trình thoát. Bản cũ chỉ thử MỘT lần sau 3 giây nên thường còn sót tệp."""
     data = C.home()
-    shutil.rmtree(data, ignore_errors=True)
-    if data.exists() and os.name == "nt":
-        subprocess.Popen(["cmd", "/c", f'ping -n 4 127.0.0.1 >nul & rmdir /s /q "{data}"'], creationflags=0x08000008, close_fds=True)   # DETACHED_PROCESS | CREATE_NO_WINDOW
+    if immediate: shutil.rmtree(data, ignore_errors=True)         # khi agent còn chạy (immediate=False) không xóa ngay: các luồng còn lại sẽ tạo lại thư mục
+    if (not immediate or data.exists()) and os.name == "nt":
+        script = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "Temp" / "ogk-cleanup.cmd"
+        script.write_text("\r\n".join([
+            "@echo off", "set N=0", ":loop", *(["taskkill /F /IM " + EXE_NAME + " >nul 2>&1"] if kill_tray else []), f'rmdir /s /q "{data}" >nul 2>&1', f'if not exist "{data}" goto done', "set /a N+=1", "if %N% geq 40 goto done",
+            "ping -n 4 127.0.0.1 >nul", "goto loop", ":done", f"sc.exe delete {SERVICE} >nul 2>&1", 'del "%~f0" >nul 2>&1', ""]), encoding="ascii", errors="replace")
+        subprocess.Popen(["cmd", "/c", str(script)], creationflags=0x08000008, close_fds=True)   # DETACHED_PROCESS | CREATE_NO_WINDOW
+
+
+def remove_after_release() -> None:
+    """Sau khi phụ huynh gỡ máy trên dashboard: ngoài việc trả DNS/tường lửa (release_system), GỠ HẲN dịch vụ và xóa chương trình + dữ liệu trong ProgramData
+    (bản cũ chỉ tắt dịch vụ và để lại cả thư mục, người dùng phải xóa tay, lối tắt trên màn hình báo 'không tìm thấy' và hỏi xóa)."""
+    if os.name != "nt": return
+    r = Runner()
+    r.run(["sc.exe", "delete", SERVICE], check=False)               # đánh dấu xóa; hoàn tất khi dịch vụ dừng (ngay sau khi agent thoát)
+    _remove_data_dir(r, immediate=False, kill_tray=True)           # tệp .cmd chạy ngầm: diệt Tray còn sót rồi xóa thư mục khi dịch vụ đã dừng
 
 
 def cleanup_machine(runner: Runner | None = None, progress: Callable[[str], None] = lambda m: None) -> None:

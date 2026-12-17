@@ -12,6 +12,10 @@ CATEGORY_VI = {
 }
 # NT6: danh sách miễn chặn vĩnh viễn (trường học, tổng đài 111, kết nối hệ điều hành)
 ALWAYS_ALLOW = ("edu.vn", "moet.gov.vn", "tongdai111.vn", "msftconnecttest.com", "msftncsi.com")
+# Tên miền DÀNH RIÊNG cho các phép tự kiểm tra của agent (cầu dao, chờ DNS proxy, chẩn đoán). Nằm trong ALWAYS_ALLOW nên không bao giờ bị luật phụ huynh chặn
+# và không sinh sự kiện/thông báo. Trước đây dùng example.com: phụ huynh chặn example.com => mỗi lần tự kiểm tra bị đếm là "bị chặn" (đếm sai) và
+# phép thử "ra Internet được không" thất bại (nguy cơ cầu dao tắt lọc web).
+HEALTH_HOST = "www.msftconnecttest.com"
 
 
 def _sched(start_slot: int, end_slot: int) -> str:

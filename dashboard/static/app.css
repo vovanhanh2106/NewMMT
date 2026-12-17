@@ -192,3 +192,145 @@ details{margin-top:12px} summary{cursor:pointer;font-weight:800;color:var(--pri)
 .ranges li{background:var(--pri-s);color:var(--pri);border-radius:999px;padding:4px 12px;font-weight:800;font-size:.88rem}
 .kcats{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));padding:0;margin:0;list-style:none}
 .kcats li{display:flex;gap:10px;align-items:center;border:1px solid var(--rule);border-radius:14px;padding:10px 12px}
+
+/* =====================================================================================================================
+   GIAO DIỆN ĐIỆN THOẠI  (html[data-ui="mobile"], do static/ui.js gắn: tự động theo màn hình, hoặc ép bằng nút 📱/🖥 trên đầu trang)
+   Mục tiêu: không che nội dung, không mất nút, không đè lên nhau.
+     - thanh tab cố định ở đáy (ngón cái với tới), nội dung chừa chỗ phía dưới; thanh Lưu và thông báo nằm TRÊN thanh tab
+     - mọi hàng biểu mẫu xếp dọc, nút ≥ 44 px, chữ ô nhập ≥ 16 px (iOS không tự phóng to)
+     - bảng thành danh sách thẻ; hộp thoại thành bảng trượt từ đáy; vùng an toàn (tai thỏ / thanh cử chỉ) được chừa
+   ===================================================================================================================== */
+html[data-ui=mobile]{--tab-h:62px;--safe-b:env(safe-area-inset-bottom,0px);--gut:14px}
+html[data-ui=mobile] body{font-size:16px;overflow-x:hidden}
+html[data-ui=mobile] #uiswitch{display:inline-flex;min-width:40px;padding:6px 10px}
+html:not([data-ui=mobile]) .tabbar{display:none}
+
+/* đầu trang gọn */
+html[data-ui=mobile] .topbar{padding:8px var(--gut);padding-top:calc(8px + env(safe-area-inset-top,0px));gap:8px}
+html[data-ui=mobile] .brand{flex:1;gap:9px}
+html[data-ui=mobile] .brand>span:last-child{min-width:0}
+html[data-ui=mobile] .brand b{font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-ui=mobile] .brand small,html[data-ui=mobile] .tag,html[data-ui=mobile] #who,html[data-ui=mobile] #role{display:none}
+html[data-ui=mobile] .logo{width:34px;height:34px;border-radius:11px}
+html[data-ui=mobile] .logo svg{width:20px;height:20px}
+html[data-ui=mobile] #logout{flex:none}
+
+/* khung chính: một cột, chừa chỗ cho thanh tab */
+html[data-ui=mobile] main{max-width:640px;padding:12px var(--gut) calc(var(--tab-h) + var(--safe-b) + 28px)}
+html[data-ui=mobile] main:has(.auth){padding:0 0 calc(var(--safe-b) + 12px)}
+html[data-ui=mobile] .foot-note{padding:0 var(--gut) 20px}
+html[data-ui=mobile] h1{font-size:1.65rem} html[data-ui=mobile] h2{font-size:1.3rem}
+html[data-ui=mobile] .sub{margin-bottom:14px}
+html[data-ui=mobile] .lead{font-size:1.2rem}
+html[data-ui=mobile] .card{padding:15px;border-radius:18px;margin-bottom:12px}
+html[data-ui=mobile] .grid2{grid-template-columns:1fr;gap:12px;margin-bottom:12px}
+html[data-ui=mobile] .shell{grid-template-columns:1fr;gap:10px}
+html[data-ui=mobile] .side{position:static;border:0;background:transparent;padding:0}
+html[data-ui=mobile] .side .nav{display:none}                     /* điều hướng chuyển xuống thanh tab */
+html[data-ui=mobile] .who{display:flex;border:0;padding:0 0 4px;margin:0}
+html[data-ui=mobile] .crumb{margin-bottom:6px}
+html[data-ui=mobile] #share{display:none}                         /* "mở trên điện thoại" vô nghĩa khi đang ở trên điện thoại */
+
+/* thanh tab đáy */
+html[data-ui=mobile] .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;position:fixed;left:0;right:0;bottom:0;z-index:15;width:100%;max-width:640px;margin:0 auto;
+  background:var(--sheet);border-top:1px solid var(--rule);padding:6px 6px calc(6px + var(--safe-b));box-shadow:0 -8px 24px -16px rgba(27,24,64,.45)}
+.tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;padding:4px 2px;border:0;border-radius:14px;background:transparent;color:var(--ink2);font-size:.7rem;font-weight:800;line-height:1.1;cursor:pointer;min-width:0}
+.tabbar button .ic{font-size:1.35rem;line-height:1}
+.tabbar button[aria-current=page]{background:var(--pri-s);color:var(--pri)}
+.tabbar .badge{position:absolute;top:1px;left:calc(50% + 6px);min-width:1.3em;padding:0 5px;font-size:.66rem;line-height:1.4}
+
+/* biểu mẫu và nút: xếp dọc, dễ chạm */
+html[data-ui=mobile] input[type=text],html[data-ui=mobile] input[type=email],html[data-ui=mobile] input[type=password],html[data-ui=mobile] input[type=number],
+html[data-ui=mobile] input[type=search],html[data-ui=mobile] input:not([type]),html[data-ui=mobile] select,html[data-ui=mobile] textarea{font-size:16px;min-height:46px;padding:10px 12px}
+html[data-ui=mobile] select.auto{max-width:100%}
+html[data-ui=mobile] .btn,html[data-ui=mobile] button.btn{min-height:44px;padding:10px 18px}
+html[data-ui=mobile] .btn.sm{min-height:40px;padding:8px 14px;font-size:.9rem}
+html[data-ui=mobile] .btn{white-space:normal;text-align:center}
+html[data-ui=mobile] .row{flex-direction:column;align-items:stretch;gap:10px}
+html[data-ui=mobile] .row>*{min-width:0;width:100%}
+html[data-ui=mobile] .row .sp{flex:none;min-width:0}
+html[data-ui=mobile] .row.c{flex-direction:row;flex-wrap:wrap;align-items:center}
+html[data-ui=mobile] .row.c>*{width:auto}
+html[data-ui=mobile] .row.c>.btn{flex:1 1 auto}
+html[data-ui=mobile] .row.c>.sp{flex:1 1 0;width:auto;min-width:0}
+html[data-ui=mobile] label.f[style*="width"]{width:100%!important}
+html[data-ui=mobile] input[type=range]{min-height:34px}
+html[data-ui=mobile] .switch{width:50px;height:30px} html[data-ui=mobile] .switch span::after{width:24px;height:24px} html[data-ui=mobile] .switch input:checked+span::after{transform:translateX(20px)}
+
+/* thanh Lưu dính, nằm NGAY TRÊN thanh tab (không bị thanh tab che) */
+html[data-ui=mobile] .savebar{position:sticky;bottom:calc(var(--tab-h) + var(--safe-b) + 8px);z-index:6;background:var(--sheet);border:1px solid var(--rule);border-radius:999px;padding:8px;margin-top:4px;box-shadow:0 10px 26px -14px rgba(27,24,64,.55)}
+html[data-ui=mobile] .savebar .btn{width:100%}
+
+/* danh sách mục: tiêu đề một dòng, nút xuống dòng riêng */
+html[data-ui=mobile] .item{flex-wrap:wrap;gap:10px 12px;padding:12px}
+html[data-ui=mobile] .item .body{flex:1 1 calc(100% - 66px);min-width:0}
+html[data-ui=mobile] .item>select,html[data-ui=mobile] .item>.btn{flex:1 1 140px;width:auto}
+html[data-ui=mobile] .more-item{width:100%;text-align:left;color:var(--ink);cursor:pointer;font:inherit;flex-wrap:nowrap}
+html[data-ui=mobile] .more-item[aria-current=page]{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-s)}
+html[data-ui=mobile] .dev-head{flex-direction:column;align-items:flex-start}
+.more-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:var(--ink);cursor:pointer;font:inherit}
+
+/* bảng -> danh sách thẻ (bảng có class "stack"); các bảng khác giữ dạng bảng nhưng KHÔNG ẩn cột */
+html[data-ui=mobile] .mcol{display:table-cell}
+html[data-ui=mobile] table.stack,html[data-ui=mobile] table.stack tbody{display:block;width:100%}
+html[data-ui=mobile] table.stack tr{display:grid;grid-template-columns:1fr;gap:3px;padding:10px 0;border-bottom:1px solid var(--rule)}
+html[data-ui=mobile] table.stack tr.hd{display:none}
+html[data-ui=mobile] table.stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:1px 0;text-align:right;overflow-wrap:anywhere}
+html[data-ui=mobile] table.stack td[data-label]::before{content:attr(data-label);flex:none;color:var(--ink2);font-weight:700;font-size:.76rem;text-align:left}
+html[data-ui=mobile] table.stack td:not([data-label]){justify-content:flex-end;padding-top:6px}
+html[data-ui=mobile] table.stack td.empty{justify-content:flex-start;text-align:left}
+html[data-ui=mobile] .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 calc(-1 * var(--gut) + 6px);padding:0 calc(var(--gut) - 6px) 6px}
+html[data-ui=mobile] td,html[data-ui=mobile] th{padding:8px 4px}
+html[data-ui=mobile] .meter{min-width:44px}
+
+/* lịch tuần trên điện thoại: chọn ngày + chạm từng khung 30 phút */
+.dchips,.slots{display:grid;gap:6px}
+.dchips{grid-template-columns:repeat(7,minmax(0,1fr))}
+.slots{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dchip,.slot{border:0;border-radius:12px;font-weight:800;cursor:pointer;color:var(--ink2);background:var(--pri-s)}
+.dchip{min-height:44px;font-size:.9rem}
+.dchip[aria-pressed=true]{background:var(--pri);color:var(--on-pri)}
+.slot{min-height:44px;font-size:.88rem;font-variant-numeric:tabular-nums;color:var(--ink);background:repeating-linear-gradient(135deg,var(--bad-s) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 1px var(--bad)}
+.slot.on{background:var(--ok-s);box-shadow:inset 0 -4px 0 var(--ok)}
+
+/* biểu đồ: không để cột/nhãn đè nhau */
+html[data-ui=mobile] .plot{gap:4px;height:170px}
+html[data-ui=mobile] .col{min-width:0}
+html[data-ui=mobile] .axis{gap:4px}
+html[data-ui=mobile] .axis span{min-width:0;font-size:.66rem;white-space:nowrap;overflow:visible}
+.plot.dense .val{visibility:hidden} .plot.dense{gap:2px} .plot.dense .bar{border-radius:3px 3px 0 0} .axis.dense{gap:2px}
+.axis.dense span{min-width:0;font-size:.66rem;white-space:nowrap}
+html[data-ui=mobile] .legend{gap:8px 14px}
+
+/* hộp thoại -> bảng trượt từ đáy; thông báo nằm trên thanh tab */
+html[data-ui=mobile] .ov{place-items:end center;padding:0}
+html[data-ui=mobile] .modal{width:100%;max-width:640px;max-height:88vh;max-height:88dvh;border-radius:24px 24px 0 0;padding:20px var(--gut) calc(18px + var(--safe-b))}
+html[data-ui=mobile] .acts{flex-direction:column-reverse;align-items:stretch}
+html[data-ui=mobile] .acts .btn{width:100%}
+html[data-ui=mobile] #toast{bottom:calc(var(--tab-h) + var(--safe-b) + 74px);max-width:calc(100vw - 2*var(--gut));border-radius:18px;font-size:.92rem;z-index:50}
+html[data-ui=mobile] .modal ~ #toast,html[data-ui=mobile] .ov ~ #toast{bottom:calc(var(--safe-b) + 16px)}
+
+/* trang chủ, ghép đôi, hồ sơ */
+html[data-ui=mobile] .kid-actions{flex-direction:column;align-items:stretch}
+html[data-ui=mobile] .kid-actions>*{width:100%}
+html[data-ui=mobile] .kid ul li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+html[data-ui=mobile] .kid ul li .btn{margin-left:auto}
+html[data-ui=mobile] .code{font-size:1.9rem;letter-spacing:.22rem;text-align:center;overflow-wrap:anywhere}
+html[data-ui=mobile] .ages{grid-template-columns:1fr}
+html[data-ui=mobile] .consent{flex-direction:column;gap:8px}
+html[data-ui=mobile] .urlbox{font-size:.85rem}
+html[data-ui=mobile] code{overflow-wrap:anywhere;word-break:break-all}
+html[data-ui=mobile] .ranges li{font-size:.84rem}
+html[data-ui=mobile] .kcats{grid-template-columns:1fr}
+
+/* đăng nhập */
+html[data-ui=mobile] .auth{grid-template-columns:1fr;min-height:0}
+html[data-ui=mobile] .cover{padding:22px var(--gut) 24px;gap:12px}
+html[data-ui=mobile] .cover::before{left:12px}
+html[data-ui=mobile] .cover>*{padding-left:34px}
+html[data-ui=mobile] .cover ul{padding-left:calc(34px + 1.1em)}
+html[data-ui=mobile] .cover h1{font-size:1.7rem}
+html[data-ui=mobile] .auth-form{padding:14px var(--gut) 20px}
+html[data-ui=mobile] .auth-form .card{max-width:none}
+
+@media print{.tabbar,#uiswitch{display:none!important}}

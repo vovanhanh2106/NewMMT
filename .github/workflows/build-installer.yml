@@ -1,5 +1,5 @@
 # Dựng OGKSetup.exe trên Windows (runner windows-latest) mỗi khi mã agent đổi, kiểm tra tự động, rồi đăng lên bản phát hành "installer-latest".
-# Máy chủ (Codespaces) lấy bản này bằng:  bash scripts/fetch_installer.sh
+# Máy chủ (Codespaces) lấy bản này bằng:  bash scripts/luu_bo_cai_vao_repo.sh (tải + commit vào repo)
 # LƯU Ý: workflow này chưa từng chạy khi được viết; lần chạy đầu có thể cần chỉnh nhỏ – xem tab Actions để đọc nhật ký.
 name: build-installer
 on:
@@ -32,7 +32,7 @@ jobs:
         shell: pwsh
         run: |
           gh release delete installer-latest --yes --cleanup-tag 2>$null
-          gh release create installer-latest installer/dist/OGKSetup-win64.zip --prerelease --title "OGKSetup (bản dựng tự động)" --notes "Bản dựng từ commit ${{ github.sha }}. Dùng bash scripts/fetch_installer.sh để máy chủ tải về."
+          gh release create installer-latest installer/dist/OGKSetup-win64.zip --prerelease --title "OGKSetup (bản dựng tự động)" --notes "Bản dựng từ commit ${{ github.sha }}. Dùng bash scripts/luu_bo_cai_vao_repo.sh (tải + commit vào repo) để máy chủ tải về."
           exit 0
 
   smoke-install:     # cài thật trên Windows: dịch vụ + ghép đôi + gỡ. Có thể thất bại lần đầu; không chặn bản dựng.

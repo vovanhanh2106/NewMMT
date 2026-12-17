@@ -39,11 +39,9 @@ echo Dang tai cloudflared tu GitHub (mien phi, khoang 30 MB)...
 powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' -OutFile 'tools\bin\cloudflared.exe'"
 if errorlevel 1 goto cffail
 :havecf
-del "%TEMP%\ogk-tunnel.log" >nul 2>&1
-powershell -NoProfile -Command "Start-Process -FilePath '%CF%' -ArgumentList 'tunnel','--no-autoupdate','--url','http://127.0.0.1:8000','--logfile','%TEMP%\ogk-tunnel.log' -WindowStyle Hidden"
-echo Dang tao link Cloudflare, doi toi da 40 giay...
+echo Dang tao link Cloudflare (giao thuc HTTP/2), cho toi da 60 giay...
 set TUNNELURL=
-for /f "usebackq delims=" %%u in (`powershell -NoProfile -Command "$u=''; for($i=0;$i -lt 40 -and -not $u;$i++){Start-Sleep 1; if(Test-Path $env:TEMP\ogk-tunnel.log){$m=[regex]::Match((Get-Content $env:TEMP\ogk-tunnel.log -Raw),'https://[a-z0-9-]+\.trycloudflare\.com'); if($m.Success){$u=$m.Value}}}; $u"`) do set TUNNELURL=%%u
+for /f "usebackq delims=" %%u in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tunnel.ps1" start -Cf "%CF%"`) do set TUNNELURL=%%u
 if not defined TUNNELURL goto cfnourl
 set LINK=%TUNNELURL%
 set OGK_PUBLIC_URL=%TUNNELURL%
@@ -56,7 +54,7 @@ echo [LOI] Khong tai duoc cloudflared. Tai tay: https://github.com/cloudflare/cl
 pause
 exit /b 1
 :cfnourl
-echo [LOI] Khong lay duoc link Cloudflare sau 40 giay. Xem file %TEMP%\ogk-tunnel.log (co the mang chan Cloudflare).
+echo [LOI] Khong lay duoc link Cloudflare sau 60 giay. Xem file %TEMP%\ogk-tunnel.log (co the mang/antivirus chan cloudflared). Thu: scripts\run_server.bat lan
 pause
 exit /b 1
 
@@ -69,9 +67,9 @@ if /i "%~1"=="tunnel" echo  Link CONG KHAI qua Cloudflare: ai co link cung mo du
 if /i "%~1"=="tunnel" echo  Duong ham Cloudflare chay ngam (khong co cua so) va TU TAT khi ban dong may chu nay.
 echo  Link DOI moi lan chay: sau khi doi, tai lai bo cai; may tre da cai bang link cu se khong dong bo duoc.
 echo  Tai khoan demo: xem phan dau cua terminal (phu huynh va tre)
-if exist installer\dist\OGKSetup-win64.zip (echo  Bo cai cho may tre: ban .exe - OGKSetup.exe) else (echo  Bo cai cho may tre: ban script - CAI_DAT.bat. Muon ban .exe: scripts\fetch_installer.bat)
+if exist installer\dist\OGKSetup-win64.zip (echo  Bo cai cho may tre: ban .exe - OGKSetup.exe) else (echo  Bo cai cho may tre: ban script - CAI_DAT.bat. Muon ban .exe: scripts\luu_bo_cai_vao_repo.bat)
 echo ===========================================================
-if /i "%~1"=="tunnel" (start "" %LINK%/login) else (start "" http://127.0.0.1:8000/login)
+if /i "%~1"=="tunnel" (start "" /b powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tunnel.ps1" check -Url "%LINK%") else (start "" http://127.0.0.1:8000/login)
 uvicorn ogk_server.main:app --app-dir server --host %HOSTBIND% --port 8000 %UVOPTS%
 if /i "%~1"=="tunnel" taskkill /F /IM cloudflared.exe >nul 2>&1
 pause

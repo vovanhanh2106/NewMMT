@@ -37,16 +37,35 @@
   }
 
   // ---------- điều hướng ----------
+  const isMobile = () => document.documentElement.dataset.ui === "mobile";
+  const TABS = ["overview", "web", "requests", "remote"], SHORT = { overview: "Tổng quan", web: "Lọc web", requests: "Yêu cầu", remote: "Từ xa" };
+  const NEEDS_POLICY = new Set(["overview", "apps", "web", "report", "profile"]);
+  function openMore() {                                              // "Thêm" trên thanh tab: các mục còn lại, dạng bảng trượt từ dưới lên
+    OGK.modal(close => [E("h3", {}, "Thêm"),
+      E("div", { class: "list" }, NAV.filter(n => !TABS.includes(n[0])).map(([k, ic, name]) => E("button", { type: "button", class: "item more-item", "aria-current": S.page === k ? "page" : null, onclick: () => { close(); location.hash = k; } },
+        E("span", { class: "ico i-pri", "aria-hidden": "true" }, ic), E("span", { class: "body t" }, name)))),
+      E("div", { class: "acts" }, E("button", { class: "btn line", onclick: close }, "Đóng"))]);
+  }
   function renderNav() {
     $("nav").replaceChildren(...NAV.map(([k, ic, name]) => E("button", { "aria-current": S.page === k ? "page" : null, onclick: () => { location.hash = k; } },
       E("span", { class: "ic", "aria-hidden": "true" }, ic), name, k === "requests" && pendingN() ? E("span", { class: "badge" }, pendingN()) : null)));
+    const tb = $("tabbar");                                          // thanh tab dưới cùng cho điện thoại (CSS chỉ hiện ở giao diện điện thoại)
+    if (tb) tb.replaceChildren(...NAV.filter(n => TABS.includes(n[0])).map(([k, ic]) => E("button", { type: "button", "aria-current": S.page === k ? "page" : null, onclick: () => { location.hash = k; } },
+      E("span", { class: "ic", "aria-hidden": "true" }, ic), SHORT[k], k === "requests" && pendingN() ? E("span", { class: "badge" }, pendingN()) : null)),
+      E("button", { type: "button", "aria-haspopup": "dialog", "aria-current": !TABS.includes(S.page) ? "page" : null, onclick: openMore }, E("span", { class: "ic", "aria-hidden": "true" }, "☰"), "Thêm"));
   }
   async function show(page) {
     if (!PAGES[page]) page = "overview";
     S.page = page; renderNav(); const panel = $("panel"); panel.replaceChildren(E("p", { class: "empty" }, "Đang tải…"));
-    try { const node = await PAGES[page](); panel.replaceChildren(node); } catch (e) { panel.replaceChildren(card(E("p", { class: "msg" }, "Lỗi: " + e.message))); }
+    try {
+      // Luôn lấy chính sách MỚI NHẤT từ máy chủ. Bản cũ dùng bản đã tải lúc mở trang: sau khi duyệt "báo chặn nhầm" (máy chủ đổi luật chặn -> cho phép)
+      // mục "Luật tên miền riêng" vẫn hiện "Chặn", và bấm Lưu còn GHI ĐÈ mất luật vừa duyệt.
+      if (NEEDS_POLICY.has(page)) await loadPolicy();
+      const node = await PAGES[page](); panel.replaceChildren(node); window.scrollTo(0, 0);
+    } catch (e) { panel.replaceChildren(card(E("p", { class: "msg" }, "Lỗi: " + e.message))); }
   }
   window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+  window.addEventListener("ogk-ui", () => show(S.page));            // đổi giao diện điện thoại <-> máy tính: dựng lại trang hiện tại
   let painting = null; window.addEventListener("pointerup", () => { painting = null; });
 
   // ================= TỔNG QUAN =================
@@ -86,10 +105,29 @@
     const paint = (c, v) => { const d = +c.dataset.d, s = +c.dataset.s, r = P.schedule[d].split(""); r[s] = v; P.schedule[d] = r.join(""); c.classList.toggle("on", v === "1"); };
     grid.addEventListener("pointerdown", e => { const c = e.target.closest(".cell"); if (!c) return; painting = c.classList.contains("on") ? "0" : "1"; paint(c, painting); });
     grid.addEventListener("pointerover", e => { const c = e.target.closest(".cell"); if (painting && c) paint(c, painting); });
-    const preset = (fn) => () => { P.schedule = Array.from({ length: 7 }, (_, d) => Array.from({ length: 48 }, (_, s) => fn(d, s) ? "1" : "0").join("")); grid.querySelectorAll(".cell").forEach(c => c.classList.toggle("on", P.schedule[+c.dataset.d][+c.dataset.s] === "1")); };
+    // Điện thoại: lưới 48 cột phải cuộn ngang + kéo ngón tay để tô => vừa khó dùng vừa chặn cuộn trang. Thay bằng chọn ngày + chạm từng khung 30 phút.
+    const hh = s => String(Math.floor(s / 2)).padStart(2, "0") + ":" + (s % 2 ? "30" : "00");
+    const rng = row => { const out = []; let st = -1; for (let i = 0; i <= 48; i++) { const on = i < 48 && row[i] === "1"; if (on && st < 0) st = i; if (!on && st >= 0) { out.push(hh(st) + "–" + (i === 48 ? "24:00" : hh(i))); st = -1; } } return out; };
+    let redrawM = () => {};
+    const mobileSched = () => {
+      let day = (new Date().getDay() + 6) % 7;
+      const chips = E("div", { class: "dchips", role: "group", "aria-label": "Chọn ngày" }), slots = E("div", { class: "slots", role: "group", "aria-label": "Các khung 30 phút" }), sum = E("p", { class: "sub", style: "margin:10px 0" });
+      const setRow = (v) => { P.schedule[day] = v; redrawM(); };
+      redrawM = () => {
+        chips.replaceChildren(...DAYS.map((n, d) => E("button", { type: "button", class: "dchip", "aria-pressed": day === d, onclick: () => { day = d; redrawM(); } }, n)));
+        slots.replaceChildren(...Array.from({ length: 48 }, (_, i) => { const on = P.schedule[day][i] === "1";
+          return E("button", { type: "button", class: "slot" + (on ? " on" : ""), "aria-pressed": on, "aria-label": hh(i) + (on ? " được dùng" : " bị khóa"), onclick: () => { const r = P.schedule[day].split(""); r[i] = on ? "0" : "1"; P.schedule[day] = r.join(""); redrawM(); } }, hh(i)); }));
+        const r = rng(P.schedule[day]); sum.replaceChildren("Thứ ", E("b", {}, DAYS[day]), ": ", r.length ? E("b", {}, r.join(", ")) : "khóa cả ngày");
+      };
+      redrawM();
+      return E("div", {}, chips, E("p", { class: "sub", style: "margin:10px 0 8px" }, "Chạm vào từng khung 30 phút: xanh = được dùng máy, gạch đỏ = khóa."), slots, sum,
+        E("div", { class: "row c" }, E("button", { class: "btn soft sm", onclick: () => setRow("1".repeat(48)) }, "Cho phép cả ngày"), E("button", { class: "btn soft sm", onclick: () => setRow("0".repeat(48)) }, "Khóa cả ngày"),
+          E("button", { class: "btn soft sm", onclick: () => { const row = P.schedule[day]; P.schedule = P.schedule.map(() => row); redrawM(); OGK.toast("Đã chép lịch ngày " + DAYS[day] + " sang cả tuần"); } }, "Chép sang cả tuần")));
+    };
+    const preset = (fn) => () => { P.schedule = Array.from({ length: 7 }, (_, d) => Array.from({ length: 48 }, (_, s) => fn(d, s) ? "1" : "0").join("")); grid.querySelectorAll(".cell").forEach(c => c.classList.toggle("on", P.schedule[+c.dataset.d][+c.dataset.s] === "1")); redrawM(); };
 
     const tbody = E("tbody"), modeSel = E("select", { class: "auto", onchange: e => { P.app_mode = e.target.value; } }, [["denylist", "Chặn theo danh sách"], ["allowlist", "Chỉ cho phép theo danh sách"]].map(([v, t]) => E("option", { value: v, selected: P.app_mode === v }, t)));
-    const drawRules = () => tbody.replaceChildren(...(P.app_rules.length ? P.app_rules.map((r, i) => E("tr", {}, E("td", {}, r.name || "(theo hash)"), E("td", { class: "mcol" }, (r.sha256 || "").slice(0, 12)), E("td", {}, r.action === "block" ? "Chặn" : "Cho phép"), E("td", { class: "mcol" }, r.group || ""),
+    const drawRules = () => tbody.replaceChildren(...(P.app_rules.length ? P.app_rules.map((r, i) => E("tr", {}, E("td", { "data-label": "Tên tệp" }, r.name || "(theo hash)"), E("td", { class: "mcol", "data-label": "SHA-256" }, (r.sha256 || "").slice(0, 12) || "—"), E("td", { "data-label": "Hành động" }, r.action === "block" ? "Chặn" : "Cho phép"), E("td", { class: "mcol", "data-label": "Nhóm" }, r.group || "—"),
       E("td", {}, E("button", { class: "btn soft sm", onclick: () => { P.app_rules.splice(i, 1); drawRules(); } }, "Xóa")))) : [E("tr", {}, E("td", { class: "empty" }, "Chưa có luật nào."))]));
     drawRules();
     const nIn = E("input", { type: "text", placeholder: "game.exe", "aria-label": "Tên tệp" }), hIn = E("input", { type: "text", placeholder: "64 ký tự hex (tuỳ chọn)", "aria-label": "SHA-256" });
@@ -105,12 +143,12 @@
           sel("Coi là nghỉ nếu không thao tác", [[120, "2 phút"], [300, "5 phút"], [600, "10 phút"], [900, "15 phút"]], P.idle_timeout_sec, v => { P.idle_timeout_sec = v; })),
         card(E("h3", {}, "Ngân sách theo nhóm"), E("p", { class: "sub", style: "margin:0 0 10px" }, "Áp dụng khi nhóm trang web ở chế độ “Tính vào ngân sách” (mục Lọc web)."), lim("games", "🎮 Trò chơi (phút/ngày)"), lim("social", "💬 Mạng xã hội (phút/ngày)"))),
       card(E("h3", {}, "Thời khóa biểu máy tính (bấm hoặc kéo để đổi, mỗi ô 30 phút)"), E("div", { class: "legend" }, E("span", {}, E("i", { class: "lg-on" }), "Được dùng"), E("span", {}, E("i", { class: "lg-off" }), "Khóa")),
-        E("div", { class: "scroll" }, grid),
+        isMobile() ? mobileSched() : E("div", { class: "scroll" }, grid),
         E("div", { class: "row c", style: "margin-top:12px" }, E("button", { class: "btn soft sm", onclick: preset((d, s) => s >= 12 && s < 42) }, "Giờ học 6:00–21:00"), E("button", { class: "btn soft sm", onclick: preset(() => true) }, "Cho phép tất cả"), E("button", { class: "btn soft sm", onclick: preset(() => false) }, "Khóa tất cả"))),
       card(E("h3", {}, "Luật ứng dụng"), E("label", { class: "f" }, "Chế độ", modeSel),
         E("div", { class: "row" }, E("label", { class: "f sp" }, "Tên tệp", nIn), E("label", { class: "f sp" }, "SHA-256 (chống đổi tên)", hIn), E("label", { class: "f" }, "Nhóm", gSel), E("label", { class: "f" }, "Hành động", aSel), E("button", { class: "btn soft", style: "margin-bottom:12px", onclick: addRule }, "Thêm")),
-        E("table", {}, tbody)),
-      E("div", { class: "row c" }, E("button", { class: "btn", onclick: async () => { msg.textContent = ""; try { await savePolicy(P, "Đã lưu hạn mức và khung giờ"); show("apps"); } catch (e) { msg.textContent = e.message; } } }, "Lưu thay đổi")), msg);
+        E("table", { class: "stack" }, tbody)),
+      E("div", { class: "row c savebar" }, E("button", { class: "btn", onclick: async () => { msg.textContent = ""; try { await savePolicy(P, "Đã lưu hạn mức và khung giờ"); show("apps"); } catch (e) { msg.textContent = e.message; } } }, "Lưu thay đổi")), msg);
   }
 
   // ================= LỌC WEB =================
@@ -119,7 +157,7 @@
     const MODES = [["allow", "Cho phép"], ["block", "Chặn"], ["budget:games", "Tính vào ngân sách Trò chơi"], ["budget:social", "Tính vào ngân sách Mạng xã hội"]];
     const cats = E("div", { class: "list" }, Object.entries(CAT).map(([k, [name, ic]]) => E("div", { class: "item" }, E("span", { "aria-hidden": "true" }, ic), E("div", { class: "body t" }, name),
       E("select", { class: "auto", "aria-label": name, onchange: e => { P.categories[k] = e.target.value; } }, MODES.map(([v, t]) => E("option", { value: v, selected: P.categories[k] === v }, t))))));
-    const tbody = E("tbody"), draw = () => tbody.replaceChildren(...(P.domain_rules.length ? P.domain_rules.map((r, i) => E("tr", {}, E("td", {}, r.domain), E("td", {}, r.action === "block" ? "Chặn" : "Cho phép"), E("td", {}, E("button", { class: "btn soft sm", onclick: () => { P.domain_rules.splice(i, 1); draw(); } }, "Xóa")))) : [E("tr", {}, E("td", { class: "empty" }, "Chưa có luật riêng."))]));
+    const tbody = E("tbody"), draw = () => tbody.replaceChildren(...(P.domain_rules.length ? P.domain_rules.map((r, i) => E("tr", {}, E("td", { "data-label": "Tên miền" }, r.domain), E("td", { "data-label": "Hành động" }, r.action === "block" ? "Chặn" : "Cho phép"), E("td", {}, E("button", { class: "btn soft sm", onclick: () => { P.domain_rules.splice(i, 1); draw(); } }, "Xóa")))) : [E("tr", {}, E("td", { class: "empty" }, "Chưa có luật riêng."))]));
     draw();
     const dIn = E("input", { type: "text", placeholder: "example.com", "aria-label": "Tên miền riêng" }), dAct = E("select", { class: "auto", "aria-label": "Hành động" }, E("option", { value: "block" }, "Chặn"), E("option", { value: "allow" }, "Cho phép"));
     // ô thử tên miền: nhóm lấy từ server, quyết định tính theo cấu hình đang chỉnh (chưa lưu)
@@ -168,9 +206,9 @@
       E("div", { class: "grid2" },
         card(E("h3", {}, "Nhóm trang web"), cats, E("label", { class: "f inline", style: "margin:14px 0 0" }, E("span", { class: "switch" }, E("input", { type: "checkbox", checked: P.safesearch, onchange: e => { P.safesearch = e.target.checked; } }), E("span")), "Ép SafeSearch (Google, Bing, YouTube, DuckDuckGo)")),
         E("div", {}, card(E("h3", {}, "Thử một tên miền"), E("div", { class: "row" }, E("div", { class: "sp" }, tIn), E("button", { class: "btn", onclick: test }, "Kiểm tra")), res),
-          card(E("h3", {}, "Luật tên miền riêng"), E("div", { class: "row" }, E("div", { class: "sp" }, dIn), dAct, E("button", { class: "btn soft", onclick: () => { const d = dIn.value.trim().toLowerCase(); if (!d) return; P.domain_rules.push({ domain: d, action: dAct.value }); dIn.value = ""; draw(); } }, "Thêm")), E("table", { style: "margin-top:10px" }, tbody)))),
+          card(E("h3", {}, "Luật tên miền riêng"), E("div", { class: "row" }, E("div", { class: "sp" }, dIn), dAct, E("button", { class: "btn soft", onclick: () => { const d = dIn.value.trim().toLowerCase(); if (!d) return; P.domain_rules.push({ domain: d, action: dAct.value }); dIn.value = ""; draw(); } }, "Thêm")), E("table", { class: "stack", style: "margin-top:10px" }, tbody)))),
       clsCard,
-      E("div", { class: "row c" }, E("button", { class: "btn", onclick: async () => { msg.textContent = ""; try { await savePolicy(P, "Đã lưu luật lọc web"); } catch (e) { msg.textContent = e.message; } } }, "Lưu thay đổi")), msg);
+      E("div", { class: "row c savebar" }, E("button", { class: "btn", onclick: async () => { msg.textContent = ""; try { await savePolicy(P, "Đã lưu luật lọc web"); } catch (e) { msg.textContent = e.message; } } }, "Lưu thay đổi")), msg);
   }
 
   // ================= BÁO CÁO =================
@@ -180,8 +218,9 @@
     async function draw() {
       const r = last = await OGK.api("GET", base + "/report?days=" + days.value), quotaSec = S.policy.daily_quota_min.weekday * 60, mx = Math.max(1, quotaSec, ...r.daily.map(d => d.seconds));
       const plot = E("div", { class: "plot", role: "img", "aria-label": "Biểu đồ thời gian dùng máy theo ngày" }), axis = E("div", { class: "axis" });
+      const dense = r.daily.length > (isMobile() ? 8 : 16); plot.classList.toggle("dense", dense); axis.classList.toggle("dense", dense);       // nhiều cột: ẩn số trên cột, nhãn trục cách quãng (không đè lên nhau)
       r.daily.forEach((d, i) => { const bar = E("div", { class: "bar", title: d.day + ": " + OGK.fmt(d.seconds) }); bar.style.setProperty("--h", d.seconds / mx);
-        plot.append(E("div", { class: "col" + (i === r.daily.length - 1 ? " today" : "") }, E("div", { class: "val" }, d.seconds ? Math.round(d.seconds / 60) + "p" : ""), bar)); axis.append(E("span", {}, d.day.slice(8) + "/" + d.day.slice(5, 7))); });
+        plot.append(E("div", { class: "col" + (i === r.daily.length - 1 ? " today" : "") }, E("div", { class: "val" }, d.seconds ? Math.round(d.seconds / 60) + "p" : ""), bar)); axis.append(E("span", {}, dense && (r.daily.length - 1 - i) % 5 ? "" : d.day.slice(8) + "/" + d.day.slice(5, 7))); });
       const q = E("div", { class: "quota-line" }); q.style.setProperty("--q", quotaSec / mx); plot.append(q);
       const rows = (arr, f) => arr.length ? arr.map(f) : [E("tr", {}, E("td", { class: "empty" }, "Chưa có dữ liệu."))];
       const mxa = Math.max(1, ...r.top_apps.map(a => a.seconds)), mxd = Math.max(1, ...r.top_domains.map(d => d.count));
@@ -279,7 +318,7 @@
       card(E("h3", {}, "Thêm thiết bị (máy Windows của con)"),
         E("ol", { style: "padding-left:18px;margin:0" },
           step(1, "Tải bộ cài về máy của con: ", E("a", { class: "btn sm", href: "/api/installer/download", download: "OpenGuardKids-Setup.zip" }, "⬇ Tải bộ cài (.zip)"), " ",
-            E("small", {}, info.exe_ready ? "Bản .exe (OGKSetup.exe), không cần cài Python." : "Máy chủ chưa có bản .exe nên bộ cài này là bản script (CAI_DAT.bat, cần Python 3.11+; Python cài “chỉ cho tôi” cũng được). Muốn bản .exe: chạy scripts\\fetch_installer.bat (Windows) hoặc bash scripts/fetch_installer.sh.")),
+            E("small", {}, info.exe_ready ? "Bản .exe (OGKSetup.exe), không cần cài Python." : "Repo chưa có bản .exe nên bộ cài này là bản script (CAI_DAT.bat, cần Python 3.11+; Python cài “chỉ cho tôi” cũng được). Muốn bản .exe: chạy scripts\\fetch_installer.bat (Windows) hoặc bash scripts/fetch_installer.sh.")),
           step(2, "Tạo mã ghép (dùng một lần, hiệu lực 10 phút):", pairingBox()),
           step(3, "Trên máy của con: giải nén zip → bấm đúp ", E("code", {}, info.exe_ready ? "OGKSetup.exe" : "CAI_DAT.bat"), " → nhập mã ở bước 2 → tích đồng ý → Cài đặt. Khoảng 1 phút sau biểu tượng OGK hiện ở khay hệ thống.")),
         E("small", {}, "Máy của con sẽ nối về: ", E("code", {}, info.server_url), info.pin ? " (có ghim chứng chỉ)" : "")),
@@ -294,7 +333,7 @@
   async function audit() {
     const items = (await OGK.api("GET", base + "/audit")).items;
     return E("div", {}, head("Nhật ký thay đổi", "Ai đã làm gì và khi nào. Con xem được phần tóm tắt, không thấy địa chỉ IP."),
-      card(E("div", { class: "scroll" }, E("table", {}, E("tr", {}, ...["Thời điểm", "Ai", "IP", "Hành động", "Chi tiết"].map(h => E("th", {}, h))), items.map(a => E("tr", {}, E("td", {}, OGK.when(a.ts)), E("td", {}, who(a.actor)), E("td", {}, a.ip), E("td", {}, a.action), E("td", {}, a.summary)))))));
+      card(E("div", { class: "scroll" }, E("table", { class: "stack" }, E("tr", { class: "hd" }, ...["Thời điểm", "Ai", "IP", "Hành động", "Chi tiết"].map(h => E("th", {}, h))), items.map(a => E("tr", {}, E("td", { "data-label": "Thời điểm" }, OGK.when(a.ts)), E("td", { "data-label": "Ai" }, who(a.actor)), E("td", { "data-label": "IP" }, a.ip), E("td", { "data-label": "Hành động" }, a.action), E("td", { "data-label": "Chi tiết" }, a.summary)))))));
   }
 
   // ================= HỒ SƠ & ĐỘ TUỔI =================

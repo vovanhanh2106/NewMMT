@@ -81,7 +81,7 @@ Mở thư mục vừa giải nén. Tên tệp cài đặt phụ thuộc vào lo�
 | Thư mục **`OGKSetup`** chứa **`OGKSetup.exe`** (biểu tượng khiên xanh) | **Bản .exe** (khuyến nghị) | `OGKSetup.exe` | **Không** |
 | Thư mục **`OpenGuardKids-Setup`** chứa **`CAI_DAT.bat`**, thư mục `agent`, `common` | **Bản script** (dùng khi máy chủ chưa có bản .exe) | `CAI_DAT.bat` | **Có**: Python 3.11 trở lên |
 
-> Muốn nhận **bản .exe**: người quản trị máy chủ chạy `scripts\fetch_installer.bat` (Windows) hoặc `bash scripts/fetch_installer.sh` (Codespaces), rồi bạn **tải lại bộ cài** từ trang quản lý.
+> Thường bạn nhận **bản .exe** (repo đã kèm sẵn). Chỉ khi thấy bản script: người quản trị chạy `scripts\luu_bo_cai_vao_repo.bat` (Windows) hoặc `bash scripts/luu_bo_cai_vao_repo.sh`, rồi bạn **tải lại bộ cài** từ trang quản lý.
 
 ### Cách A. Bản .exe (`OGKSetup.exe`)
 1. **Bấm đúp** `OGKSetup.exe`.
@@ -192,7 +192,7 @@ Dữ liệu sử dụng tự xóa sau **90 ngày**.
 | **Quên mật khẩu** | Nhờ người quản trị kỹ thuật chạy lệnh đặt lại mật khẩu (có trong tài liệu kỹ thuật). |
 | **Mã ghép báo sai / hết hạn** | Mã chỉ sống 10 phút và dùng một lần (trang quản lý có đồng hồ đếm ngược và báo khi hết hạn). Bấm **Tạo mã mới** ở mục **Thiết bị**. |
 | **`CAI_DAT.bat` báo “LOI: Khong chay duoc lenh python”** | Máy chưa có Python. Cài Python 3.11+ từ python.org (tick **Add python.exe to PATH**), mở lại cửa sổ rồi chạy lại. Hoặc dùng **bản .exe** (không cần Python). |
-| **Không thấy `OGKSetup.exe`, chỉ thấy `CAI_DAT.bat`** | Máy chủ đang trao bản script vì chưa có bản .exe. Dùng `CAI_DAT.bat` (Cách B), hoặc nhờ người quản trị chạy `fetch_installer` rồi tải lại bộ cài (Bước 5). |
+| **Không thấy `OGKSetup.exe`, chỉ thấy `CAI_DAT.bat`** | Repo chưa có bản .exe nên máy chủ trao bản script. Dùng `CAI_DAT.bat` (Cách B), hoặc nhờ người quản trị chạy `luu_bo_cai_vao_repo` rồi tải lại bộ cài (Bước 5). |
 | **Bộ cài báo “Không kết nối được tới máy chủ”** | Link máy chủ đã đổi (ví dụ máy chủ được bật lại). **Tải lại bộ cài** từ trang quản lý, vì địa chỉ nằm sẵn trong tệp. |
 | **Cài xong nhưng không thấy biểu tượng OGK** | Đợi 1–2 phút; bấm mũi tên ^ ở góc phải thanh tác vụ; hoặc đăng xuất rồi đăng nhập lại Windows. |
 | **Tên máy hiện chấm xám trên trang quản lý** | Máy đang tắt hoặc mất mạng. Máy vẫn tuân theo luật đã lưu và sẽ cập nhật khi có mạng. |

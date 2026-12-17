@@ -52,7 +52,7 @@ Chẩn đoán nếu lệnh `dns` báo “KHONG TRA LOI”: cửa sổ `run` đã
 ---
 
 ## Cách 2 — Cài thật bằng `OGKSetup.exe` nhưng **không khóa máy** (thử trình duyệt)
-Cần bản `.exe` **mới** (v1.2.8 trở lên): đẩy mã lên GitHub → đợi workflow `build-installer` xanh → `scripts\fetch_installer.bat` → **tải lại bộ cài** từ dashboard.
+Cần bản `.exe` **mới** (v1.2.8 trở lên): đẩy mã lên GitHub → đợi workflow `build-installer` xanh → `scripts\luu_bo_cai_vao_repo.bat` (commit `.exe` vào repo) → **tải lại bộ cài** từ dashboard.
 
 1. **Gỡ bản cài cũ** nếu còn (`services.msc` có *OpenGuard Kids Agent*): mở `OGKSetup.exe` → Gỡ cài đặt, hoặc `05_GO_KHAN_CAP.md`.
 2. Giải nén bộ cài, bấm đúp `OGKSetup.exe`. Nhập mã, tích đồng ý, rồi:

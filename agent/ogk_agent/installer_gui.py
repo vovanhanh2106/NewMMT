@@ -83,7 +83,7 @@ class App(tk.Tk):
         if net is not None:
             extra = ("\n\n✓ Đã bật lọc web. Hãy ĐÓNG VÀ MỞ LẠI trình duyệt (và chạy ipconfig /flushdns bằng quyền quản trị nếu cần)." if net.get("ok") else
                      "\n\n⚠ Lọc web CHƯA bật xong: " + str(net.get("error")) + "\nMáy của bạn KHÔNG bị mất Internet: dịch vụ chỉ đổi DNS khi chắc chắn hoạt động, và tự khôi phục nếu có sự cố. Mở lại OGKSetup.exe và bấm 'Kiểm tra bộ lọc web' để xem chi tiết.")
-        messagebox.showinfo("Cài đặt xong", "Đã cài đặt và ghép đôi thành công." + extra + "\n\nSau khoảng 1 phút, biểu tượng OGK sẽ hiện ở khay hệ thống (góc phải thanh tác vụ). Con bấm vào đó, hoặc vào lối tắt 'Hôm nay em đã dùng gì' trên màn hình, để xem chương trình ghi nhận gì.\n\nLƯU Ý AN TOÀN: tài khoản Windows có quyền QUẢN TRỊ được miễn khóa máy/đóng ứng dụng (để bố mẹ không tự khóa mình). Hãy cho con dùng một TÀI KHOẢN THƯỜNG.\nBị khóa không vào được máy? Xem docs/huong-dan/05_GO_KHAN_CAP.md (Safe Mode).")
+        messagebox.showinfo("Cài đặt xong", "Đã cài đặt và ghép đôi thành công." + extra + "\n\nSau khoảng 10–60 giây, biểu tượng OGK sẽ hiện ở khay hệ thống (góc phải thanh tác vụ; nếu chưa thấy hãy bấm mũi tên ^). Muốn ghim lên thanh tác vụ: chuột phải lối tắt trên màn hình → Pin to taskbar. Con bấm vào đó, hoặc vào lối tắt 'Hôm nay em đã dùng gì' trên màn hình, để xem chương trình ghi nhận gì.\n\nLƯU Ý AN TOÀN: tài khoản Windows có quyền QUẢN TRỊ được miễn khóa máy/đóng ứng dụng (để bố mẹ không tự khóa mình). Hãy cho con dùng một TÀI KHOẢN THƯỜNG.\nBị khóa không vào được máy? Xem docs/huong-dan/05_GO_KHAN_CAP.md (Safe Mode).")
         self.show_manage()
 
     # ---------------- quản lý ----------------

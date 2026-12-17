@@ -17,6 +17,9 @@ class DnsProxy:
         self.pool = ThreadPoolExecutor(max_workers=16)
         self.retry_sec = 5.0            # khoảng chờ giữa các lần thử bind lại
         self.listening = False          # đã bind được cổng chưa
+        self.sock6: socket.socket | None = None
+        self.listening6 = False         # đã bind được ::1 (IPv6 loopback) chưa. Windows ưu tiên máy chủ DNS IPv6 do router cấp (RDNSS/DHCPv6):
+        self.host6 = "::1" if host == "127.0.0.1" and port else ""   # nếu chỉ lọc IPv4 thì trình duyệt vẫn lọt qua bộ lọc bằng DNS IPv6 của router
         self.error = ""                 # lý do nếu chưa bind được (vd. cổng 53 đang bị chương trình khác chiếm)
 
     def handle(self, data: bytes) -> bytes | None:
@@ -65,11 +68,41 @@ class DnsProxy:
         s.settimeout(0.5); self.sock = s; self.listening, self.error = True, ""
         return True
 
+    def _bind6(self) -> bool:
+        """Nghe thêm ở [::1]:port. Không bắt buộc: máy tắt IPv6 thì bỏ qua (listening6 = False và agent sẽ không đặt DNS IPv6 = ::1)."""
+        if not self.host6 or not socket.has_ipv6:
+            return False
+        s = None
+        try:
+            s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+            try: s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+            except (OSError, AttributeError): pass
+            s.bind((self.host6, self.port)); s.settimeout(0.5)
+        except OSError as e:
+            if s: s.close()
+            log.info("không nghe được [%s]:%s (%s) – chỉ lọc DNS IPv4", self.host6, self.port, e)
+            return False
+        self.sock6, self.listening6 = s, True
+        return True
+
+    def _serve6(self):
+        sock = self.sock6
+        while not self._stop.is_set():
+            try:
+                data, addr = sock.recvfrom(4096)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            self.pool.submit(self._work, data, addr, sock)
+
     def serve_forever(self):
         while not self._stop.is_set() and not self._bind():           # trước đây lỗi bind làm luồng chết IM LẶNG => không bao giờ lọc được
             log.error(self.error)
             self._stop.wait(self.retry_sec)
         if self.sock is None: return
+        if self._bind6():
+            threading.Thread(target=self._serve6, daemon=True, name="ogk-dns6").start()
         while not self._stop.is_set():
             try:
                 data, addr = self.sock.recvfrom(4096)
@@ -77,12 +110,13 @@ class DnsProxy:
                 continue
             except OSError:
                 break
-            self.pool.submit(self._work, data, addr)
+            self.pool.submit(self._work, data, addr, self.sock)
 
-    def _work(self, data, addr):
+    def _work(self, data, addr, sock=None):
+        sock = sock or self.sock
         resp = self.handle(data)
-        if resp and self.sock:
-            try: self.sock.sendto(resp, addr)
+        if resp and sock:
+            try: sock.sendto(resp, addr)
             except OSError: pass
 
     def start(self) -> threading.Thread:
@@ -92,5 +126,7 @@ class DnsProxy:
 
     def stop(self):
         self._stop.set()
-        if self.sock:
-            self.sock.close()
+        for sk in (self.sock, self.sock6):
+            if sk:
+                try: sk.close()
+                except OSError: pass

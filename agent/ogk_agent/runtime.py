@@ -13,7 +13,7 @@ from .timeguard import TimeGuard
 from .upstream import AutoUpstream, DohUpstream, UdpUpstream
 from .winplatform import ServicePlatform, TrayBridge, has_interactive_user, spawn_tray
 from ogk_common.classify import load_classification
-from ogk_common.policy import validate_policy, verify_envelope
+from ogk_common.policy import HEALTH_HOST, validate_policy, verify_envelope
 from . import __version__
 
 log = logging.getLogger("ogk.runtime")
@@ -46,9 +46,9 @@ class AgentRuntime:
         self.enforcer.observe_only = bool(self.cfg.get("observe_only"))
         self._releasing = False
         self.net_state = {"enabled": bool(self.cfg.get("enforce_network")) and os.name == "nt", "phase": "idle", "proxy": False, "browser": False,
-                          "dns": False, "firewall": False, "fw_mode": "", "fail_streak": 0, "error": "", "updated": 0.0}
+                          "dns": False, "dns6": False, "firewall": False, "fw_mode": "", "fail_streak": 0, "error": "", "updated": 0.0}
         self._tray_fail = 0
-        self._tray_since = time.monotonic()
+        self._tray_since = time.monotonic() - 35        # lần kiểm tra Tray đầu tiên sau ~10 s (trước đây 45 s nên vừa cài xong chưa thấy biểu tượng)
         self._load_cached_policy()
 
     # ---------- chính sách ----------
@@ -137,14 +137,19 @@ class AgentRuntime:
         if first:
             log.warning("Máy đã được gỡ khỏi quản lý (%s) – nhả toàn bộ cưỡng chế", reason)
             self.platform.notify("OpenGuard Kids đã được gỡ", "Bố/mẹ đã gỡ chương trình này khỏi máy. Máy của em trở về bình thường.", "info")
-        threading.Thread(target=self._release_cleanup, daemon=True, name="ogk-release").start()
+        threading.Thread(target=self._release_cleanup, args=(reason,), daemon=True, name="ogk-release").start()
 
-    def _release_cleanup(self):
+    def _release_cleanup(self, reason: str = ""):
         time.sleep(6)                                    # để Tray kịp hiện thông báo
         try:
             from . import setup_core
             setup_core.release_system()                  # trả DNS TRƯỚC khi dừng DNS proxy => không mất mạng
         except Exception: log.exception("release_system")
+        if reason in ("parent_removed", "device_revoked"):      # gỡ từ dashboard: xóa hẳn dịch vụ + chương trình + dữ liệu (tệp STOP khẩn cấp thì giữ lại để kiểm tra)
+            try:
+                from . import setup_core
+                setup_core.remove_after_release()
+            except Exception: log.exception("remove_after_release")
         self.stop.set()
 
     def _check_stop_file(self) -> bool:
@@ -222,7 +227,7 @@ class AgentRuntime:
         self.net_state["fw_mode"] = mode
         return detail
 
-    def _system_resolver_ok(self, name: str = "example.com", timeout: float = 6.0) -> bool:
+    def _system_resolver_ok(self, name: str = HEALTH_HOST, timeout: float = 6.0) -> bool:
         """Hệ điều hành (qua DNS máy = 127.0.0.1 -> proxy -> upstream) có phân giải được không? Gọi sau khi xả cache DNS để kết quả không bị cache che."""
         res: list[bool] = []
         def work():
@@ -254,7 +259,7 @@ class AgentRuntime:
             try: fn()
             except Exception: log.exception("fail-open %s", getattr(fn, "__name__", fn))
         wait = min(1800, st.get("_backoff", 300))
-        st.update(dns=False, firewall=False, fw_mode="", proxy=False, phase="degraded", fail_streak=0, _backoff=min(1800, wait * 2), _retry_at=time.monotonic() + wait,
+        st.update(dns=False, dns6=False, firewall=False, fw_mode="", proxy=False, phase="degraded", fail_streak=0, _backoff=min(1800, wait * 2), _retry_at=time.monotonic() + wait,
                   error=f"Bộ lọc web TẠM TẮT để không mất Internet ({reason}). Sẽ thử lại sau {int(wait // 60)} phút.", updated=time.time())
         self.enforcer.emit("quota_warning", "filter_degraded")
 
@@ -300,12 +305,18 @@ class AgentRuntime:
             if not st["browser"]:
                 try: N.set_browser_doh_policies(); st["browser"] = True
                 except Exception as e: log.warning("chính sách trình duyệt: %s", e)               # không chí mạng
-            if not N.dns_is_loopback():
+            want6 = bool(getattr(self.dns, "listening6", False))
+            need6 = want6 and time.monotonic() >= st.get("_v6_retry_at", 0) and not N.dns6_is_loopback()
+            if not N.dns_is_loopback() or need6:
                 was_ok = st["dns"]
-                N.set_dns_to_loopback()
+                N.set_dns_to_loopback(v6=True) if want6 else N.set_dns_to_loopback()
                 if not N.dns_is_loopback():
                     st["dns"] = False
                     return fail("Không đặt được DNS của card mạng về 127.0.0.1.")
+                if want6 and not N.dns6_is_loopback():          # card không nhận DNS IPv6 (IPv6 tắt…): không coi là lỗi, thử lại sau 5 phút
+                    st["_v6_retry_at"] = time.monotonic() + 300
+                    log.warning("Không đặt được DNS IPv6 = ::1 trên mọi card mạng (IPv6 có thể đang tắt); trình duyệt có thể lọt qua DNS IPv6 của router")
+                st["dns6"] = want6 and N.dns6_is_loopback()
                 st["dns"] = True
                 if was_ok:
                     self.enforcer.emit("quota_warning", "dns_changed"); log.warning("DNS bị đổi khỏi 127.0.0.1 – đã đặt lại")

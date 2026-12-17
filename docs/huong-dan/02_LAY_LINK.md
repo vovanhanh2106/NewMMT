@@ -33,7 +33,7 @@ Lần đầu mất 1–2 phút (cài thư viện). Khi xong, terminal in khung n
  LINK DASHBOARD (mở bằng điện thoại / máy khác):
    https://<tên-codespace>-8000.app.github.dev
  Cổng 8000 đã ở chế độ PUBLIC.
- Bộ cài .exe cho máy trẻ: CHƯA có .exe -> bash scripts/fetch_installer.sh ...
+ Bộ cài .exe cho máy trẻ: CHƯA có .exe -> xem A7 ...
 ===========================================================
 ```
 **Đường link ở dòng thứ ba chính là link trang quản lý.** *Giữ terminal này mở*: đóng nó là máy chủ tắt.
@@ -52,11 +52,11 @@ Lần đầu mất 1–2 phút (cài thư viện). Khi xong, terminal in khung n
 
 **A6. Đăng nhập thử** bằng tài khoản demo (xem bảng ở cuối tài liệu).
 
-**A7. Có bộ cài `.exe` cho máy của con** (làm một lần, sau khi workflow GitHub Actions `build-installer` đã xanh):
+**A7. Bộ cài `.exe` cho máy của con.** Nếu repo đã có `installer/dist/OGKSetup-win64.zip` thì **không cần làm gì**. Nếu chưa (người dựng làm một lần, sau khi workflow `build-installer` xanh):
 ```bash
-bash scripts/fetch_installer.sh
+bash scripts/luu_bo_cai_vao_repo.sh
 ```
-Dòng *“Bộ cài .exe”* trong khung link sẽ đổi thành **CÓ** ở lần chạy máy chủ kế tiếp; trang **Thiết bị** báo ngay *“Bản .exe, không cần cài Python”*. Nếu lệnh báo lỗi, xem `docs/huong-dan/03_CAI_DAT_KY_THUAT.md` (mục A4) để tải tay.
+Lệnh tải bộ cài rồi commit/push vào repo. Dòng *“Bộ cài .exe”* trong khung link đổi thành **CÓ** ở lần chạy máy chủ kế tiếp; trang **Thiết bị** báo *“Bản .exe, không cần cài Python”*. Nếu lệnh báo lỗi, xem `docs/huong-dan/03_CAI_DAT_KY_THUAT.md` (mục A4) để tải tay.
 
 **Mở lại Codespace sau khi nó tự dừng**
 1. GitHub → avatar → **Your codespaces** (hoặc github.com/codespaces) → mở Codespace cũ.
@@ -103,7 +103,7 @@ Terminal in ra khung `LINK DASHBOARD: http://192.168.x.x:8000` – **đó là li
 
 *Giữ cửa sổ lệnh mở* trong lúc dùng; đóng cửa sổ là máy chủ tắt.
 
-**Bộ cài cho máy của con:** khung in ra có dòng **“Bo cai cho may tre”**. Nếu ghi *ban script – CAI_DAT.bat*, máy chủ chưa có bản `.exe`; mở cửa sổ lệnh **mới** và chạy `scripts\fetch_installer.bat` (tự tải về `installer\dist\`; nếu kho riêng tư sẽ hướng dẫn tải tay từ GitHub Actions). Sau đó **tải lại bộ cài** từ trang Thiết bị: sẽ thấy `OGKSetup.exe` thay vì `CAI_DAT.bat`.
+**Bộ cài cho máy của con:** khung in ra có dòng **“Bo cai cho may tre”**. Nếu ghi *ban script – CAI_DAT.bat*, repo chưa có bản `.exe`; mở cửa sổ lệnh **mới** và chạy `scripts\luu_bo_cai_vao_repo.bat` (tự tải về `installer\dist\` và commit vào repo; nếu kho riêng tư sẽ hướng dẫn tải tay từ GitHub Actions). Sau đó **tải lại bộ cài** từ trang Thiết bị: sẽ thấy `OGKSetup.exe` thay vì `CAI_DAT.bat`.
 
 **B6. Lần sau:** chỉ cần mở thư mục dự án bằng VS Code và chạy lại `scripts\run_server.bat` (hoặc `... lan`).
 
@@ -123,7 +123,7 @@ Dùng khi điện thoại không vào được link mạng nội bộ (tường 
 ```
 scripts\run_server.bat tunnel          (Linux/macOS: OGK_TUNNEL=1 bash scripts/run_server.sh)
 ```
-Lần đầu script **tự tải `cloudflared`** (~30 MB, vào `tools\bin\`) rồi chạy đường hầm **ngầm, không có cửa sổ** (tự tắt khi bạn đóng cửa sổ máy chủ; nếu cần tắt tay: `taskkill /F /IM cloudflared.exe`). Sau tối đa 40 giây terminal in **`LINK DASHBOARD: https://<ba-từ-ngẫu-nhiên>.trycloudflare.com`** — mở link đó trên **bất kỳ thiết bị nào** (kể cả 4G).
+Lần đầu script **tự tải `cloudflared`** (~30 MB, vào `tools\bin\`) rồi chạy đường hầm **ngầm, không có cửa sổ** (tự tắt khi bạn đóng cửa sổ máy chủ; nếu cần tắt tay: `taskkill /F /IM cloudflared.exe`). Sau tối đa ~60 giây (script đợi đường hầm đăng ký xong, dùng giao thức http2/IPv4 cho ổn định) terminal in **`LINK DASHBOARD: https://<ba-từ-ngẫu-nhiên>.trycloudflare.com`** — mở link đó trên **bất kỳ thiết bị nào** (kể cả 4G).
 
 | Lưu ý | Chi tiết |
 |---|---|

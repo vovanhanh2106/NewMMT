@@ -43,7 +43,7 @@ Terminal in ra khung như sau (đường link là của riêng bạn):
  LINK DASHBOARD (mở bằng điện thoại / máy khác):
    https://<tên-codespace>-8000.app.github.dev
  Cổng 8000 đã ở chế độ PUBLIC.            (hoặc hướng dẫn đặt tay – xem A3)
- Bộ cài .exe cho máy trẻ: CHƯA có .exe -> bash scripts/fetch_installer.sh
+ Bộ cài .exe cho máy trẻ: CHƯA có .exe -> xem mục A4
 ```
 Giữ terminal này mở (máy chủ đang chạy). Mở **terminal mới** (dấu `+`) cho các lệnh khác.
 
@@ -54,18 +54,19 @@ Giữ terminal này mở (máy chủ đang chạy). Mở **terminal mới** (d�
 
 > **An toàn khi để cổng Public**: script tự **tắt đăng ký tài khoản mới** (`OGK_ALLOW_REGISTRATION=0`) để người lạ không tự tạo tài khoản; chỉ để Public khi demo rồi đặt lại **Private**. Đổi mật khẩu demo nếu để lâu. Codespaces tự dừng sau ~30 phút không dùng → link ngừng hoạt động; agent chạy offline theo luật đã lưu rồi nối lại khi bạn bật lại (đúng thiết kế).
 
-### A4. Có bộ cài `.exe` trên máy chủ (một lần)
-Codespaces là Linux nên **không dựng được `.exe`**. GitHub Actions dựng giúp trên máy Windows của GitHub:
+### A4. Có bộ cài `.exe` trong repo (người dựng làm một lần)
+Codespaces là Linux nên **không dựng được `.exe`**. GitHub Actions dựng giúp trên máy Windows của GitHub, rồi bạn **lưu kết quả vào repo** để ai clone cũng dùng được:
 1. Đẩy mã lên GitHub (`git push`): workflow **build-installer** tự chạy khi thư mục `agent/` hoặc `common/` đổi. Xem tại tab **Actions** (đợi dấu ✓ xanh, ~5–10 phút). Nếu đỏ: bấm vào bước lỗi, chép nhật ký gửi người hỗ trợ.
    *(Nút "Run workflow" thủ công chỉ xuất hiện sau khi workflow có trên nhánh mặc định, tức sau khi merge vào `main`.)*
-2. Trong Codespaces: `bash scripts/fetch_installer.sh` → tải `installer/dist/OGKSetup-win64.zip`. Không cần khởi động lại máy chủ.
+2. Chạy **một lệnh**: `bash scripts/luu_bo_cai_vao_repo.sh` (Windows: `scripts\luu_bo_cai_vao_repo.bat`). Lệnh tải `installer/dist/OGKSetup-win64.zip` rồi `git add/commit/push` tệp đó. Không cần khởi động lại máy chủ.
+   *(Chỉ muốn tải về mà chưa commit: `scripts/fetch_installer.sh` / `.bat`.)*
 3. Vào dashboard → **Thiết bị**: dòng ghi chú đổi thành *"Bản .exe, không cần cài Python"*.
 
 Chưa có `.exe`? Dashboard vẫn cho tải **bản dùng script** (`CAI_DAT.bat`, cần Python 3.11+ trên máy trẻ; Python cài theo người dùng cũng được) – xem mục C2.
 
 ### A5. Chạy kiểm thử
 ```bash
-bash scripts/run_tests.sh      # 180 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
+bash scripts/run_tests.sh      # 183 test; lưu docs/evidence/ket_qua_test.txt (chụp màn hình nộp bài)
 bash scripts/ui_smoke.sh       # kiểm tra giao diện bằng jsdom (không cần trình duyệt)
 ```
 
@@ -167,9 +168,9 @@ Kiểm tay: `nslookup facebook.com 127.0.0.1` → với tên bị chặn phải 
 | Bộ cài báo *"Không kết nối được tới máy chủ"* | Codespace đang dừng / link đổi (Codespace mới có địa chỉ mới – **tải lại bộ cài** vì địa chỉ nằm trong zip) / máy trẻ không ra Internet |
 | Bộ cài: *"Bộ lọc DNS chưa trả lời… CHƯA đổi DNS"* | Cố ý để không mất mạng của trẻ. Xem `C:\ProgramData\OpenGuardKids\agent.log`; có thể cài lại ở *Chế độ thử* |
 | Bộ cài chạy từ trong file zip báo thiếu `OGKSetup.exe`/thư viện | Phải **giải nén** trước rồi mới chạy |
-| Chỉ thấy `CAI_DAT.bat`, không thấy `OGKSetup.exe` | Máy chủ chưa có `installer/dist/OGKSetup-win64.zip` nên trao bản script. Chạy `scripts\\fetch_installer.bat` (Windows) / `bash scripts/fetch_installer.sh` rồi tải lại bộ cài |
+| Chỉ thấy `CAI_DAT.bat`, không thấy `OGKSetup.exe` | Repo chưa có `installer/dist/OGKSetup-win64.zip` nên máy chủ trao bản script. Làm mục A4 (`scripts\luu_bo_cai_vao_repo.bat`) rồi tải lại bộ cài |
 | `CAI_DAT.bat`: “LOI: Khong chay duoc lenh python” | Chưa có Python trong PATH → cài từ python.org (tick *Add to PATH*), mở lại cửa sổ lệnh |
-| `fetch_installer.sh` báo "release not found" | Workflow build chưa chạy xong/chưa xanh – xem tab Actions (A4) |
+| `fetch_installer.sh` / `luu_bo_cai_vao_repo.sh` báo "release not found" | Workflow build chưa chạy xong/chưa xanh – xem tab Actions (A4) |
 | Trình duyệt máy trẻ chặn tải `.zip`/`.exe` | Tải bằng trình duyệt khác hoặc chép bằng USB từ máy phụ huynh |
 | Chữ tiếng Việt trong cmd/PowerShell bị vỡ (“thu m?c ngu?i dùng”) | Do font/bảng mã của console. Các script console (`.bat`, `.ps1`) **chỉ dùng ASCII không dấu** (có test `TestScriptsAreConsoleSafe` giữ điều này). Cửa sổ `OGKSetup.exe` vẫn tiếng Việt đầy đủ |
 | Agent Linux: `dns` hết thời gian chờ | Agent chưa chạy hoặc không ra Internet: `python -m ogk_agent config set upstream '["<DNS của mạng>"]'` |
@@ -179,9 +180,9 @@ Kiểm tay: `nslookup facebook.com 127.0.0.1` → với tên bị chặn phải 
 
 ## F. Phối hợp hai người (Codespaces ⇄ VS Code Windows)
 - Mỗi người một **nhánh**, `git pull` trước khi làm, `git push` khi xong. Kết quả thử trên Windows ghi vào `docs/huong-dan/04_KIEM_THU_WINDOWS.md` rồi commit.
-- `.gitattributes` giữ đúng ký tự xuống dòng (`.sh` = LF, `.ps1/.bat` = CRLF). **Không commit** `server/data/`, `.venv/`, `installer/dist/*.zip`.
+- `.gitattributes` giữ đúng ký tự xuống dòng (`.sh` = LF, `.ps1/.bat` = CRLF). **Không commit** `server/data/`, `.venv/`. Riêng `installer/dist/OGKSetup-win64.zip` **được commit** (ngoại lệ trong `.gitignore`) để clone về là có bộ cài.
 - `.ps1` có BOM: đừng lưu lại thành "không BOM".
-- Đổi mã agent → `git push` → Actions dựng lại `OGKSetup.exe` → `bash scripts/fetch_installer.sh` → phụ huynh tải lại bộ cài. (Agent đã cài sẽ không tự cập nhật; cài lại bằng bộ cài mới.)
+- Đổi mã agent → `git push` → Actions dựng lại `OGKSetup.exe` → `bash scripts/luu_bo_cai_vao_repo.sh` (commit bản `.exe` mới) → phụ huynh tải lại bộ cài. (Agent đã cài sẽ không tự cập nhật; cài lại bằng bộ cài mới.)
 
 ## G. Tự dựng `OGKSetup.exe` trên Windows (không dùng Actions)
 `agent\installer\build_exe.bat` (cần Python 3.11+). Kết quả `installer\dist\OGKSetup-win64.zip`; chép vào thư mục `installer/dist/` của máy chủ. Kiểm tra bản dựng: `OGKSetup.exe selftest` rồi mở `%TEMP%\ogk-selftest.json` (mọi mục phải `ok`). Lệnh không giao diện (cho CI): `OGKSetup.exe install --server <url> --code <mã> --skip-network` (nhật ký ở `%TEMP%\ogk-install.log`).

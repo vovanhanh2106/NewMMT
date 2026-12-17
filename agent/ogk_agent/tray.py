@@ -23,6 +23,56 @@ def workstation_locked() -> bool:
     return False
 
 
+def single_instance() -> bool:
+    """Mỗi phiên đăng nhập chỉ một Tray (service có thể dựng lại Tray ngay khi khởi động, Run key cũng chạy Tray lúc đăng nhập => tránh hai biểu tượng)."""
+    try:
+        h = ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\OpenGuardKidsTray")
+        _MUTEX.append(h)
+        return ctypes.windll.kernel32.GetLastError() != 183          # ERROR_ALREADY_EXISTS
+    except Exception:
+        return True
+
+
+_MUTEX: list = []
+
+
+def log_error(msg: str) -> None:
+    """Bản .exe không có console: ghi lỗi Tray vào %TEMP%\\ogk-tray.log để chẩn đoán 'không thấy biểu tượng'."""
+    try:
+        import tempfile
+        with open(os.path.join(tempfile.gettempdir(), "ogk-tray.log"), "a", encoding="utf-8") as f:
+            f.write(time.strftime("%F %T ") + msg + "\n")
+    except OSError:
+        pass
+
+
+def promote_icon(exe_hint: str = "", tries: int = 20) -> None:
+    """Windows 11 mặc định GIẤU biểu tượng khay mới trong mũi tên ^ (vùng tràn). Đặt IsPromoted=1 cho mục của chương trình này
+    (HKCU\\Control Panel\\NotifyIconSettings\\<id>, khóa chỉ xuất hiện sau khi biểu tượng đầu tiên hiện ra) để nó nằm ngay trên thanh tác vụ. Làm tối đa vài lần, không bao giờ ném lỗi."""
+    try:
+        import sys, winreg
+        me = os.path.normcase(exe_hint or sys.executable)
+        for _ in range(tries):
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\NotifyIconSettings", 0, winreg.KEY_READ) as root:
+                    i = 0
+                    while True:
+                        try: name = winreg.EnumKey(root, i)
+                        except OSError: break
+                        i += 1
+                        with winreg.OpenKey(root, name, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+                            try: path = os.path.normcase(winreg.QueryValueEx(k, "ExecutablePath")[0])
+                            except OSError: continue
+                            if path == me or path.endswith("ogksetup.exe") or path.endswith("pythonw.exe"):
+                                winreg.SetValueEx(k, "IsPromoted", 0, winreg.REG_DWORD, 1)
+                                return
+            except OSError:
+                pass
+            time.sleep(1.5)
+    except Exception as e:
+        log_error(f"promote_icon: {e!r}")
+
+
 class Tray:
     def __init__(self):
         self.base = f"http://127.0.0.1:{C.tray_port()}"
@@ -79,6 +129,13 @@ class Tray:
         icon = pystray.Icon("ogk", icon_image(), "OpenGuard Kids", menu)
         icon.run_detached()
         threading.Thread(target=self.poll, daemon=True).start()
+        threading.Thread(target=promote_icon, daemon=True, name="ogk-promote").start()
+
+        def hello():                                                    # bóng thông báo: cho con/phụ huynh biết biểu tượng đang ở đâu (kể cả khi nằm trong mũi tên ^)
+            time.sleep(3)
+            try: icon.notify("Biểu tượng OGK nằm ở góc phải thanh tác vụ (bấm mũi tên ^ nếu chưa thấy). Bấm vào đó để xem chương trình ghi nhận gì.", "OpenGuard Kids đang chạy")
+            except Exception as e: log_error(f"notify: {e!r}")
+        threading.Thread(target=hello, daemon=True).start()
 
         def pump():
             with self.lock:
@@ -103,4 +160,11 @@ class Tray:
 
 
 def main():
-    Tray().run()
+    if not single_instance():
+        return
+    try:
+        Tray().run()
+    except Exception as e:
+        import traceback
+        log_error("Tray lỗi: " + traceback.format_exc())
+        raise

@@ -2,6 +2,8 @@
 
 Tài liệu chia theo **người đọc**. Các tệp ở gốc `docs/` là tệp mà đề bài yêu cầu đặt đúng đường dẫn.
 
+> **Mới bắt đầu?** Chỉ cần làm tuần tự theo [`../README.md`](../README.md) (mục 1 → 6). Các tài liệu dưới đây là chi tiết thêm. Lịch sử thay đổi: [`../CHANGELOG.md`](../CHANGELOG.md).
+
 ## Cho phụ huynh và người dùng (không cần biết kỹ thuật)
 | Tài liệu | Nội dung |
 |---|---|
@@ -12,7 +14,7 @@ Tài liệu chia theo **người đọc**. Các tệp ở gốc `docs/` là tệ
 | Tài liệu | Nội dung |
 |---|---|
 | [`huong-dan/02_LAY_LINK.md`](huong-dan/02_LAY_LINK.md) | Bật máy chủ và **lấy đường link** từ Codespaces mới / VS Code vừa clone; link không mở được thì làm gì |
-| [`huong-dan/03_CAI_DAT_KY_THUAT.md`](huong-dan/03_CAI_DAT_KY_THUAT.md) | Cài đặt chi tiết, bộ cài `.exe`, dựng `.exe` bằng GitHub Actions, phối hợp hai người, bảng sự cố |
+| [`huong-dan/03_CAI_DAT_KY_THUAT.md`](huong-dan/03_CAI_DAT_KY_THUAT.md) | Cài đặt chi tiết, bộ cài `.exe`, dựng `.exe` bằng GitHub Actions và lưu vào repo, phối hợp hai người, bảng sự cố |
 | [`huong-dan/04_KIEM_THU_WINDOWS.md`](huong-dan/04_KIEM_THU_WINDOWS.md) | Danh sách kiểm thử thủ công trên Windows (điền kết quả) |
 | [`huong-dan/06_THU_LOC_WEB_AN_TOAN.md`](huong-dan/06_THU_LOC_WEB_AN_TOAN.md) | **Thử chặn web an toàn**, kể cả ban đêm: không cài gì (`agent_dev.bat`) hoặc cài thật nhưng không khóa máy |
 | [`huong-dan/05_GO_KHAN_CAP.md`](huong-dan/05_GO_KHAN_CAP.md) | **Gỡ khẩn cấp** khi máy bị khóa/quay về màn hình đăng nhập liên tục (Safe Mode, tệp STOP) |

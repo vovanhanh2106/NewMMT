@@ -41,9 +41,12 @@ def ps_ok(cmd: str, timeout: int = 40) -> subprocess.CompletedProcess:
     return r
 
 
-def set_dns_to_loopback() -> None:
-    """Chỉ chạm vào card mạng đang hoạt động; cần quyền Administrator/SYSTEM. Hoàn tác: restore_dns(). Kết quả được kiểm bằng dns_is_loopback()."""
-    ps_ok("Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses 127.0.0.1 -ErrorAction SilentlyContinue }")
+def set_dns_to_loopback(v6: bool = False) -> None:
+    """Chỉ chạm vào card mạng đang hoạt động; cần quyền Administrator/SYSTEM. Hoàn tác: restore_dns(). Kết quả được kiểm bằng dns_is_loopback().
+    v6=True: đặt thêm DNS IPv6 = ::1 (chỉ khi DNS proxy đã nghe ở [::1]). Nếu KHÔNG đặt, Windows vẫn hỏi máy chủ DNS IPv6 do router cấp (RDNSS/DHCPv6)
+    và trình duyệt lọt qua bộ lọc: sự cố thật là chặn facebook.com/example.com không có tác dụng dù DNS IPv4 đã = 127.0.0.1."""
+    addrs = "'127.0.0.1','::1'" if v6 else "'127.0.0.1'"
+    ps_ok("Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses (" + addrs + ") -ErrorAction SilentlyContinue }")
 
 
 def dns_is_loopback() -> bool:
@@ -51,6 +54,20 @@ def dns_is_loopback() -> bool:
     r = ps("@(Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 } "
            "| Where-Object { $_.ServerAddresses.Count -gt 0 -and $_.ServerAddresses[0] -ne '127.0.0.1' }).Count")
     return r.returncode == 0 and r.stdout.strip() in ("0", "")
+
+
+def dns6_is_loopback() -> bool:
+    """True nếu card mạng nào CÓ máy chủ DNS IPv6 thì máy chủ đầu tiên là ::1 (card không có DNS IPv6 thì bỏ qua)."""
+    r = ps("@(Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv6 } "
+           "| Where-Object { $_.ServerAddresses.Count -gt 0 -and $_.ServerAddresses[0] -ne '::1' }).Count")
+    return r.returncode == 0 and r.stdout.strip() in ("0", "")
+
+
+def list_dns_servers() -> list[str]:
+    """Mô tả DNS (IPv4 + IPv6) của từng card mạng đang hoạt động – cho công cụ chẩn đoán: 'Wi-Fi: 127.0.0.1, ::1'."""
+    r = ps("Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { $a=$_; Get-DnsClientServerAddress -InterfaceIndex $a.ifIndex | Where-Object { $_.ServerAddresses.Count -gt 0 } "
+           "| ForEach-Object { $a.Name + ' [' + $_.AddressFamily + ']: ' + ($_.ServerAddresses -join ', ') } }")
+    return [l.strip() for l in (r.stdout or "").splitlines() if l.strip()] if r.returncode == 0 else []
 
 
 def system_dns_servers() -> list[str]:

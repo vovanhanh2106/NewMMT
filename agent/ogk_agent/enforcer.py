@@ -1,6 +1,10 @@
 
 from __future__ import annotations
 import logging, time
+import os, subprocess, threading  
+
+# bên trong Enforcer.__init__:
+
 from typing import Protocol
 from ogk_common.events import validate_event
 from .app_control import AppDecision, HashCache, ProcInfo, PROTECTED, decide_app, is_system_path
@@ -27,6 +31,8 @@ class Enforcer:
         self.hashes = hashcache or HashCache()
         self.policy: dict | None = None
         self.last_sync_ts: float | None = None
+        self._guard_lock = threading.Lock()
+        self._was_locked = False
 # Thêm dòng này: nạp các mã SHA-256 đã từng bị chặn (bền vững qua lần khởi động lại)
         raw_bh = store.get("blocked_hashes", {}) or {}
         self.learned_blocked_hashes: dict[str, str] = raw_bh if isinstance(raw_bh, dict) else {}
@@ -45,7 +51,33 @@ class Enforcer:
         self.override_until = float(store.get("override_until", 0))
         self.paused_until = float(store.get("paused_until", 0))
         self.degraded = False
+        self.released = False
+    def _reapply_network_guard_async(self, flush_dns: bool = False, ensure_fw: bool = False) -> None:
+        if os.name != "nt":
+            return
+        if not self._guard_lock.acquire(blocking=False):
+            return
 
+        def _worker():
+            try:
+                from . import config as C, netenforce as N
+                changed = False
+                if not N.dns_is_loopback():
+                    N.set_dns_to_loopback()
+                    N.set_browser_doh_policies()
+                    changed = True
+                if ensure_fw:
+                    N.set_browser_doh_policies()
+                    N.install_dns_firewall(C.load_config().get("upstream", ["1.1.1.1", "8.8.8.8"]))
+                    changed = True
+                if flush_dns or changed:
+                    subprocess.run(["ipconfig", "/flushdns"], capture_output=True, timeout=10)
+            except Exception:
+                log.exception("reapply_network_guard")
+            finally:
+                self._guard_lock.release()
+
+        threading.Thread(target=_worker, daemon=True, name="ogk-netguard").start()
     # ---------- chính sách ----------
     def set_policy(self, policy: dict, synced: bool = True) -> None:
         self.policy = policy
@@ -100,14 +132,38 @@ class Enforcer:
     # ---------- lệnh khẩn ----------
     def apply_command(self, kind: str, minutes: int = 15) -> None:
         now = self.tg.now()
+        msg_map = {
+            "lock": "Máy sẽ được khóa.",
+            "unlock": "Máy đã được mở khóa.",
+            "add_time": f"Em được cộng thêm {minutes} phút.",
+            "pause": "Bố/Mẹ tạm nghỉ kiểm soát.",
+            "purge_data": "Dữ liệu của em đã được xóa.",
+        }
         if kind == "lock":
             self.force_lock = True; self.store.set("force_lock", True)
             self.emit("locked", "parent_command")
         elif kind == "unlock":
             self.force_lock = False; self.store.set("force_lock", False)
-            self.override_until = now + 15 * 60; self.store.set("override_until", self.override_until)
             self.grace_until = None
-            self.emit("override_granted", "unlock", 15 * 60)
+            day = self._day(now)
+            normal = (
+                evaluate_time(
+                    self.policy, now,
+                    self.store.usage_get(day, "_total"),
+                    self.store.usage_get(day, "_bonus"),
+                    force_lock=False, override_until=0.0, paused_until=self.paused_until,
+                ) if self.policy else None
+            )
+            if normal is None or normal.state == "expired" or (
+                normal.remaining_sec is not None and normal.remaining_sec < 15 * 60
+            ):
+                self.override_until = now + 15 * 60
+                self.store.set("override_until", self.override_until)
+                self.emit("override_granted", "unlock", 15 * 60)
+                msg_map["unlock"] = "Máy đã được mở khóa thêm 15 phút."
+            else:
+                self.override_until = 0.0
+                self.store.set("override_until", 0.0)
         elif kind == "add_time":
             self.store.usage_add(self._day(now), "_bonus", minutes * 60)
             self.emit("override_granted", "add_time", minutes * 60)
@@ -119,9 +175,7 @@ class Enforcer:
         else:
             log.warning("lệnh không biết: %s", kind)
             return
-        self.notify("Bố/Mẹ vừa gửi lệnh", {"lock": "Máy sẽ được khóa.", "unlock": "Máy đã được mở khóa thêm 15 phút.",
-                    "add_time": f"Em được cộng thêm {minutes} phút.", "pause": "Bố/Mẹ tạm nghỉ kiểm soát.", "purge_data": "Dữ liệu của em đã được xóa."}.get(kind, ""), "info")
-
+        self.notify("Bố/Mẹ vừa gửi lệnh", msg_map.get(kind, ""), "info")
     # ---------- tiện ích ----------
     @staticmethod
     def _day(now: float) -> str:
@@ -151,6 +205,10 @@ class Enforcer:
             self.state = "no_policy"
             return {"state": self.state, "killed": killed}
         day = self._day(now)
+        is_locked = self.plat.session_locked()
+        if self._was_locked and not is_locked:
+            self._reapply_network_guard_async(flush_dns=True)
+        self._was_locked = is_locked
 
         if self._fail_mode_check(now):
             if not self.degraded:
@@ -253,9 +311,16 @@ class Enforcer:
                 "groups": {g: {"used_sec": int(self.store.usage_get(day, g)), "limit_min": cfg.get("limit_min")}
                            for g, cfg in (self.policy or {}).get("groups", {}).items()}}
 
+    def touch_alive(self) -> None:
+      try:
+          if getattr(self, "store", None):
+              self.store.set("last_alive", int(self.tg.now()))
+      except Exception:
+          pass
+
     def check_previous_run(self, boot_time: float | None = None) -> None:
-        try:
-            if boot_time is not None and getattr(self, "store", None):
-                self.store.set_kv("last_boot_time", str(boot_time))
-        except Exception:
-            pass
+      try:
+          if boot_time is not None and getattr(self, "store", None):
+              self.store.set("last_boot_time", str(boot_time))
+      except Exception:
+          pass

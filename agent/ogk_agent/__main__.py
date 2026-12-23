@@ -2,7 +2,6 @@
 import argparse, getpass, hashlib, logging, socket, sys, uuid
 from . import config as C
 
-
 def fingerprint() -> str:
     try:
         import winreg
@@ -18,7 +17,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("enroll"); e.add_argument("--server", required=True); e.add_argument("--pin", required=True, help="SHA-256 chứng chỉ máy chủ (hex)"); e.add_argument("--code", required=True)
     for n in ("run", "tray", "status", "uninstall"): sub.add_parser(n)
-    s = sub.add_parser("service"); s.add_argument("action", choices=["install", "start", "stop", "remove", "restart"])
+    s = sub.add_parser("service"); s.add_argument("action", choices=["install", "start", "stop", "remove", "restart", "debug"])
     a = ap.parse_args()
 
     if a.cmd == "enroll":

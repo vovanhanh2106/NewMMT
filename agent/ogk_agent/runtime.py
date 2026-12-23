@@ -44,6 +44,23 @@ class AgentRuntime:
         self._load_cached_policy()
 
     # ---------- chính sách ----------
+    def _dns_watchdog_loop(self):
+        if os.name != "nt":
+            return
+        from . import netenforce as N
+        if not self._released:
+            try:
+                N.install_dns_firewall([])
+            except Exception:
+                log.exception("install_dns_firewall")
+        while not self.stop.wait(10) and not self._released:
+            try:
+                if not N.dns_is_loopback() and not self._released:
+                    log.warning("Phát hiện DNS bị đổi khỏi 127.0.0.1 – tự khôi phục")
+                    N.set_dns_to_loopback()
+                    self.enforcer.emit("quota_warning", "dns_changed")
+            except Exception:
+                log.exception("dns_watchdog")
     def _load_cached_policy(self):
         env = self.store.get("policy_env")
         if env and self.sec:
@@ -156,14 +173,29 @@ class AgentRuntime:
                 log.error("Không hiển thị được biểu tượng khay – agent tự dừng (NT1)")
                 self.stop.set()
 
-    def run(self):
-        with open(C.home() / "local_token", "w") as f: f.write(self.local.token); import subprocess; subprocess.run(["icacls", str(C.home() / "local_token"), "/grant", "BUILTIN\\Users:R"], capture_output=True)
+    def run(self, on_ready=None):
+        token_file = C.home() / "local_token"
+        token_file.write_text(self.local.token, encoding="utf-8")
+        if os.name == "nt":
+            import subprocess
+            subprocess.run(["icacls", str(token_file), "/grant", "*S-1-5-32-545:R"], capture_output=True)
         try:
             import psutil; boot = psutil.boot_time()
         except Exception:
             boot = None
         self.enforcer.check_previous_run(boot)
-        self.local.start(); self.dns.start()
+        try:
+            self.local.start()
+            self.dns.start()
+            threading.Thread(target=self._dns_watchdog_loop, daemon=True, name="ogk-dns-watch").start()
+        except Exception:
+            try: self.dns.stop()
+            except Exception: pass
+            try: self.local.stop()
+            except Exception: pass
+            raise
+        if on_ready is not None:
+            on_ready()
         threading.Thread(target=self._sync_loop, daemon=True, name="ogk-sync").start()
         if self.client:
             threading.Thread(target=ws_loop, args=(self.client, self.handle_message, self.stop), daemon=True, name="ogk-ws").start()
@@ -171,6 +203,11 @@ class AgentRuntime:
         n = 0
         try:
             while not self.stop.is_set():
+                if os.name == "nt" and not self._released and n % 30 == 0:
+                    from . import netenforce as N
+                    if not N.dns_is_loopback():
+                        log.warning("DNS bi lech khoi loopback - tu dong ep lai 127.0.0.1")
+                        N.set_dns_to_loopback()
                 t0 = time.monotonic()
                 try:
                     self.enforcer.tick()
@@ -178,6 +215,9 @@ class AgentRuntime:
                     if n % 5 == 0: self._tray_watchdog()
                 except Exception: log.exception("tick")
                 self.stop.wait(max(0.0, 1.0 - (time.monotonic() - t0)))
-        finally:                                   # kể cả khi bị Ctrl+C: ghi lại thời điểm dừng thật
-            self.enforcer.touch_alive(); self.dns.stop(); self.local.stop()
+        finally:
+            if hasattr(self.enforcer, "touch_alive"):
+                self.enforcer.touch_alive()
+            self.dns.stop()
+            self.local.stop()
 

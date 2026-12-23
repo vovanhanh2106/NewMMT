@@ -37,10 +37,13 @@ echo.
 echo [2/4] Dang don sach du lieu cu, khoi phuc DNS va cai dat...
 schtasks.exe /End /TN OpenGuardKidsCore >nul 2>&1
 schtasks.exe /Delete /TN OpenGuardKidsCore /F >nul 2>&1
+schtasks.exe /End /TN OpenGuardKids >nul 2>&1
+schtasks.exe /Delete /TN OpenGuardKids /F >nul 2>&1
 sc.exe stop OpenGuardKids >nul 2>&1
+timeout /t 2 /nobreak >nul
 sc.exe delete OpenGuardKids >nul 2>&1
 taskkill /F /IM pythonw.exe /T >nul 2>&1
-timeout /t 1 /nobreak >nul
+timeout /t 2 /nobreak >nul
 rmdir /s /q "C:\ProgramData\OpenGuardKids" >nul 2>&1
 powershell -NoProfile -Command "Get-NetFirewallRule | Where-Object { $_.DisplayName -match 'OGK|OpenGuard|DNS' } | Remove-NetFirewallRule -ErrorAction SilentlyContinue; Get-NetAdapter | Set-DnsClientServerAddress -ResetServerAddresses -ErrorAction SilentlyContinue; ipconfig /flushdns | Out-Null"
 

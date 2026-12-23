@@ -2,6 +2,7 @@
 import ctypes, logging, sys, time
 from .app_control import ProcInfo
 import psutil
+import threading
 
 log = logging.getLogger("ogk.win")
 
@@ -14,17 +15,18 @@ class TrayBridge:
         self.notifications = []
         self.commands = []
         self.state = "active"
+        self._lock = threading.Lock()
 
     def ping(self, idle: float, locked: bool) -> dict:
-        self.idle = float(idle)
-        self.locked = bool(locked)
-        self._last = time.monotonic()
-        cmds = list(self.commands)
-        self.commands.clear()
-        nots = list(self.notifications)
-        self.notifications.clear()
+        with self._lock:
+            self.idle = float(idle)
+            self.locked = bool(locked)
+            self._last = time.monotonic()
+            cmds = list(self.commands)
+            self.commands.clear()
+            nots = list(self.notifications)
+            self.notifications.clear()
         return {"commands": cmds, "notices": nots}
-
     def update(self, idle: float, locked: bool):
         self.ping(idle, locked)
 
@@ -32,17 +34,24 @@ class TrayBridge:
         return (time.monotonic() - self._last) < sec
 
     def push_notification(self, title: str, body: str, level: str = "info", kind: str = "info"):
-        self.notifications.append({
-            "title": title,
-            "text": body,
-            "body": body,
-            "kind": kind or level,
-            "level": level,
-            "ts": time.time(),
-        })
+        with self._lock:
+            self.notifications.append({
+                "title": title,
+                "text": body,
+                "body": body,
+                "kind": kind or level,
+                "level": level,
+                "ts": time.time(),
+            })
 
     def push_command(self, cmd: str):
-        self.commands.append(cmd)
+        with self._lock:
+            if cmd not in self.commands:
+                self.commands.append(cmd)
+
+    def remove_command(self, cmd: str):
+        with self._lock:
+            self.commands = [c for c in self.commands if c != cmd]
 
 
 class ServicePlatform:
@@ -120,8 +129,13 @@ def has_interactive_user() -> bool:
 
 def spawn_tray() -> bool:
     """Chạy lại Tray trong phiên của người dùng đang đăng nhập (NT1 - biểu tượng phải luôn hiện)."""
+    token = None
+    h_proc = None
+    h_thread = None
     try:
-        import win32ts, win32process, win32con, win32profile
+        import win32con, win32process, win32profile, win32ts
+        from . import config as C
+
         sid = win32ts.WTSGetActiveConsoleSessionId()
         try:
             token = win32ts.WTSQueryUserToken(sid)
@@ -137,19 +151,29 @@ def spawn_tray() -> bool:
         env = win32profile.CreateEnvironmentBlock(token, False)
         si = win32process.STARTUPINFO()
         si.lpDesktop = "winsta0\\default"
-        win32process.CreateProcessAsUser(
+        base_dir = C.home()
+        pythonw = base_dir / "venv" / "Scripts" / "pythonw.exe"
+        h_proc, h_thread, _, _ = win32process.CreateProcessAsUser(
             token,
             None,
-            f'"C:\\ProgramData\\OpenGuardKids\\venv\\Scripts\\pythonw.exe" -m ogk_agent tray',
+            f'"{pythonw}" -m ogk_agent tray',
             None,
             None,
             False,
             win32con.NORMAL_PRIORITY_CLASS | 0x400,
             env,
-            None,
+            str(base_dir),
             si,
         )
         return True
     except Exception as e:
         log.warning("spawn_tray thất bại: %s", e)
         return False
+    finally:
+        for h in (h_thread, h_proc, token):
+            if h is not None:
+                try:
+                    import win32api
+                    win32api.CloseHandle(h)
+                except Exception:
+                    pass

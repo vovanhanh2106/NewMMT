@@ -48,16 +48,25 @@ class DnsProxy:
         except Exception:
             return P.build_rcode(q, 2)                      # SERVFAIL
 
+    def _bind(self) -> None:
+        if self.sock is not None:
+            return
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            if os.name == "nt":
+                try:
+                    sock.ioctl(0x9800000C, False)
+                except Exception:
+                    pass
+            sock.bind((self.host, self.port))
+            sock.settimeout(0.5)
+            self.sock = sock
+        except Exception:
+            sock.close()
+            raise
+
     def serve_forever(self):
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        if os.name == "nt":
-            try:
-                # Tắt WinError 10054 (ConnectionResetError) trên UDP socket Windows
-                self.sock.ioctl(0x9800000C, False)
-            except Exception:
-                pass
-        self.sock.bind((self.host, self.port))
-        self.sock.settimeout(0.5)
+        self._bind()
         while not self._stop.is_set():
             try:
                 data, addr = self.sock.recvfrom(4096)
@@ -76,6 +85,7 @@ class DnsProxy:
             except OSError: pass
 
     def start(self) -> threading.Thread:
+        self._bind()
         t = threading.Thread(target=self.serve_forever, daemon=True, name="ogk-dns")
         t.start()
         return t
@@ -83,4 +93,12 @@ class DnsProxy:
     def stop(self):
         self._stop.set()
         if self.sock:
-            self.sock.close()
+            try:
+                self.sock.close()
+            except OSError:
+                pass
+            self.sock = None
+        try:
+            self.pool.shutdown(wait=False)
+        except Exception:
+            pass

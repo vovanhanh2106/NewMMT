@@ -1,25 +1,46 @@
-# Chương trình này ghi nhận gì về em? 🔍
+# Chương trình này ghi nhận gì về em?
 
-Chào em! Chương trình **OpenGuard Kids** giúp em và Bố/Mẹ cùng thống nhất thời gian dùng máy. Nó **không phải** để rình em.
+*Bản giải thích dành cho trẻ. Bố/Mẹ nên đọc cùng em.*
 
-## Máy CÓ ghi ✔
-- Tên chương trình em mở (ví dụ: *Minecraft*).
-- Tên chính của trang web em vào (ví dụ: *youtube.com*).
-- Em dùng trong bao lâu, và lúc nào.
+## 1. Đây là chương trình gì?
 
-## Máy KHÔNG ghi ✘
-- Em gõ chữ gì. Tin nhắn, thư, bài làm của em.
-- Hình chụp màn hình.
-- Địa chỉ đầy đủ của trang web.
+**OpenGuard Kids** giúp em và Bố/Mẹ cùng thống nhất thời gian dùng máy. Nó **không phải** để rình em.
 
-## Em có quyền gì?
-- Luôn thấy biểu tượng **OGK** ở góc màn hình – nó hiện để em biết chương trình đang chạy.
-- Xem **đúng những gì Bố/Mẹ xem** ở mục "Hôm nay em đã dùng gì?".
-- Xem **ai đã đổi luật** và khi nào ở mục "Ai đã đổi luật?".
-- Bấm **"Xin thêm giờ"** hoặc **"Em nghĩ trang này bị chặn nhầm"** – Bố/Mẹ sẽ trả lời em.
-- Khi máy chặn gì, em luôn được biết **vì sao** và **ai đặt luật**.
+## 2. Máy CÓ ghi
 
-## Khi em cần giúp đỡ
-Gọi **111** – Tổng đài quốc gia bảo vệ trẻ em (miễn phí). Trang trường học và tổng đài 111 **không bao giờ bị chặn**.
+| Máy ghi | Ví dụ |
+|---|---|
+| Tên chương trình em mở | *Minecraft* |
+| Tên chính của trang web em vào | *youtube.com* |
+| Em dùng bao lâu và lúc nào | 30 phút, buổi chiều |
+| Lần em bị chặn hoặc bị khóa máy | Hết giờ chơi game |
+| Lời em nhắn khi xin thêm giờ | "Cho con thêm 15 phút làm bài" |
 
-Dữ liệu tự xóa sau 90 ngày. Bố/Mẹ cũng có thể xóa ngay khi muốn.
+## 3. Máy KHÔNG ghi
+
+- Em gõ chữ gì; tin nhắn, thư, bài làm của em.
+- Hình màn hình của em.
+- Địa chỉ đầy đủ của trang web hay điều em tìm kiếm.
+- Em đang ở đâu; hình ảnh hay âm thanh từ máy.
+
+## 4. Một điều nữa em nên biết
+
+Khi em mở một trang web, máy phải hỏi một "danh bạ Internet" của công ty Cloudflare để tìm trang đó. Danh bạ này sẽ biết tên trang web được hỏi.
+
+## 5. Quyền của em
+
+- **Biết chương trình đang chạy:** luôn có biểu tượng **OGK** cạnh đồng hồ.
+- **Xem báo cáo giống Bố/Mẹ:** mục *Hôm nay em đã dùng gì?*
+- **Biết ai đổi luật và khi nào:** mục *Ai đã đổi luật?*
+- **Lên tiếng:** bấm *Xin thêm giờ* hoặc *Báo chặn nhầm*. Bố/Mẹ sẽ trả lời em.
+- **Biết lý do:** khi máy chặn, em được biết vì sao và ai đặt luật.
+
+## 6. Dữ liệu được giữ bao lâu?
+
+Lịch sử dùng máy tự xóa sau **90 ngày**. Bố/Mẹ cũng có thể xóa ngay khi muốn.
+
+## 7. Khi em cần giúp đỡ
+
+Gọi **111**, Tổng đài quốc gia bảo vệ trẻ em (miễn phí).
+
+Bộ lọc web **không chặn** trang của trường học (đuôi `edu.vn`) và trang của tổng đài 111.

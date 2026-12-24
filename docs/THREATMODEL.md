@@ -22,21 +22,21 @@
 
 ## 2. Bảng mối đe dọa
 
-| # | Loại | Mối đe dọa | Tác nhân | Biện pháp trong mã | Rủi ro còn lại |
-|---|---|---|---|---|---|
-| T1 | S | Giả mạo máy chủ (sửa hosts/DNS/ARP) để phát chính sách không giới hạn | Trẻ, mạng LAN | TLS 1.2+, ghim chứng chỉ SHA-256 (`sync.PinnedHTTPSConnection`), chính sách ký HMAC gắn `device_id` | Lộ khóa HMAC làm mất lớp bảo vệ này (xem R2) |
-| T2 | S | Đánh cắp hoặc dùng lại token thiết bị | Trẻ, mã độc | Access token 15 phút; refresh token xoay vòng, lưu băm, thu hồi khi gỡ; bí mật bảo vệ bằng DPAPI và ACL | Quản trị viên cục bộ đọc được |
-| T3 | T | Trẻ sửa chính sách hoặc CSDL cục bộ | Trẻ | Chỉ SYSTEM/Administrators được ghi; từ chối chính sách sai chữ ký hoặc phiên bản thấp hơn | Vô hiệu nếu trẻ có quyền quản trị |
-| T4 | T | Chỉnh đồng hồ để kéo dài giờ | Trẻ | `TimeGuard`: đồng hồ đơn điệu, neo giờ máy chủ, ghi `clock_changed` | Chỉnh tiến khi ngoại tuyến lâu (xem M6) |
-| T5 | R | Chối bỏ việc thay đổi luật | Phụ huynh, trẻ | Nhật ký kiểm toán: ai, lúc nào, IP, giá trị cũ/mới; trẻ xem tóm tắt | Người quản trị CSDL sửa được nhật ký |
-| T6 | I | IDOR: phụ huynh A đọc hoặc sửa trẻ của B | Phụ huynh xấu | Kiểm tra sở hữu ở tầng truy vấn (`own_child`, `own_device`), trả 404; có kiểm thử | Tài khoản `admin` (đăng ký đầu tiên) xem được mọi hồ sơ theo thiết kế |
-| T7 | I | Lộ CSDL làm lộ hoạt động của trẻ | Kẻ tấn công máy chủ | Tối thiểu dữ liệu, AES-GCM cho tên trẻ và khóa, băm scrypt, xóa sau 90 ngày | Tên miền và thời điểm vẫn nhạy cảm; khóa mặc định nằm cạnh CSDL |
-| T8 | I | Chiếm phiên hoặc CSRF trên Dashboard | Kẻ tấn công web | Cookie HttpOnly, Secure, SameSite=Lax; phiên 12 giờ hủy phía máy chủ; CSRF token cho thao tác ghi; CSP `default-src 'self'`; JS dùng `textContent` | `style-src` cho phép `unsafe-inline` |
-| T9 | D | Trẻ kết thúc agent hoặc dịch vụ | Trẻ (Standard) | Dịch vụ LocalSystem; Service Recovery; chạy lại tray | Xem R3; quản trị viên dừng được |
-| T10 | D | Làm ngập máy chủ, dò mật khẩu | Bất kỳ | Giới hạn tần suất theo IP/thiết bị; khóa 15 phút sau 5 lần sai; lô tối đa 1000 sự kiện | Cần reverse proxy/WAF cho DoS tầng mạng; kẻ xấu có thể cố ý làm khóa tài khoản |
-| T11 | E | Nâng quyền qua DLL hijacking hoặc ghi vào thư mục agent | Trẻ | ACL chỉ SYSTEM/Administrators ghi; venv trong ProgramData | Bản Python dùng chung sao ra `C:\Python3xx` cần được kiểm tra quyền ghi |
-| T12 | — | Chính trẻ là tác nhân tấn công (DNS, VPN, Safe Mode…) | Trẻ | Phân tích 9 kỹ thuật ở mục M3 của báo cáo kỹ thuật | Không có biện pháp tuyệt đối; kết hợp giáo dục và thỏa thuận |
-| T13 | — | Lạm dụng làm phần mềm theo dõi người lớn (stalkerware) | Người dùng xấu | Không có chế độ ẩn; biểu tượng khay và thông báo khi khởi động; agent tự dừng nếu không hiển thị được (`runtime._tray_watchdog`); không thu nội dung và vị trí; ghi `agent_stopped` | Chỉ giảm, không chặn tuyệt đối. **Cấm cài trên máy người lớn khi họ không biết.** Phạm vi hợp pháp: con chưa thành niên, phụ huynh đồng ý, trẻ biết |
+| # | Loại | Mối đe dọa | Mức độ | Tác nhân | Biện pháp trong mã | Rủi ro còn lại |
+|---|---|---|---|---|---|---|
+| T1 | S | Giả mạo máy chủ (sửa hosts/DNS/ARP) để phát chính sách không giới hạn | Cao | Trẻ, mạng LAN | TLS 1.2+, ghim chứng chỉ SHA-256 (`sync.PinnedHTTPSConnection`), chính sách ký HMAC gắn `device_id` | Lộ khóa HMAC làm mất lớp bảo vệ này (xem R2) |
+| T2 | S | Đánh cắp hoặc dùng lại token thiết bị | Cao | Trẻ, mã độc | Access token 15 phút; refresh token xoay vòng, lưu băm, thu hồi khi gỡ; bí mật bảo vệ bằng DPAPI và ACL | Quản trị viên cục bộ đọc được |
+| T3 | T | Trẻ sửa chính sách hoặc CSDL cục bộ | Cao | Trẻ | Chỉ SYSTEM/Administrators được ghi; từ chối chính sách sai chữ ký hoặc phiên bản thấp hơn | Vô hiệu nếu trẻ có quyền quản trị |
+| T4 | T | Chỉnh đồng hồ để kéo dài giờ | Trung bình | Trẻ | `TimeGuard`: đồng hồ đơn điệu, neo giờ máy chủ, ghi `clock_changed` | Chỉnh tiến khi ngoại tuyến lâu (xem M6) |
+| T5 | R | Chối bỏ việc thay đổi luật | Trung bình | Phụ huynh, trẻ | Nhật ký kiểm toán: ai, lúc nào, IP, giá trị cũ/mới; trẻ xem tóm tắt | Người quản trị CSDL sửa được nhật ký |
+| T6 | I | IDOR: phụ huynh A đọc hoặc sửa trẻ của B | Cao | Phụ huynh xấu | Kiểm tra sở hữu ở tầng truy vấn (`own_child`, `own_device`), trả 404; có kiểm thử | Tài khoản `admin` (đăng ký đầu tiên) xem được mọi hồ sơ theo thiết kế |
+| T7 | I | Lộ CSDL làm lộ hoạt động của trẻ | Cao | Kẻ tấn công máy chủ | Tối thiểu dữ liệu, AES-GCM cho tên trẻ và khóa, băm scrypt, xóa sau 90 ngày | Tên miền và thời điểm vẫn nhạy cảm; khóa mặc định nằm cạnh CSDL |
+| T8 | I | Chiếm phiên hoặc CSRF trên Dashboard | Cao | Kẻ tấn công web | Cookie HttpOnly, Secure, SameSite=Lax; phiên 12 giờ hủy phía máy chủ; CSRF token cho thao tác ghi; CSP `default-src 'self'`; JS dùng `textContent` | `style-src` cho phép `unsafe-inline` |
+| T9 | D | Trẻ kết thúc agent hoặc dịch vụ | Cao | Trẻ (Standard) | Dịch vụ LocalSystem; Service Recovery; chạy lại tray | Xem R3; quản trị viên dừng được |
+| T10 | D | Làm ngập máy chủ, dò mật khẩu | Trung bình | Bất kỳ | Giới hạn tần suất theo IP/thiết bị; khóa 15 phút sau 5 lần sai; lô tối đa 1000 sự kiện | Cần reverse proxy/WAF cho DoS tầng mạng; kẻ xấu có thể cố ý làm khóa tài khoản |
+| T11 | E | Nâng quyền qua DLL hijacking hoặc ghi vào thư mục agent | Cao | Trẻ | ACL chỉ SYSTEM/Administrators ghi; venv trong ProgramData | Bản Python dùng chung sao ra `C:\Python3xx` cần được kiểm tra quyền ghi |
+| T12 | — | Chính trẻ là tác nhân tấn công (DNS, VPN, Safe Mode…) | Cao | Trẻ | Phân tích 9 kỹ thuật ở mục M3 của báo cáo kỹ thuật | Không có biện pháp tuyệt đối; kết hợp giáo dục và thỏa thuận |
+| T13 | — | Lạm dụng làm phần mềm theo dõi người lớn (stalkerware) | Rất cao | Người dùng xấu | Không có chế độ ẩn; biểu tượng khay và thông báo khi khởi động; agent tự dừng nếu không hiển thị được (`runtime._tray_watchdog`); không thu nội dung và vị trí; ghi `agent_stopped` | Chỉ giảm, không chặn tuyệt đối. **Cấm cài trên máy người lớn khi họ không biết.** Phạm vi hợp pháp: con chưa thành niên, phụ huynh đồng ý, trẻ biết |
 
 ## 3. Rủi ro phát hiện khi rà soát mã (chưa được xử lý)
 

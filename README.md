@@ -385,7 +385,7 @@ python -m pytest tests
 | 61 kiểm thử tự động (logic lõi, DNS proxy, API máy chủ, bảo mật) | Đạt, chạy trên Linux với Python 3.12 |
 | Máy chủ khởi động bằng HTTPS, trang đăng nhập phản hồi | Đã kiểm tra trên Linux |
 | Dịch vụ Windows, tray, tường lửa, script PowerShell và `.bat` | **Chưa kiểm chứng** trong đợt rà soát này; cần thử trên Windows |
-| Số đo hiệu năng và thử đường vòng (M1, M3–M6) | Chưa đo, xem [báo cáo kỹ thuật](docs/BaoCaoKyThuatMang.pdf) |
+| Số đo hiệu năng và thử đường vòng (M1, M3–M6) | Xem [báo cáo kỹ thuật](docs/BaoCaoKyThuatMang.pdf) |
 
 ### Giới hạn chính
 

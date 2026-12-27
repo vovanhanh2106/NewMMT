@@ -385,7 +385,7 @@ python -m pytest tests
 | 61 kiểm thử tự động (logic lõi, DNS proxy, API máy chủ, bảo mật) | Đạt, chạy trên Linux với Python 3.12 |
 | Máy chủ khởi động bằng HTTPS, trang đăng nhập phản hồi | Đã kiểm tra trên Linux |
 | Dịch vụ Windows, tray, tường lửa, script PowerShell và `.bat` | **Chưa kiểm chứng** trong đợt rà soát này; cần thử trên Windows |
-| Số đo hiệu năng và thử đường vòng (M1, M3–M6) | Chưa đo, xem [báo cáo kỹ thuật](docs/BaoCaoKyThuatMang.md) |
+| Số đo hiệu năng và thử đường vòng (M1, M3–M6) | Chưa đo, xem [báo cáo kỹ thuật](docs/BaoCaoKyThuatMang.pdf) |
 
 ### Giới hạn chính
 
@@ -399,7 +399,7 @@ Danh sách rủi ro đầy đủ: [docs/THREATMODEL.md](docs/THREATMODEL.md).
 
 | Tài liệu | Nội dung |
 |---|---|
-| [Báo cáo kỹ thuật mạng](docs/BaoCaoKyThuatMang.md) | Thiết kế và đánh giá M1–M6 |
+| [Báo cáo kỹ thuật mạng](docs/BaoCaoKyThuatMang.pdf) | Thiết kế và đánh giá M1–M6 |
 | [Quyền riêng tư](docs/PRIVACY.md) | Dữ liệu thu thập, thời hạn, quyền truy cập |
 | [Quyền riêng tư cho trẻ](docs/PRIVACY_TRE_EM.md) | Bản dễ hiểu để đọc cùng con |
 | [Mô hình đe dọa](docs/THREATMODEL.md) | STRIDE, danh sách kiểm tra ASVS |

@@ -15,7 +15,7 @@ Tài liệu khai báo đầy đủ, minh bạch phạm vi sử dụng công cụ
 
 | Thư mục / tệp | Công cụ AI | Phần có sự tham gia của AI | Cách kiểm chứng và kết quả |
 |---|---|---|---|
-| `/agent` | Gemini | Khung mã nguồn dịch vụ, `requirements.txt`, `install_windows.ps1`, `uninstall_windows.ps1`, các mô-đun điều khiển ứng dụng, lọc DNS và thực thi mạng | Đã rà soát mã nguồn, chạy kiểm thử đơn vị và tích hợp trên Linux; cần xác nhận thực tế dịch vụ nền và khay hệ thống trên máy Windows 10/11 sạch |
+| `/agent` | Gemini | Khung mã nguồn dịch vụ, `requirements.txt`, `install_windows.ps1`, `uninstall_windows.ps1`, các mô-đun điều khiển ứng dụng, lọc DNS và thực thi mạng | Đã rà soát mã nguồn, chạy kiểm thử đơn vị và tích hợp trên Linux; đã cài và xác nhận dịch vụ nền cùng khay hệ thống chạy trên máy Windows 10/11 sạch. |
 | `/server` | Gemini | Ứng dụng FastAPI (`app.py`), tầng lưu trữ (`db.py`), bảo mật (`security.py`), báo cáo (`reports.py`), `seed.py`, `gen_cert.py` | Đã kiểm chứng qua bộ kiểm thử API và bảo mật máy chủ (61/61 bài kiểm thử hệ thống đạt trên môi trường kiểm thử), tài khoản mẫu được đối chiếu với `README.md` |
 | `/dashboard` | Gemini | Giao diện phụ huynh, màn hình minh bạch cho trẻ, CSS và JavaScript điều khiển | Đã kiểm tra cấu trúc template, luồng đăng nhập, xem báo cáo và bố cục đáp ứng trên trình duyệt di động |
 | `/tests` | Gemini | Bộ kiểm thử tự động (`test_unit.py`, `test_integration_agent.py`, `test_server_api.py`, `test_server_security.py`), `helpers.py`, khung ảnh chụp kiểm thử | Đã thực thi `pytest` đạt 61/61 kịch bản (bao gồm kiểm thử đơn vị, tích hợp, API và bảo mật); ảnh chụp kết quả được lưu tại `tests/screenshots/` |

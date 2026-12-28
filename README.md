@@ -192,11 +192,9 @@ Chữ `--host 0.0.0.0` là bắt buộc, nếu thiếu thì máy 2 không vào �
 
 Ở trên điện thoại: Điện thoại cùng Wi-Fi với máy 1, mở trình duyệt vào `http://<IP máy 1>:8000/login` (ví dụ `http://192.168.1.25:8000/login`).
 
-Trong khi chạy `khoi_dong_server.bat` nó sẽ cho link để điện thoại mở vào.
-
 ## 4. Cài nhanh bằng tệp .bat
 
-Hai tệp ở thư mục gốc tiện cho demo. Hãy đọc lưu ý trước khi chạy.
+Hãy đọc lưu ý trước khi chạy.
 
 ### 4.1. `khoi_dong_server.bat` (máy chủ)
 
@@ -206,6 +204,7 @@ Nhấp chuột phải → **Run as administrator** (để mở được tường
 > - Lần chạy đầu tạo tài khoản quản trị mẫu với **mật khẩu công khai**. Chỉ dùng để demo.
 > - Nếu máy có cài `cloudflared`, tệp sẽ **mở máy chủ ra Internet** qua đường hầm. Cùng với tài khoản mẫu, người lạ có thể đăng nhập.
 > - Chứng chỉ tạo tự động ghi tên `localhost`. Máy trẻ vẫn kết nối được vì so khớp bằng mã ghim.
+> - Trong khi chạy `khoi_dong_server.bat` sẽ cho link để điện thoại mở vào.
 
 ### 4.2. `cai_dat_nhanh.bat` (máy của trẻ)
 

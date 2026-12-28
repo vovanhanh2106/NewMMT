@@ -169,6 +169,31 @@ Nhấn `Ctrl + C` ở cửa sổ agent và máy chủ, thoát cửa sổ tray. X
 Remove-Item -Recurse -Force "$env:USERPROFILE\ogk-test"
 ```
 
+### Để mở trong điện thoại
+
+Lấy địa chỉ IP: chạy `ipconfig` và ghi lại dòng IPv4 Address, ví dụ `192.168.1.25`.
+
+Mở cổng cho máy khác vào. Trong PowerShell mở bằng Run as Administrator:
+
+```powershell
+New-NetFirewallRule -DisplayName "OGK server" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private
+```
+
+Nếu mạng của bạn đang là "Public", đổi `-Profile Private` thành `-Profile Any`.
+
+Chạy server nhận kết nối từ ngoài. Trong thư mục `server`, với `(.venv)` bật:
+
+```powershell
+$env:OGK_DEV = "1"
+uvicorn ogk_server.main:app --host 0.0.0.0 --port 8000
+```
+
+Chữ `--host 0.0.0.0` là bắt buộc, nếu thiếu thì máy 2 không vào được.
+
+Ở trên điện thoại: Điện thoại cùng Wi-Fi với máy 1, mở trình duyệt vào `http://<IP máy 1>:8000/login` (ví dụ `http://192.168.1.25:8000/login`).
+
+Trong khi chạy `khoi_dong_server.bat` nó sẽ cho link để điện thoại mở vào.
+
 ## 4. Cài nhanh bằng tệp .bat
 
 Hai tệp ở thư mục gốc tiện cho demo. Hãy đọc lưu ý trước khi chạy.

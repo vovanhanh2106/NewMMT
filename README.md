@@ -144,7 +144,7 @@ $env:OGK_HOME = "$env:USERPROFILE\ogk-test"
 python -m ogk_agent tray
 ```
 
-Biểu tượng tròn màu xanh xuất hiện cạnh đồng hồ (có thể nằm trong mũi tên `^`). Bấm vào để mở trang của trẻ. Hãy chạy bước này ngay sau bước 4: nếu không có biểu tượng, agent sẽ tự dừng sau vài phút.
+Biểu tượng tròn màu xanh xuất hiện cạnh đồng hồ (có thể nằm trong mũi tên `^`). Bấm vào để mở trang của trẻ. Hãy chạy bước này ngay sau bước 5: nếu không có biểu tượng, agent sẽ tự dừng sau vài phút.
 
 ### Bước 7. Kiểm tra lọc web
 

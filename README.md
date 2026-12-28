@@ -8,14 +8,13 @@ OpenGuard Kids giúp phụ huynh và trẻ cùng thống nhất thời gian dùn
 
 1. [Hệ thống gồm những gì](#1-hệ-thống-gồm-những-gì)
 2. [Chuẩn bị](#2-chuẩn-bị)
-3. [Cách A – Chạy thử trên một máy](#3-cách-a--chạy-thử-trên-một-máy)
-4. [Cách B – Cài đặt thật trên hai máy](#4-cách-b--cài-đặt-thật-trên-hai-máy)
-5. [Cài nhanh bằng tệp .bat](#5-cài-nhanh-bằng-tệp-bat)
-6. [Sử dụng cơ bản](#6-sử-dụng-cơ-bản)
-7. [Gỡ cài đặt](#7-gỡ-cài-đặt)
-8. [Xử lý sự cố](#8-xử-lý-sự-cố)
-9. [Cấu hình](#9-cấu-hình)
-10. [Cấu trúc mã nguồn, kiểm thử và giới hạn](#10-cấu-trúc-mã-nguồn-kiểm-thử-và-giới-hạn)
+3. [Chạy thử trên một máy](#3-chạy-thử-trên-một-máy)
+4. [Cài nhanh bằng tệp .bat](#4-cài-nhanh-bằng-tệp-bat)
+5. [Sử dụng cơ bản](#5-sử-dụng-cơ-bản)
+6. [Gỡ cài đặt](#6-gỡ-cài-đặt)
+7. [Xử lý sự cố](#7-xử-lý-sự-cố)
+8. [Cấu hình](#8-cấu-hình)
+9. [Cấu trúc mã nguồn, kiểm thử và giới hạn](#9-cấu-trúc-mã-nguồn-kiểm-thử-và-giới-hạn)
 
 ---
 
@@ -34,7 +33,7 @@ OpenGuard Kids giúp phụ huynh và trẻ cùng thống nhất thời gian dùn
 
 > **Nên chọn cách nào?**
 > - Muốn xem thử, chấm bài, phát triển: **Cách A** (một máy).
-> - Muốn dùng thật hoặc demo đúng thực tế: **Cách B** (hai máy).
+> - Muốn kiểm tra luồng triển khai trên nhiều thiết bị: dùng hai máy riêng biệt hoặc máy ảo; README này tập trung hướng dẫn chạy thử bằng **Cách A**.
 
 ## 2. Chuẩn bị
 
@@ -44,7 +43,7 @@ OpenGuard Kids giúp phụ huynh và trẻ cùng thống nhất thời gian dùn
 |---|---|
 | Máy chủ | Windows hoặc Linux, Python 3.11 trở lên, có Internet khi cài thư viện |
 | Máy của trẻ | Windows 10/11 x64, Python 3.11 trở lên, có Internet khi cài, quyền Administrator để cài |
-| Mạng (Cách B) | Hai máy cùng mạng LAN/Wi-Fi, hoặc máy trẻ truy cập được địa chỉ máy chủ |
+| Mạng (khi kiểm thử nhiều máy) | Hai máy cùng mạng LAN/Wi-Fi, hoặc máy trẻ truy cập được địa chỉ máy chủ |
 
 ### 2.2. Cài Python
 
@@ -62,13 +61,26 @@ Kết quả phải là `Python 3.11.x` hoặc cao hơn.
 
 Tải tệp ZIP của dự án, giải nén vào thư mục đường dẫn ngắn, ví dụ `C:\OGK`. Mở thư mục đó, bạn phải thấy `server`, `agent`, `common`, `dashboard` và tệp `README.md`. Trong tài liệu này, đó là **thư mục gốc**.
 
-## 3. Cách A – Chạy thử trên một máy
+## 3. Chạy thử trên một máy
+
+### Bước 1. Xác định địa chỉ IP
+
+Mở PowerShell hoặc Command Prompt và chạy:
+
+```powershell
+ipconfig
+```
+
+Tìm dòng **IPv4 Address** của card mạng đang sử dụng và ghi lại địa chỉ, ví dụ `192.168.1.25`. Nếu dự định dùng máy này làm máy chủ trong mạng nội bộ, nên đặt địa chỉ IP cố định (DHCP reservation) cho máy chủ trong bộ định tuyến. Nếu IP máy chủ thay đổi, các máy khách có thể phải cấu hình lại địa chỉ máy chủ và ghép đôi lại.
+
+> Với Cách A, máy chủ và agent giao tiếp qua `127.0.0.1`, nên địa chỉ IPv4 vừa ghi lại không được dùng trong các lệnh chạy thử bên dưới. Bước này giúp xác định thông tin mạng của máy và chuẩn bị cho việc kiểm thử trên nhiều thiết bị.
+
 
 Cách này dùng HTTP ở địa chỉ nội bộ `127.0.0.1`, không cài dịch vụ Windows. Cần ba cửa sổ PowerShell **thường** (không *Run as Administrator*).
 
 > ⚠️ Chế độ chạy thử vẫn **áp dụng luật thật**: có thể khóa màn hình và đóng ứng dụng theo luật bạn đặt. Hãy lưu công việc trước.
 
-### Bước 1. Cài thư viện (cửa sổ 1)
+### Bước 2. Cài thư viện (cửa sổ 1)
 
 ```powershell
 cd C:\OGK
@@ -82,7 +94,7 @@ pip install -r requirements.txt
 
 > Luôn chạy `pip install` **từ thư mục gốc**. Nếu chạy trong thư mục `server`, pip báo lỗi `common is not a valid editable requirement`.
 
-### Bước 2. Tạo dữ liệu mẫu và chạy máy chủ (cửa sổ 1)
+### Bước 3. Tạo dữ liệu mẫu và chạy máy chủ (cửa sổ 1)
 
 ```powershell
 python server/seed.py
@@ -93,7 +105,7 @@ uvicorn ogk_server.main:app --port 8000
 
 `seed.py` tạo tài khoản mẫu, hồ sơ trẻ "Bé An" (6–11 tuổi) và in ra một mã ghép. Giữ cửa sổ này mở.
 
-### Bước 3. Đăng nhập Dashboard
+### Bước 4. Đăng nhập Dashboard
 
 Mở <http://127.0.0.1:8000/login>:
 
@@ -103,7 +115,7 @@ Mở <http://127.0.0.1:8000/login>:
 
 Vào hồ sơ **Bé An** → **Thiết bị** → **Tạo mã ghép**. Mã gồm 8 ký tự, dùng một lần, hết hạn sau 10 phút.
 
-### Bước 4. Chạy agent (cửa sổ 2)
+### Bước 5. Chạy agent (cửa sổ 2)
 
 Thay `<MÃ_GHÉP>` bằng mã vừa tạo (bỏ cả dấu `< >`).
 
@@ -122,7 +134,9 @@ $f = "$env:OGK_HOME\config.json"
 python -m ogk_agent run
 ```
 
-### Bước 5. Mở biểu tượng của trẻ (cửa sổ 3)
+> **Nếu gặp lỗi cổng đang được sử dụng:** kiểm tra tiến trình hoặc dịch vụ đang chiếm cổng DNS. Có thể đổi `dns_port` trong `config.json` sang một cổng UDP còn trống, rồi dùng đúng cổng đó khi kiểm tra bằng `nslookup -port=<cổng>`. Không chọn cổng đang được một dịch vụ khác sử dụng.
+
+### Bước 6. Mở biểu tượng của trẻ (cửa sổ 3)
 
 ```powershell
 cd C:\OGK
@@ -135,7 +149,7 @@ python -m ogk_agent tray
 
 Biểu tượng tròn màu xanh xuất hiện cạnh đồng hồ (có thể nằm trong mũi tên `^`). Bấm vào để mở trang của trẻ. Hãy chạy bước này ngay sau bước 4: nếu không có biểu tượng, agent sẽ tự dừng sau vài phút.
 
-### Bước 6. Kiểm tra lọc web
+### Bước 7. Kiểm tra lọc web
 
 ```powershell
 nslookup -port=5353 facebook.com 127.0.0.1
@@ -143,6 +157,12 @@ nslookup -port=5353 vnexpress.net 127.0.0.1
 ```
 
 Với hồ sơ 6–11 tuổi, `facebook.com` phải bị từ chối (`Non-existent domain`), `vnexpress.net` phải trả về địa chỉ IP. Ở chế độ này trình duyệt **không** bị lọc vì DNS của máy chưa đổi.
+
+> **Lưu ý khi chạy:** Không nên kết luận DNS proxy bị lỗi chỉ vì `nslookup` báo `No response from server` khi truy vấn cổng tùy chỉnh. Script kiểm tra đơn giản có thể chỉ gửi một truy vấn UDP loại bản ghi A đến `127.0.0.1` tại cổng đã cấu hình; trong khi `nslookup` của Windows có thể gửi thêm truy vấn PTR cho `127.0.0.1`, truy vấn AAAA hoặc các loại bản ghi khác, đồng thời có thời gian chờ ngắn. Vì vậy, thông báo không phản hồi có thể xuất hiện dù proxy vẫn đang chạy. Hãy đối chiếu bằng truy vấn phù hợp và nhật ký của agent.
+>
+> Việc mở được `facebook.com` trên Chrome của máy chính cũng không chứng minh bộ lọc đang hoạt động sai: `dns_port` được đổi sang `5353` để tránh can thiệp DNS mặc định của máy. Chrome/Windows vẫn có thể gửi truy vấn DNS qua cổng 53, không tự chuyển sang cổng thử nghiệm `5353`. Muốn kiểm tra việc chặn ngay trong trình duyệt hoặc bắt gói DNS mặc định trên cổng 53, hãy thực hiện trên máy ảo hoặc máy thử riêng, không thay đổi DNS của máy đang dùng hằng ngày.
+
+> **Kiểm thử toàn vẹn:** Nếu muốn kiểm tra đầy đủ luồng giao tiếp giữa máy chủ và máy trẻ, nên sử dụng hai máy riêng biệt hoặc một máy thật kết hợp máy ảo. Chạy tất cả thành phần trên cùng một máy có thể gây xung đột cổng và các lỗi ngoài dự kiến, đồng thời không mô phỏng đầy đủ môi trường triển khai thực tế.
 
 ### Dừng và dọn dẹp
 
@@ -152,104 +172,11 @@ Nhấn `Ctrl + C` ở cửa sổ agent và máy chủ, thoát cửa sổ tray. X
 Remove-Item -Recurse -Force "$env:USERPROFILE\ogk-test"
 ```
 
-## 4. Cách B – Cài đặt thật trên hai máy
-
-### Phần 1 – Máy chủ
-
-**Bước 1. Xác định địa chỉ IP.** Chạy `ipconfig`, ghi lại dòng *IPv4 Address*, ví dụ `192.168.1.25`. Nên đặt IP cố định cho máy chủ trong bộ định tuyến, vì IP đổi thì phải ghép đôi lại.
-
-**Bước 2. Cài thư viện** (tại thư mục gốc):
-
-```powershell
-python -m venv .venv
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.venv\Scripts\Activate.ps1
-pip install -r server/requirements.txt
-```
-
-**Bước 3. Tạo chứng chỉ HTTPS:**
-
-```powershell
-cd server
-python gen_cert.py 192.168.1.25
-```
-
-Lệnh in ra **mã ghim SHA-256** (64 ký tự). Hãy lưu lại để cài máy trẻ. Chứng chỉ và khóa nằm trong `server\data\`.
-
-**Bước 4. Mở tường lửa** (PowerShell *Run as Administrator*):
-
-```powershell
-New-NetFirewallRule -DisplayName "OGK server" -Direction Inbound -Protocol TCP -LocalPort 8443 -Action Allow -Profile Private
-```
-
-Nếu mạng đang ở chế độ *Public*, nên chuyển mạng nhà sang *Private* trong phần cài đặt Windows.
-
-**Bước 5. Chạy máy chủ** (trong thư mục `server`):
-
-```powershell
-uvicorn ogk_server.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile data/server.key --ssl-certfile data/server.crt
-```
-
-Không đặt `OGK_DEV` ở chế độ này. Cửa sổ phải luôn mở trong lúc sử dụng.
-
-**Bước 6. Tạo tài khoản phụ huynh.** Mở `https://192.168.1.25:8443/login`. Trình duyệt cảnh báo vì chứng chỉ tự ký: chọn *Nâng cao → Tiếp tục*.
-
-1. Nhập email và mật khẩu (tối thiểu 10 ký tự, có chữ hoa, chữ thường và số).
-2. Bấm **Tạo tài khoản**, nhập **Tên hiển thị**, bấm **Tạo tài khoản** lần nữa.
-3. Đăng nhập.
-
-> ⚠️ Tài khoản **đầu tiên** có quyền quản trị (xem được mọi hồ sơ). Với hệ thống dùng thật, **không chạy `seed.py`** vì mật khẩu mẫu được công bố công khai. Nếu đã lỡ chạy, hãy dừng máy chủ, xóa `server\data\ogk.db` rồi làm lại.
-
-Sau khi tạo đủ tài khoản, có thể đóng đăng ký bằng cách đặt `$env:OGK_ALLOW_REGISTRATION = "0"` trước khi chạy `uvicorn`.
-
-**Bước 7. Tạo hồ sơ trẻ.** Trang chủ → **Thêm hồ sơ cho con** → nhập tên, chọn độ tuổi.
-
-### Phần 2 – Máy của trẻ
-
-**Điều kiện bắt buộc**
-
-- Trẻ đã được giải thích và đồng ý (đọc cùng con [docs/PRIVACY_TRE_EM.md](docs/PRIVACY_TRE_EM.md)).
-- Tài khoản Windows của trẻ là tài khoản **Standard**, không thuộc nhóm Administrators.
-- Chỉ cài trên máy của con bạn. Không cài trên máy người khác khi họ không biết.
-- Nên thử trên máy phụ hoặc máy ảo trước, vì bộ cài thay đổi DNS và tường lửa.
-
-**Bước 1.** Cài Python (mục 2.2) và chép **toàn bộ thư mục dự án** sang máy trẻ (bộ cài cần cả `agent` và `common`).
-
-**Bước 2.** Trên Dashboard: hồ sơ của con → **Thiết bị** → **Tạo mã ghép**.
-
-**Bước 3.** Mở PowerShell **Run as Administrator**, trong vòng 10 phút kể từ khi tạo mã:
-
-```powershell
-cd C:\OGK\agent
-powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -Server https://192.168.1.25:8443 -Pin <MÃ_GHIM> -Code <MÃ_GHÉP>
-```
-
-Bộ cài tự thực hiện:
-
-1. Gỡ bản cài cũ (nếu có), tạo `C:\ProgramData\OpenGuardKids` và phân quyền.
-2. Tạo môi trường Python riêng và cài thư viện.
-3. Ghép đôi với máy chủ (ghi nhận sự đồng ý của phụ huynh).
-4. Đăng ký dịch vụ Windows `OpenGuardKids`, tự khởi động lại khi lỗi.
-5. Cho biểu tượng khay tự chạy khi đăng nhập.
-6. Trỏ DNS về `127.0.0.1`, chặn cổng 53 ra ngoài, tắt DNS mã hóa (DoH) của Chrome và Edge.
-
-**Bước 4. Khởi động lại máy hoặc đăng xuất rồi đăng nhập bằng tài khoản của trẻ.**
-
-**Bước 5. Kiểm tra:**
-
-| Kiểm tra | Cách làm | Kết quả đúng |
-|---|---|---|
-| Dịch vụ | `Get-Service OpenGuardKids` | `Running` |
-| Lọc web | `nslookup facebook.com` (hồ sơ 6–11) | `Non-existent domain` |
-| Internet | Mở một trang học tập | Tải bình thường |
-| Biểu tượng | Nhìn khay hệ thống | Có biểu tượng OGK |
-| Dashboard | Trang chủ | Thấy tên máy vừa ghép |
-
-## 5. Cài nhanh bằng tệp .bat
+## 4. Cài nhanh bằng tệp .bat
 
 Hai tệp ở thư mục gốc tiện cho demo. Hãy đọc lưu ý trước khi chạy.
 
-### 5.1. `khoi_dong_server.bat` (máy chủ)
+### 4.1. `khoi_dong_server.bat` (máy chủ)
 
 Nhấp chuột phải → **Run as administrator** (để mở được tường lửa). Tệp tự tạo `.venv`, cài thư viện, tạo chứng chỉ, tạo dữ liệu mẫu (lần đầu) và chạy máy chủ tại `https://localhost:8443`.
 
@@ -258,7 +185,7 @@ Nhấp chuột phải → **Run as administrator** (để mở được tường
 > - Nếu máy có cài `cloudflared`, tệp sẽ **mở máy chủ ra Internet** qua đường hầm. Cùng với tài khoản mẫu, người lạ có thể đăng nhập.
 > - Chứng chỉ tạo tự động ghi tên `localhost`. Máy trẻ vẫn kết nối được vì so khớp bằng mã ghim.
 
-### 5.2. `cai_dat_nhanh.bat` (máy của trẻ)
+### 4.2. `cai_dat_nhanh.bat` (máy của trẻ)
 
 Nhấp đúp, chấp nhận quyền Administrator, nhập địa chỉ máy chủ (ví dụ `https://192.168.1.25:8443`) và mã ghép. Luôn nhập địa chỉ của bạn, vì giá trị mặc định trong tệp chỉ đúng với mạng của người viết.
 
@@ -269,9 +196,9 @@ Nhấp đúp, chấp nhận quyền Administrator, nhập địa chỉ máy ch�
 > - Đóng mọi tiến trình `pythonw.exe`.
 > - Tự lấy mã ghim từ máy chủ đang kết nối, không đối chiếu. Chỉ dùng trong mạng tin cậy.
 >
-> Máy đang dùng cho công việc khác nên cài theo **Cách B**.
+> Không chạy tệp này trên máy đang dùng cho công việc khác. Tệp thực hiện các thay đổi hệ thống được liệt kê ở trên.
 
-## 6. Sử dụng cơ bản
+## 5. Sử dụng cơ bản
 
 ### Phụ huynh
 
@@ -293,22 +220,13 @@ Nhấp đúp, chấp nhận quyền Administrator, nhập địa chỉ máy ch�
 
 Bấm biểu tượng OGK để: xem còn bao nhiêu phút, xin thêm giờ, báo trang bị chặn nhầm, xem máy ghi nhận gì và ai đã đổi luật.
 
-## 7. Gỡ cài đặt
+## 6. Gỡ cài đặt
 
-**Cách 1 – Trên máy trẻ** (PowerShell *Run as Administrator*, máy chủ đang chạy):
-
-```powershell
-cd C:\OGK\agent
-powershell -ExecutionPolicy Bypass -File .\uninstall_windows.ps1
-```
-
-Nhập email và mật khẩu phụ huynh. Bộ gỡ khôi phục DNS, tường lửa, chính sách trình duyệt và xóa dịch vụ. Sau đó có thể xóa `C:\ProgramData\OpenGuardKids`.
-
-**Cách 2 – Từ Dashboard:** bấm **Xóa hồ sơ**. Agent tự tháo khỏi máy trẻ (ngay khi trực tuyến, hoặc ở lần kết nối sau). Dữ liệu của hồ sơ bị xóa vĩnh viễn.
+**Gỡ từ Dashboard:** bấm **Xóa hồ sơ**. Agent tự tháo khỏi máy trẻ (ngay khi trực tuyến, hoặc ở lần kết nối sau). Dữ liệu của hồ sơ bị xóa vĩnh viễn.
 
 > Nút **Thu hồi thiết bị** chỉ cắt máy khỏi tài khoản, **không** gỡ chương trình. Hãy gỡ agent trước khi thu hồi.
 
-## 8. Xử lý sự cố
+## 7. Xử lý sự cố
 
 | Hiện tượng | Nguyên nhân thường gặp | Cách xử lý |
 |---|---|---|
@@ -317,7 +235,6 @@ Nhập email và mật khẩu phụ huynh. Bộ gỡ khôi phục DNS, tường 
 | Không tìm thấy Python | Chưa thêm vào PATH, hoặc dùng bản Store | Cài lại từ python.org |
 | Tệp `.bat` báo không tìm thấy nhãn (*label*) | Tệp dùng ký tự xuống dòng kiểu Unix | Mở bằng Notepad++, đổi sang *Windows (CR LF)*, lưu lại |
 | Ghép đôi thất bại | Mã hết hạn hoặc đã dùng, sai mã ghim | Tạo mã mới; kiểm tra mã ghim và địa chỉ |
-| Máy khác không mở được Dashboard | Thiếu `--host 0.0.0.0`, tường lửa chặn, khác mạng | Kiểm tra bước 4 và 5 của Phần 1 |
 | Đăng nhập được nhưng không giữ phiên (HTTP) | Chưa đặt `OGK_DEV=1` | Đặt biến rồi chạy lại máy chủ |
 | Tài khoản bị khóa | Sai mật khẩu 5 lần | Đợi 15 phút |
 | Máy trẻ mất Internet | Dịch vụ OGK không chạy trong khi DNS vẫn là `127.0.0.1` | `Start-Service OpenGuardKids`, hoặc khôi phục mạng (bên dưới) |
@@ -334,7 +251,7 @@ ipconfig /flushdns
 
 Dịch vụ sẽ áp dụng lại cấu hình khi khởi động. Muốn gỡ hẳn khi không còn máy chủ, chạy thêm `sc.exe delete OpenGuardKids`.
 
-## 9. Cấu hình
+## 8. Cấu hình
 
 ### Biến môi trường máy chủ
 
@@ -359,7 +276,7 @@ Hãy sao lưu cả `server/data/`.
 
 Thư mục dữ liệu agent đổi được bằng biến `OGK_HOME`. Khóa `upstream` có trong tệp nhưng DNS proxy hiện luôn dùng DoH tới `1.1.1.1`.
 
-## 10. Cấu trúc mã nguồn, kiểm thử và giới hạn
+## 9. Cấu trúc mã nguồn, kiểm thử và giới hạn
 
 ```
 common/     Mã dùng chung: chính sách và chữ ký, sự kiện, bảng phân loại (216 tên miền)
@@ -369,7 +286,7 @@ dashboard/  Giao diện phụ huynh (Jinja2 + JavaScript)
 tests/      Kiểm thử đơn vị và tích hợp
 tools/      Đo hiệu năng, nhập danh sách chặn
 docs/       Tài liệu kỹ thuật
-demo/       Kịch bản video và video demo (video.mp4: đã có)
+demo/       Video demo (video.mp4: đã có)
 ```
 
 ### Chạy kiểm thử (tại thư mục gốc, đã bật `.venv`)
@@ -406,9 +323,7 @@ Danh sách rủi ro đầy đủ: [docs/THREATMODEL.md](docs/THREATMODEL.md).
 | [Quyền riêng tư](docs/PRIVACY.md) | Dữ liệu thu thập, thời hạn, quyền truy cập |
 | [Quyền riêng tư cho trẻ](docs/PRIVACY_TRE_EM.md) | Bản dễ hiểu để đọc cùng con |
 | [Mô hình đe dọa](docs/THREATMODEL.md) | 13 mối đe dọa STRIDE, danh sách kiểm tra ASVS |
+| [Bảng phân loại tên miền](common/ogk_common/data/classification.csv) | Dữ liệu 216 tên miền dùng để phân loại nội dung |
 | [Khai báo sử dụng AI](docs/AI_USAGE.md) | Phạm vi công cụ AI đã tham gia |
-| [Kịch bản demo](demo/KICH_BAN_DEMO.md) | Trình tự quay video |
-| Video demo (`demo/video.mp4`) | Đã có |
+| Video demo | Đã có |
 | [Báo cáo chính](docs/BaoCao.docx) | Báo cáo đồ án, phân công và tỷ lệ đóng góp |
-| [Hướng dẫn cài dịch vụ](agent/HUONG_DAN_CAI_DICH_VU.md) | Cài và gỡ dịch vụ trên máy của trẻ |
-| [Ảnh kết quả kiểm thử](tests/ANH_KET_QUA_KIEM_THU.md) | Ảnh chụp kết quả chạy `pytest` (đã có) |

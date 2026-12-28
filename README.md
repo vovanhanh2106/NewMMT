@@ -378,7 +378,7 @@ demo/       Kịch bản video và video demo (video.mp4: đã có)
 python -m pytest tests
 ```
 
-### Trạng thái kiểm chứng (ngày 24/12/2026)
+### Trạng thái kiểm chứng
 
 | Hạng mục | Trạng thái |
 |---|---|

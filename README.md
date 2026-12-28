@@ -31,9 +31,6 @@ OpenGuard Kids giúp phụ huynh và trẻ cùng thống nhất thời gian dùn
       [ Dashboard ]  ── HTTPS :8443 ──▶ [ OGK-Server ] ◀── HTTPS ── [ OGK-Agent ]
 ```
 
-> **Nên chọn cách nào?**
-> - Muốn xem thử, chấm bài, phát triển: **Cách A** (một máy).
-> - Muốn kiểm tra luồng triển khai trên nhiều thiết bị: dùng hai máy riêng biệt hoặc máy ảo; README này tập trung hướng dẫn chạy thử bằng **Cách A**.
 
 ## 2. Chuẩn bị
 
@@ -43,7 +40,7 @@ OpenGuard Kids giúp phụ huynh và trẻ cùng thống nhất thời gian dùn
 |---|---|
 | Máy chủ | Windows hoặc Linux, Python 3.11 trở lên, có Internet khi cài thư viện |
 | Máy của trẻ | Windows 10/11 x64, Python 3.11 trở lên, có Internet khi cài, quyền Administrator để cài |
-| Mạng (khi kiểm thử nhiều máy) | Hai máy cùng mạng LAN/Wi-Fi, hoặc máy trẻ truy cập được địa chỉ máy chủ |
+| Mạng | Hai máy cùng mạng LAN/Wi-Fi, hoặc máy trẻ truy cập được địa chỉ máy chủ |
 
 ### 2.2. Cài Python
 
@@ -73,7 +70,7 @@ ipconfig
 
 Tìm dòng **IPv4 Address** của card mạng đang sử dụng và ghi lại địa chỉ, ví dụ `192.168.1.25`. Nếu dự định dùng máy này làm máy chủ trong mạng nội bộ, nên đặt địa chỉ IP cố định (DHCP reservation) cho máy chủ trong bộ định tuyến. Nếu IP máy chủ thay đổi, các máy khách có thể phải cấu hình lại địa chỉ máy chủ và ghép đôi lại.
 
-> Với Cách A, máy chủ và agent giao tiếp qua `127.0.0.1`, nên địa chỉ IPv4 vừa ghi lại không được dùng trong các lệnh chạy thử bên dưới. Bước này giúp xác định thông tin mạng của máy và chuẩn bị cho việc kiểm thử trên nhiều thiết bị.
+> Máy chủ và agent giao tiếp qua `127.0.0.1`, nên địa chỉ IPv4 vừa ghi lại không được dùng trong các lệnh chạy thử bên dưới. Bước này giúp xác định thông tin mạng của máy và chuẩn bị cho việc kiểm thử trên nhiều thiết bị.
 
 
 Cách này dùng HTTP ở địa chỉ nội bộ `127.0.0.1`, không cài dịch vụ Windows. Cần ba cửa sổ PowerShell **thường** (không *Run as Administrator*).

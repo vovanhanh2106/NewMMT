@@ -1,5 +1,7 @@
 # Kịch bản video demo 5–7 phút (có thuyết minh tiếng Việt)
 
+Tệp video: `demo/video.mp4` (đã có).
+
 1. (0:00) Dashboard: tạo hồ sơ "Bé An", tạo mã ghép 8 ký tự; cài agent trên máy Windows sạch; biểu tượng OGK + thông báo khởi động (NT1).
 2. **D1 – Thời gian:** đặt quota 3 phút → cảnh báo 10/5/1 phút, ân hạn 60 s, máy khóa đúng hạn. Lịch tuần: đặt ô hiện tại là "khóa" → máy khóa trong 5 s.
 3. Đổi tên `notepad.exe` thành `game.exe`, luật chặn theo SHA-256 → tiến trình bị đóng + cửa sổ giải thích lý do và người đặt luật (NT4).

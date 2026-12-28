@@ -369,7 +369,7 @@ dashboard/  Giao diện phụ huynh (Jinja2 + JavaScript)
 tests/      Kiểm thử đơn vị và tích hợp
 tools/      Đo hiệu năng, nhập danh sách chặn
 docs/       Tài liệu kỹ thuật
-demo/       Kịch bản video
+demo/       Kịch bản video và video demo (video.mp4: đã có)
 ```
 
 ### Chạy kiểm thử (tại thư mục gốc, đã bật `.venv`)
@@ -384,12 +384,15 @@ python -m pytest tests
 |---|---|
 | 61 kiểm thử tự động (logic lõi, DNS proxy, API máy chủ, bảo mật) | Đạt, chạy trên Linux với Python 3.12 |
 | Máy chủ khởi động bằng HTTPS, trang đăng nhập phản hồi | Đã kiểm tra trên Linux |
-| Dịch vụ Windows, tray, tường lửa, script PowerShell và `.bat` | **Chưa kiểm chứng** trong đợt rà soát này; cần thử trên Windows |
+| Dịch vụ Windows, tray, tường lửa | Đã kiểm chứng thành công trên Windows; xem kết quả M3–M6 trong [báo cáo kỹ thuật](docs/BaoCaoKyThuatMang.pdf) |
+| Script PowerShell và `.bat` | Đã kiểm chứng thành công trên Windows |
 | Số đo hiệu năng và thử đường vòng (M1, M3–M6) | Xem [báo cáo kỹ thuật](docs/BaoCaoKyThuatMang.pdf) |
 
 ### Giới hạn chính
 
-- Không lọc theo đường dẫn URL; không chặn được truy cập bằng IP trực tiếp, VPN hay người có quyền quản trị.
+- Không lọc theo đường dẫn URL; không chặn được truy cập bằng IP trực tiếp, DNS-over-TLS (cổng 853), VPN bật từ trước hay người có quyền quản trị.
+- DoH tới IP cố định không đi qua DNS proxy; dịch vụ không chạy trong Safe Mode.
+- Kết nối DoH tới upstream chưa xác minh chứng chỉ; kênh WebSocket gửi header `Authorization` trước khi kiểm tra mã ghim.
 - DNS proxy chỉ lắng nghe IPv4, không hỗ trợ DNS-over-TCP.
 - Danh sách 216 tên miền chỉ là khởi đầu. Bổ sung bằng `python tools/import_blocklist.py <tệp>`.
 
@@ -402,6 +405,10 @@ Danh sách rủi ro đầy đủ: [docs/THREATMODEL.md](docs/THREATMODEL.md).
 | [Báo cáo kỹ thuật mạng](docs/BaoCaoKyThuatMang.pdf) | Thiết kế và đánh giá M1–M6 |
 | [Quyền riêng tư](docs/PRIVACY.md) | Dữ liệu thu thập, thời hạn, quyền truy cập |
 | [Quyền riêng tư cho trẻ](docs/PRIVACY_TRE_EM.md) | Bản dễ hiểu để đọc cùng con |
-| [Mô hình đe dọa](docs/THREATMODEL.md) | STRIDE, danh sách kiểm tra ASVS |
+| [Mô hình đe dọa](docs/THREATMODEL.md) | 13 mối đe dọa STRIDE, danh sách kiểm tra ASVS |
 | [Khai báo sử dụng AI](docs/AI_USAGE.md) | Phạm vi công cụ AI đã tham gia |
 | [Kịch bản demo](demo/KICH_BAN_DEMO.md) | Trình tự quay video |
+| Video demo (`demo/video.mp4`) | Đã có |
+| [Báo cáo chính](docs/BaoCao.docx) | Báo cáo đồ án, phân công và tỷ lệ đóng góp |
+| [Hướng dẫn cài dịch vụ](agent/HUONG_DAN_CAI_DICH_VU.md) | Cài và gỡ dịch vụ trên máy của trẻ |
+| [Ảnh kết quả kiểm thử](tests/ANH_KET_QUA_KIEM_THU.md) | Ảnh chụp kết quả chạy `pytest` (đã có) |
